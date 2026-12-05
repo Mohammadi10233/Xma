@@ -188,7 +188,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V194.2"  # V194.2 = پِچِ ضدِ تأخیرِ DNS روی دامنهٔ تازهٔ تونلِ کلادفلر («Failed to resolve host»): setWebhook با حلقهٔ retry (۱۵×۱۰s، خروجِ همیشه-۰) + continue-on-error در وارک‌فلو + supervisorِ خودترمیم (ensureِ وبهوک هر ۲ دقیقه، واتچ‌داگِ تونل با URL جدید و setWebhook فوری) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V194.3"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None

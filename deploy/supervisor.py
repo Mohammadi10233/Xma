@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""V194.2 — سرپرستِ اجرا داخلِ وارک‌فلو (foreground) — حالا خودترمیم!
+"""V194.3 — سرپرستِ اجرا داخلِ وارک‌فلو (foreground) — خودترمیمِ سه‌لایه + چرخشِ تونل
 
 • هر ۳۰ ثانیه: چکِ سلامتِ uvicorn (GET /health، پورت 7860) — مُرده بود → دوباره بالا
 • هر ۳۰ ثانیه: چکِ حیاتِ cloudflared — مُرده بود → تونلِ «تازه» + URL جدید +
   setWebhook خودکار + آپدیتِ آدرسِ مینی‌اپ (public_url.txt)
-• هر ۲ دقیقه: setWebhook --ensure — اگر تلگرام وبهوک را نگرفته باشد (تأخیرِ DNS
-  «Failed to resolve host» یا تغییرِ URL) خودش ست می‌کند → باتِ «کِر» نداریم!
-• هر ۱۰ دقیقه: اسنپ‌شاتِ رمزشدهٔ دیتابیس → Release (حداکثرِ ۱۰ دقیقه دیتا در خطر است)
+• هر ۲ دقیقه: setWebhook --ensure — اگر تلگرام وبهوک را نگرفته باشد خودش ست می‌کند
+• ★ V194.3: اگر ensure ۳ بار پشت‌سرهم شکست بخورد (کشِ نامیزبانِ NXDOMAIN روی
+  سبدومینِ فعلی) → تونل را «عوض» می‌کند: سبدومینِ تازه = کشِ DNS هرگز مسموم نشده!
+• هر ۱۰ دقیقه: اسنپ‌شاتِ رمزشدهٔ دیتابیس → Release
 قراردادِ خاموشی: SIGTERM (لغوِ جاب) → آخرین اسنپ‌شات روی Release موجود است."""
 import os
 import signal
@@ -18,6 +19,7 @@ import urllib.request
 PORT = os.environ.get("PORT") or "7860"
 SNAP_EVERY = int(os.environ.get("SNAPSHOT_EVERY_MIN") or 10)
 ENSURE_EVERY = int(os.environ.get("WEBHOOK_ENSURE_EVERY_SEC") or 120)
+ROTATE_AFTER = int(os.environ.get("WEBHOOK_ROTATE_AFTER") or 3)  # شکستِ پیاپیِ ensure → تونلِ تازه
 URL = f"http://127.0.0.1:{PORT}/health"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,7 +52,6 @@ def start_uvicorn():
 
 
 def tunnel_alive(cf_proc, cf_pid):
-    """آیا cloudflaredِ در حالِ اجرا زنده است؟ (مدیریت‌شده = proc؛ بیرونی = pid از pgrep)"""
     if cf_proc is not None:
         return cf_proc.poll() is None
     if cf_pid:
@@ -62,27 +63,22 @@ def tunnel_alive(cf_proc, cf_pid):
     return False
 
 
-def start_tunnel(n):
-    """تونلِ تازه با لاگِ جدید (URLِ قبلی با مرگِ کلادفلر می‌میرد)"""
-    log = f"/tmp/cloudflared_{n}.log"
-    print(f"🌍 cloudflared تازه شروع می‌شود (log: {log})...")
-    p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
-                          "--logfile", log],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    return p, log
-
-
 def get_tunnel_url(log, timeout=90):
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"), log],
-                       capture_output=True, text=True, timeout=timeout)
-    u = (r.stdout or "").strip()
-    return u if u.startswith("https://") else None
+    try:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"), log],
+                           capture_output=True, text=True, timeout=timeout)
+        u = (r.stdout or "").strip()
+        return u if u.startswith("https://") else None
+    except Exception as e:
+        print(f"   ↳ tunnel_url خطا: {e}", flush=True)
+        return None
 
 
 def main():
     proc = start_uvicorn()
     last_snap = 0.0
     last_ensure = 0.0
+    ensure_streak = 0
     t0 = time.time()
 
     # --- وضعیتِ تونل: cloudflared در استپِ قبلِ وارک‌فلو بالا آمده — صاحبش را پیدا کن
@@ -95,8 +91,42 @@ def main():
     tunnel_url = (os.environ.get("TUNNEL_URL") or "").strip() or None
     tunnel_n = 0
 
-    print(f"🧭 supervisor V194.2 شروع شد — snapshot هر {SNAP_EVERY} دقیقه، "
-          f"وبهوکِ خودترمیم هر {ENSURE_EVERY}s، واتچ‌داگِ تونل هر ۳۰s")
+    def restart_tunnel(reason):
+        """تونلِ تازه (سبدومینِ تازه = رکوردِ DNS تازه = بدونِ کشِ مسموم) + setWebhook"""
+        nonlocal cf_proc, cf_pid, tunnel_url, tunnel_n
+        tunnel_n += 1
+        print(f"🔄 [{(time.time() - t0) / 60:5.1f}m] {reason} — تونلِ تازه #{tunnel_n}...", flush=True)
+        try:
+            if cf_proc is not None:
+                cf_proc.terminate()
+        except Exception:
+            pass
+        try:
+            if cf_pid:
+                os.kill(cf_pid, signal.SIGTERM)
+        except Exception:
+            pass
+        cf_pid = None
+        log = f"/tmp/cloudflared_{tunnel_n}.log"
+        cf_proc = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
+                                    "--logfile", log],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        new_url = get_tunnel_url(log)
+        if new_url:
+            tunnel_url = new_url
+            os.environ["TUNNEL_URL"] = tunnel_url
+            print(f"🌐 تونلِ جدید: {tunnel_url}", flush=True)
+            time.sleep(15)  # زمان برای انتشارِ رکوردِ DNS (ضدِ کشِ NXDOMAIN)
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
+                                tunnel_url, "--force"], capture_output=True, text=True,
+                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "15"})
+            out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
+            print(f"   ↳ {out[:220]}", flush=True)
+        else:
+            print("❌ URL تونلِ تازه در لاگ پیدا نشد — دورهٔ بعد دوباره", flush=True)
+
+    print(f"🧭 supervisor V194.3 شروع شد — snapshot هر {SNAP_EVERY} دقیقه، "
+          f"وبهوکِ خودترمیم هر {ENSURE_EVERY}s، چرخشِ تونل بعد از {ROTATE_AFTER} شکستِ پیاپی")
 
     while not stop:
         time.sleep(30)
@@ -116,37 +146,26 @@ def main():
 
         # ---------- ۲) واتچ‌داگِ تونلِ کلادفلر ----------
         if not tunnel_alive(cf_proc, cf_pid):
-            tunnel_n += 1
-            print(f"⚠️ [{mins:5.1f}m] cloudflared مُرد — تونلِ تازه #{tunnel_n}...", flush=True)
-            try:
-                if cf_proc is not None:
-                    cf_proc.terminate()
-            except Exception:
-                pass
-            cf_pid = None
-            cf_proc, log = start_tunnel(tunnel_n)
-            new_url = get_tunnel_url(log)
-            if new_url and new_url != tunnel_url:
-                tunnel_url = new_url
-                os.environ["TUNNEL_URL"] = tunnel_url  # فرزندهای بعدی همان را ببینند
-                print(f"🌐 [{mins:5.1f}m] تونلِ جدید: {tunnel_url} — setWebhook فوری...", flush=True)
-                r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                    tunnel_url, "--force"], capture_output=True, text=True)
-                print("   ↳", (r.stdout or r.stderr or "").strip().replace("\n", " | ")[:200], flush=True)
-            elif new_url:
-                tunnel_url = new_url
-                os.environ["TUNNEL_URL"] = tunnel_url
-            else:
-                print(f"❌ [{mins:5.1f}m] URL تونلِ تازه در لاگ پیدا نشد — دورهٔ بعد دوباره", flush=True)
+            restart_tunnel("cloudflared مُرد")
 
         # ---------- ۳) وبهوکِ خودترمیم (--ensure) ----------
         if tunnel_url and time.time() - last_ensure >= ENSURE_EVERY:
             last_ensure = time.time()
             r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                tunnel_url, "--ensure"], capture_output=True, text=True)
+                                tunnel_url, "--ensure"], capture_output=True, text=True,
+                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0"})
             out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
-            if out and ("موفق" not in out and "سالم" not in out):
-                print(f"🔁 [{mins:5.1f}m] ensure: {out[:200]}", flush=True)
+            if "ناموفق ماند" in out:
+                ensure_streak += 1
+                print(f"🔁 [{mins:5.1f}m] ensure شکست {ensure_streak}/{ROTATE_AFTER}: {out[:180]}", flush=True)
+                if ensure_streak >= ROTATE_AFTER:
+                    ensure_streak = 0
+                    restart_tunnel("کشِ نامیزبانِ DNS روی این سبدومین")
+            elif "موفق" in out:
+                if ensure_streak:
+                    print(f"✅ [{mins:5.1f}m] وبهوک ست شد — streak صفر شد", flush=True)
+                ensure_streak = 0
+            # خروجیِ خالی = همه‌چیز سالم — بی‌صدا
 
         # ---------- ۴) اسنپ‌شاتِ دیتابیس ----------
         if time.time() - last_snap >= SNAP_EVERY * 60:

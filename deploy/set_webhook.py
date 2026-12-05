@@ -25,6 +25,10 @@ import requests
 
 RETRY_MAX = int(os.environ.get("WEBHOOK_RETRY_MAX") or 15)
 RETRY_SECS = float(os.environ.get("WEBHOOK_RETRY_SECS") or 10)
+# V194.3: رکوردِ DNS سبدومینِ تازه چند ثانیه بعد از خطِ لاگ ساخته می‌شود؛ اگر تلگرام
+# در این خلأ بپرسد، NXDOMAIN را کش می‌کند (تا ~۵-۱۵ دقیقه!). پس اولین ست را عمداً
+# بعد از تأخیرِ اولیه می‌زنیم تا کشِ نامیزبان هرگز شکل نگیرد.
+INITIAL_DELAY = float(os.environ.get("WEBHOOK_INITIAL_DELAY") or 30)
 
 
 def _api(token, method, payload=None, timeout=30):
@@ -103,6 +107,9 @@ def main():
     if "--dry-run" in flags:
         print("🧪 dry-run — تماسی زده نشد:", payload)
         return
+    if INITIAL_DELAY > 0:
+        print(f"⏱ {int(INITIAL_DELAY)} ثانیه صبر برای انتشارِ DNS رکوردِ تازه (ضدِ کشِ NXDOMAIN)...")
+        time.sleep(INITIAL_DELAY)
     if "--ensure" in flags:
         ensure(token, base, secret)
     else:  # پیش‌فرض و --force هر دو: ست با حلقهٔ retry
