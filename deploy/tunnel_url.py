@@ -9,16 +9,16 @@ import sys
 import time
 
 log_path = sys.argv[1] if len(sys.argv) > 1 else "/tmp/cloudflared.log"
-deadline = time.time() + 90  # حداکثر ۹۰ ثانیه صبر
+deadline = time.time() + 120  # V194.4.1: حداکثر ۱۲۰ ثانیه صبر
 pat = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 
 url = None
 while time.time() < deadline and not url:
     try:
         with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
-            m = pat.search(f.read())
-        if m:
-            url = m.group(0)
+            ms = pat.findall(f.read())
+        if ms:
+            url = ms[-1]  # V194.4.1: آخرین URL (تونل ممکن است دوباره ثبت شود)
     except FileNotFoundError:
         pass
     if not url:

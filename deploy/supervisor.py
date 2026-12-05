@@ -110,7 +110,13 @@ def main():
         cf_pid = pids[0]
         print(f"🌍 cloudflared بیرونی پیدا شد (pid {cf_pid}) — زیرِ نظرم")
     tunnel_url = (os.environ.get("TUNNEL_URL") or "").strip() or None
+    if not tunnel_url:
+        # استپِ وارک‌فلو URL نداد؟ شاید فقط کند بود — از لاگِ استاندارد بخوان
+        tunnel_url = get_tunnel_url("/tmp/cloudflared.log", timeout=45) or None
+        if tunnel_url:
+            print(f"🌐 URL از لاگِ استاندارد: {tunnel_url}", flush=True)
     tunnel_n = 0
+    no_url_cycles = 0
 
     def restart_tunnel(reason):
         """تونلِ تازه (سبدومینِ تازه = رکوردِ DNS تازه = بدونِ کشِ مسموم) + setWebhook"""
@@ -168,6 +174,16 @@ def main():
         # ---------- ۲) واتچ‌داگِ تونلِ کلادفلر ----------
         if not tunnel_alive(cf_proc, cf_pid):
             restart_tunnel("cloudflared مُرد")
+
+        # ---------- ۲.۵) اگر هیچ URLی نداریم (تونل نیامده) → تلاشِ تازه + فال‌بکِ مطلق
+        if not tunnel_url:
+            no_url_cycles += 1
+            if no_url_cycles % 2 == 0:
+                restart_tunnel("بدونِ URL — تونلِ تازه")
+            if no_url_cycles >= 8 and not polling_on:
+                print("🛟 بعد از ۸ دوره هیچ تونلی نیامد — فال‌بکِ Polling (بدونِ مینی‌اپ)", flush=True)
+                if set_bot_mode("polling"):
+                    polling_on = True
 
         # ---------- ۳) وبهوکِ خودترمیم (--ensure) + فال‌بکِ Polling ----------
         if tunnel_url and time.time() - last_ensure >= ENSURE_EVERY:

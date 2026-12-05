@@ -52,26 +52,37 @@ jobs:
       - name: 🗄️ بازیابیِ دیتابیسِ رمزشده (از اجرای قبلی)
         run: python deploy/db_sync.py restore
 
-      - name: 🌍 تونلِ کلادفلر (رایگان، بدونِ نصب)
+      - name: 🌍 تونلِ کلادفلر + استخراجِ URL (۳ تلاش — باینریِ رسمی)
+        id: tunnel
+        continue-on-error: true   # V194.4.1: اگر تونل نیامد هم وارک‌فلو نمی‌میرد؛ supervisor با فال‌بکِ Polling ادامه می‌دهد
         run: |
-          if ! command -v cloudflared >/dev/null 2>&1; then
-            wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
-              -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+          # باینریِ رسمیِ کلادفلر (قطعی‌تر از پکیجِ pip — هر اجرا تازه نصب می‌شود)
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+          cloudflared --version || true
+          TUNNEL_URL=""
+          for i in 1 2 3; do
+            pkill -f "cloudflared tunnel" 2>/dev/null || true
+            rm -f /tmp/cloudflared.log
+            nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cloudflared.log >/dev/null 2>&1 &
+            TUNNEL_URL=$(python deploy/tunnel_url.py /tmp/cloudflared.log || true)
+            [ -n "$TUNNEL_URL" ] && { echo "✅ تونل آماده شد (تلاش $i)"; break; }
+            echo "⚠️ تلاش $i: URL نیامد — ۱۰ ثانیه صبر و تلاشِ دوباره..."
+            sleep 10
+          done
+          if [ -n "$TUNNEL_URL" ]; then
+            echo "TUNNEL_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
+            echo "🌐 تونل: $TUNNEL_URL"
+            echo "🏛 مینی‌اپ: $TUNNEL_URL/miniapp/"
+          else
+            echo "❌ بعد از ۳ تلاش هیچ تونلی نیامد — supervisor با فال‌بکِ Polling ادامه می‌دهد"
           fi
-          nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cloudflared.log >/dev/null 2>&1 &
-          echo "tunnel started (log: /tmp/cloudflared.log)"
-
-      - name: 🔎 استخراجِ URL تونل + آدرسِ مینی‌اپ
-        run: |
-          TUNNEL_URL=$(python deploy/tunnel_url.py /tmp/cloudflared.log)
-          echo "TUNNEL_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
-          echo "🌐 تونل: $TUNNEL_URL"
-          echo "🏛 مینی‌اپ: $TUNNEL_URL/miniapp/"
 
       - name: 📡 ثبتِ Webhook تلگرام (حلقهٔ retry — حتی شکستِ نهایی هم وارک‌فلو را نمی‌کشد)
         continue-on-error: true   # V194.2: تأخیرِ DNS روی دامنهٔ تازهٔ trycloudflare نباید اجرا را بکشد؛
         run: |                    # supervisor هر ۲ دقیقه با --ensure خودش دوباره ست می‌کند
-          python deploy/set_webhook.py "$TUNNEL_URL"
+          [ -n "$TUNNEL_URL" ] && python deploy/set_webhook.py "$TUNNEL_URL" \
+            || echo "بدونِ تونل — مستقیم به supervisor (فال‌بکِ Polling)"
 
       - name: 🚀 اجرای بات (uvicorn bot:app) + سرپرستِ خودترمیم
         run: |
