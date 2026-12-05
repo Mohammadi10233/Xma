@@ -70,7 +70,7 @@ jobs:
       - name: 📡 ثبتِ Webhook تلگرام
         run: |
           curl -sS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || true  # هنوز بالا نیامده — فقط لاگ
-          python deploy/set_webhook.py "$TUNNEL_URL"
+          python deploy/set_webhook.py "$TUNNEL_URL" || true
 
       - name: 🚀 اجرای بات (uvicorn bot:app) + سرپرستِ اسنپ‌شاتِ دیتابیس
         run: |
