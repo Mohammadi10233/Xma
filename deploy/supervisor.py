@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
-"""V194.3 — سرپرستِ اجرا داخلِ وارک‌فلو (foreground) — خودترمیمِ سه‌لایه + چرخشِ تونل
+"""V194.4 — سرپرستِ اجرا داخلِ وارک‌فلو (foreground) — خودترمیمِ چهارلایه
 
 • هر ۳۰ ثانیه: چکِ سلامتِ uvicorn (GET /health، پورت 7860) — مُرده بود → دوباره بالا
 • هر ۳۰ ثانیه: چکِ حیاتِ cloudflared — مُرده بود → تونلِ «تازه» + URL جدید +
   setWebhook خودکار + آپدیتِ آدرسِ مینی‌اپ (public_url.txt)
 • هر ۲ دقیقه: setWebhook --ensure — اگر تلگرام وبهوک را نگرفته باشد خودش ست می‌کند
-• ★ V194.3: اگر ensure ۳ بار پشت‌سرهم شکست بخورد (کشِ نامیزبانِ NXDOMAIN روی
-  سبدومینِ فعلی) → تونل را «عوض» می‌کند: سبدومینِ تازه = کشِ DNS هرگز مسموم نشده!
+• بعد از ۳ شکستِ پیاپی: چرخشِ تونل (سبدومینِ تازه = کشِ DNS تمیز)
+• ★ V194.4: بعد از ۲ چرخشِ ناموفق هم → «فال‌بکِ Polling»: بات مستقیم getUpdates
+  می‌کشد (هیچ URL عمومی نمی‌خواهد!) → تضمینِ مطلقِ «باتِ هرگز-کِر-نمی‌ماند» —
+  باگِ شناخته‌شده: چکرِ تلگرام اغلب *.trycloudflare.com را resolve نمی‌کند؛
+  هر وقت قبول کرد، خودکار برمی‌گردیم به webhook. مینی‌اپ سالم می‌ماند (DNS کاربر).
 • هر ۱۰ دقیقه: اسنپ‌شاتِ رمزشدهٔ دیتابیس → Release
 قراردادِ خاموشی: SIGTERM (لغوِ جاب) → آخرین اسنپ‌شات روی Release موجود است."""
 import os
@@ -15,6 +18,8 @@ import subprocess
 import sys
 import time
 import urllib.request
+
+import requests
 
 PORT = os.environ.get("PORT") or "7860"
 SNAP_EVERY = int(os.environ.get("SNAPSHOT_EVERY_MIN") or 10)
@@ -78,8 +83,24 @@ def main():
     proc = start_uvicorn()
     last_snap = 0.0
     last_ensure = 0.0
-    ensure_streak = 0
+    total_fails = 0
+    polling_on = False
     t0 = time.time()
+
+    def set_bot_mode(mode):
+        """سوییچِ حالتِ دریافتِ آپدیت‌ها در بات (polling/webhook) از طریقِ روتِ داخلی"""
+        hdrs = {}
+        _sec = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+        if _sec:
+            hdrs["X-Telegram-Bot-Api-Secret-Token"] = _sec
+        try:
+            r = requests.post(f"http://127.0.0.1:{PORT}/internal/mode",
+                              json={"mode": mode}, headers=hdrs, timeout=30)
+            print(f"   ↳ mode→{mode}: HTTP {r.status_code} {r.text[:120]}", flush=True)
+            return r.status_code == 200
+        except Exception as e:
+            print(f"   ↳ mode→{mode} خطا: {e}", flush=True)
+            return False
 
     # --- وضعیتِ تونل: cloudflared در استپِ قبلِ وارک‌فلو بالا آمده — صاحبش را پیدا کن
     cf_proc, cf_pid = None, None
@@ -125,8 +146,8 @@ def main():
         else:
             print("❌ URL تونلِ تازه در لاگ پیدا نشد — دورهٔ بعد دوباره", flush=True)
 
-    print(f"🧭 supervisor V194.3 شروع شد — snapshot هر {SNAP_EVERY} دقیقه، "
-          f"وبهوکِ خودترمیم هر {ENSURE_EVERY}s، چرخشِ تونل بعد از {ROTATE_AFTER} شکستِ پیاپی")
+    print(f"🧭 supervisor V194.4 شروع شد — snapshot هر {SNAP_EVERY} دقیقه، "
+          f"وبهوکِ خودترمیم هر {ENSURE_EVERY}s، چرخشِ تونل بعد از {ROTATE_AFTER} شکست، فال‌بکِ Polling بعد از {ROTATE_AFTER * 2}")
 
     while not stop:
         time.sleep(30)
@@ -148,7 +169,7 @@ def main():
         if not tunnel_alive(cf_proc, cf_pid):
             restart_tunnel("cloudflared مُرد")
 
-        # ---------- ۳) وبهوکِ خودترمیم (--ensure) ----------
+        # ---------- ۳) وبهوکِ خودترمیم (--ensure) + فال‌بکِ Polling ----------
         if tunnel_url and time.time() - last_ensure >= ENSURE_EVERY:
             last_ensure = time.time()
             r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
@@ -156,16 +177,29 @@ def main():
                                env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0"})
             out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
             if "ناموفق ماند" in out:
-                ensure_streak += 1
-                print(f"🔁 [{mins:5.1f}m] ensure شکست {ensure_streak}/{ROTATE_AFTER}: {out[:180]}", flush=True)
-                if ensure_streak >= ROTATE_AFTER:
-                    ensure_streak = 0
+                total_fails += 1
+                print(f"🔁 [{mins:5.1f}m] ensure شکست #{total_fails}: {out[:180]}", flush=True)
+                if total_fails == ROTATE_AFTER:
                     restart_tunnel("کشِ نامیزبانِ DNS روی این سبدومین")
+                elif total_fails >= ROTATE_AFTER * 2 and not polling_on:
+                    # تلگرام با این تونلِ Quick هم وبهوک را قبول نکرد → فال‌بکِ تضمینی
+                    print("🛟 تلگرام وبهوک را بعد از ۲ چرخش هم قبول نکرد — فال‌بکِ Polling فعال می‌شود", flush=True)
+                    if set_bot_mode("polling"):
+                        polling_on = True
             elif "موفق" in out:
-                if ensure_streak:
-                    print(f"✅ [{mins:5.1f}m] وبهوک ست شد — streak صفر شد", flush=True)
-                ensure_streak = 0
-            # خروجیِ خالی = همه‌چیز سالم — بی‌صدا
+                total_fails = 0
+                if polling_on:
+                    print("✅ تلگرام وبهوک را قبول کرد — برگشت از Polling به Webhook...", flush=True)
+                    if set_bot_mode("webhook"):
+                        polling_on = False
+                else:
+                    print(f"✅ [{mins:5.1f}m] وبهوک ست شد", flush=True)
+            elif (not out) and polling_on:
+                # وبهوک سالم است ولی بات هنوز polling می‌کشد → برگشت به webhook
+                print("✅ وبهوک سالم — برگشت از Polling به Webhook...", flush=True)
+                if set_bot_mode("webhook"):
+                    polling_on = False
+            # خروجیِ خالی و polling خاموش = همه‌چیز سالم — بی‌صدا
 
         # ---------- ۴) اسنپ‌شاتِ دیتابیس ----------
         if time.time() - last_snap >= SNAP_EVERY * 60:

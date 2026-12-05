@@ -188,7 +188,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V194.3"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V194.4"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -3044,6 +3044,72 @@ async def telegram_webhook(request: Request):
     except Exception as _e:
         logger.error(f"webhook process_update: {_e}", exc_info=True)
     return {"ok": True}
+
+
+# ════════════════════════════════════════════════════════════════════
+# V194.4: فال‌بکِ خودکارِ Polling — تضمینِ «باتِ هرگز-کِر-نمی‌ماند»
+# باگِ شناخته‌شده: چکرِ تلگرام اغلب دامنهٔ *.trycloudflare.com را resolve نمی‌کند
+# («Failed to resolve host») حتی وقتی تونل کاملاً سالم است. راهِ تضمینی: Polling
+# (بدونِ هیچ URL عمومی — رانر مستقیم از api.telegram.org می‌کشد). supervisor
+# وقتی وبهوک بعد از چند چرخش هم ست نشد، اینجا را صدا می‌زند؛ هر وقت تلگرام
+# قبول کرد، برگشتِ خودکار به webhook انجام می‌شود. مینی‌اپ سالم می‌ماند (DNS کاربر).
+# ════════════════════════════════════════════════════════════════════
+_RUN_MODE = {"mode": "webhook", "polling_task": None}
+
+
+def _internal_ok(request: Request) -> bool:
+    """فقط از خودِ رانر (localhost) + هدرِ سکرتِ وبهوک (اگر تنظیم شده باشد)"""
+    host = getattr(getattr(request, "client", None), "host", "") or ""
+    if host not in ("127.0.0.1", "::1", "localhost"):
+        return False
+    _sec = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+    return (not _sec) or request.headers.get("X-Telegram-Bot-Api-Secret-Token") == _sec
+
+
+@app.get("/internal/mode")
+async def _internal_mode(request: Request):
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="internal only")
+    return JSONResponse({"mode": _RUN_MODE["mode"], "version": BOT_VERSION})
+
+
+@app.post("/internal/mode")
+async def _internal_set_mode(request: Request):
+    """{"mode": "polling"} → استارتِ getUpdates | {"mode": "webhook"} → قطعِ polling + setWebhook"""
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="internal only")
+    body = await request.json()
+    mode = (body.get("mode") or "").strip().lower()
+    ptb_app = _PTB_APP
+    if ptb_app is None:
+        return JSONResponse({"ok": False, "error": "bot starting"}, status_code=503)
+    global _RUN_MODE
+    if mode == "polling" and _RUN_MODE["mode"] != "polling":
+        # تلگرام وبهوک را قبول نکرده → خودمان می‌کشیم (تضمینِ دریافتِ آپدیت‌ها)
+        await ptb_app.bot.delete_webhook(drop_pending_updates=False)
+        await ptb_app.updater.start_polling(drop_pending_updates=True)
+        _RUN_MODE["mode"] = "polling"
+        logger.warning("🔁 V194.4: Fallback Polling فعال شد (وبهوک توسط تلگرام ست نشد) — بات کامل است!")
+        print("🔁 حالتِ Polling فعال شد — بات ۱۰۰٪ کار می‌کند؛ هر وقت تلگرام وبهوک را قبول کند برمی‌گردیم")
+    elif mode == "webhook" and _RUN_MODE["mode"] != "webhook":
+        # تلگرام بالاخره قبول کرد → برگشتِ تمیز به webhook
+        try:
+            await ptb_app.updater.stop()
+        except Exception:
+            pass
+        _url = (os.environ.get("TUNNEL_URL") or "").rstrip("/")
+        _sec = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+        if _url:
+            kw = {"url": _url + "/webhook", "allowed_updates": ["message", "edited_message", "callback_query", "inline_query", "chat_member", "my_chat_member", "chat_join_request", "pre_checkout_query"], "max_connections": 40}
+            if _sec:
+                kw["secret_token"] = _sec
+            d = await ptb_app.bot.set_webhook(**kw)
+            _RUN_MODE["mode"] = "webhook" if d else _RUN_MODE["mode"]
+            logger.info(f"✅ برگشت به Webhook: {_url}/webhook → {d}")
+            print(f"✅ برگشت به حالتِ Webhook: {d}")
+        else:
+            return JSONResponse({"ok": False, "error": "TUNNEL_URL missing"}, status_code=400)
+    return JSONResponse({"ok": True, "mode": _RUN_MODE["mode"]})
 
 
 if __name__ == "__main__":
