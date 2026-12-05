@@ -1,0 +1,44 @@
+name: "🗄️ Restore Base DB (one-shot)"
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: "📥 دریافت سورس"
+        uses: actions/checkout@v4
+
+      - name: "📦 آماده‌سازی"
+        run: pip install -q requests
+
+      - name: "🧬 جای‌گذاریِ دیتابیسِ پایه + شمارشِ بازیکنان"
+        run: |
+          cp base_db/pharaoh_empire.db ./pharaoh_empire.db
+          python3 - <<'PY'
+          import sqlite3
+          con = sqlite3.connect('pharaoh_empire.db')
+          print('integrity:', con.execute('PRAGMA integrity_check').fetchone()[0])
+          print('users:', con.execute('SELECT COUNT(*) FROM users').fetchone()[0])
+          print('tables:', con.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0])
+          con.close()
+          print('BASE DB OK ✓')
+          PY
+
+      - name: "🔐 رمزنگاری با DB_PASS و آپلودِ db.enc (همان مکانیزمِ db_sync)"
+        env:
+          DB_PASS: ${{ secrets.DB_PASS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python deploy/db_sync.py snapshot
+
+      - name: "🧹 پاکسازیِ یک‌بارمصرف — حذفِ base_db از ریپو"
+        run: |
+          git config user.name "Pharaoh Bot"
+          git config user.email "pharaoh@bot.local"
+          git rm -r --cached base_db >/dev/null
+          rm -rf base_db
+          git commit -m "restore-base: one-shot migration done — players DB live" >/dev/null
+          git push
