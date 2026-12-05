@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════
-# V194.1 — امپراطوری فرعونیان — اجرای بات روی GitHub Actions (هر ۵ ساعت)
+# V194.2 — امپراطوری فرعونیان — اجرای بات روی GitHub Actions (هر ۵ ساعت)
 # تلگرام → POST /webhook (FastAPI/uvicorn) → تونلِ رایگانِ کلادفلر
+# V194.2: ضدِ تأخیرِ DNS (retry ۱۵×۱۰s + continue-on-error) + supervisorِ خودترمیم
 # ══════════════════════════════════════════════════════════════════════
 name: Pharaoh Bot Runtime
 
@@ -67,15 +68,17 @@ jobs:
           echo "🌐 تونل: $TUNNEL_URL"
           echo "🏛 مینی‌اپ: $TUNNEL_URL/miniapp/"
 
-      - name: 📡 ثبتِ Webhook تلگرام
-        run: |
-          curl -sS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || true  # هنوز بالا نیامده — فقط لاگ
-          python deploy/set_webhook.py "$TUNNEL_URL" || true
+      - name: 📡 ثبتِ Webhook تلگرام (حلقهٔ retry — حتی شکستِ نهایی هم وارک‌فلو را نمی‌کشد)
+        continue-on-error: true   # V194.2: تأخیرِ DNS روی دامنهٔ تازهٔ trycloudflare نباید اجرا را بکشد؛
+        run: |                    # supervisor هر ۲ دقیقه با --ensure خودش دوباره ست می‌کند
+          python deploy/set_webhook.py "$TUNNEL_URL"
 
-      - name: 🚀 اجرای بات (uvicorn bot:app) + سرپرستِ اسنپ‌شاتِ دیتابیس
+      - name: 🚀 اجرای بات (uvicorn bot:app) + سرپرستِ خودترمیم
         run: |
-          # uvicorn در پس‌زمینه بالا می‌آید؛ supervisor در پیش‌زمینه:
+          # uvicorn روی 7860 در پس‌زمینه بالا می‌آید؛ supervisor در پیش‌زمینه:
           #  • هر ۳۰ ثانیه سلامتِ uvicorn را چک می‌کند (کرش = بالا آوردنِ دوباره)
+          #  • هر ۳۰ ثانیه حیاتِ cloudflared را چک می‌کند (مرگِ تونل = تونلِ تازه + setWebhook جدید)
+          #  • هر ۲ دقیقه وبهوکِ خودترمیم (--ensure) — درمانِ تأخیرِ DNS تلگرام
           #  • هر ۱۰ دقیقه اسنپ‌شاتِ رمزشدهٔ دیتابیس را روی Release می‌گذارد
           #  • تا سقفِ timeout زنده می‌ماند — همان «uvicorn bot:app --host 0.0.0.0 --port 7860»
           python deploy/supervisor.py

@@ -1,27 +1,44 @@
 # -*- coding: utf-8 -*-
-"""V194.1 — ثبتِ Webhook تلگرام روی تونلِ کلادفلر
-استفاده:  python deploy/set_webhook.py https://XXXX.trycloudflare.com [--dry-run]
-محیط:     BOT_TOKEN (توکن بات — از Secret گیت‌هاب)، TELEGRAM_WEBHOOK_SECRET (اختیاری)
-نکته:     --dry-run فقط پلن را چاپ می‌کند و هیچ تماسِ API نمی‌زند (برای تست)."""
+"""V194.2 — ثبتِ Webhook تلگرام با حلقهٔ retry خودترمیم
+
+مشکلِ V194.1: تلگرام بلافاصله بعد از ساختِ تونلِ Quick Cloudflare هنوز نمی‌تواند
+دامنهٔ تازهٔ *.trycloudflare.com را در DNS بشناسد («Failed to resolve host») و
+setWebhook با ۴۰۰ رد می‌شد → وارک‌فلو می‌مُرد و بات اصلاً بالا نمی‌آمد.
+
+حلقهٔ جدید:
+• حداکثر ۱۵ تلاش با فاصلهٔ ۱۰ ثانیه (env: WEBHOOK_RETRY_MAX / WEBHOOK_RETRY_SECS)
+• اگر پاسخ «ok": true بود → موفق، ادامه
+• اگر بعد از همهٔ تلاش‌ها رد شد → خطا چاپ می‌شود ولی exit code = 0
+  (وارک‌فلو نباید بمیرد — supervisor هر ۲ دقیقه با --ensure دوباره تلاش می‌کند)
+
+حالت‌ها:
+  python deploy/set_webhook.py <tunnel_url>            ← ثبت با retry (پیش‌فرض)
+  python deploy/set_webhook.py <tunnel_url> --ensure   ← فقط اگر لازم باشد ست می‌کند (getWebhookInfo)
+  python deploy/set_webhook.py <tunnel_url> --force    ← بدونِ چک، مستقیم ست (بعد از تونلِ تازه)
+  python deploy/set_webhook.py <tunnel_url> --dry-run  ← بدونِ تماسِ API (تست)
+محیط: BOT_TOKEN (Secret گیت‌هاب)، TELEGRAM_WEBHOOK_SECRET (اختیاری)"""
 import os
 import sys
+import time
 
 import requests
 
+RETRY_MAX = int(os.environ.get("WEBHOOK_RETRY_MAX") or 15)
+RETRY_SECS = float(os.environ.get("WEBHOOK_RETRY_SECS") or 10)
 
-def main():
-    if len(sys.argv) < 2:
-        print("usage: python deploy/set_webhook.py <tunnel_url> [--dry-run]", file=sys.stderr)
-        sys.exit(2)
-    base = sys.argv[1].rstrip("/")
-    dry = "--dry-run" in sys.argv
-    token = (os.environ.get("BOT_TOKEN") or "").strip()
-    if not token:
-        print("❌ BOT_TOKEN در محیط نیست!", file=sys.stderr)
-        sys.exit(1)
-    secret = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
-    payload = {
-        "url": base + "/webhook",
+
+def _api(token, method, payload=None, timeout=30):
+    r = requests.post(f"https://api.telegram.org/bot{token}/{method}",
+                      json=payload or {}, timeout=timeout)
+    try:
+        return r.json()
+    except Exception:
+        return {"ok": False, "error_code": r.status_code, "description": f"HTTP {r.status_code}"}
+
+
+def _payload(base, secret):
+    p = {
+        "url": base.rstrip("/") + "/webhook",
         "drop_pending_updates": True,
         "allowed_updates": ["message", "edited_message", "callback_query",
                             "inline_query", "chat_member", "my_chat_member",
@@ -29,19 +46,68 @@ def main():
         "max_connections": 40,
     }
     if secret:
-        payload["secret_token"] = secret
+        p["secret_token"] = secret
+    return p
+
+
+def set_with_retry(token, payload, why=""):
+    """حلقهٔ retry — هرگز exit(1) نمی‌دهد؛ True/False برمی‌گرداند"""
+    for attempt in range(1, RETRY_MAX + 1):
+        d = _api(token, "setWebhook", payload)
+        if d.get("ok"):
+            print(f"✅ setWebhook موفق (تلاش {attempt}/{RETRY_MAX}){(' — ' + why) if why else ''}:", d.get("result"))
+            return True
+        desc = d.get("description", str(d))
+        # خطای DNS تلگرام روی دامنهٔ تازهٔ تونل → عادی است، صبر و تلاشِ دوباره
+        print(f"⏳ تلاش {attempt}/{RETRY_MAX} رد شد: {desc} — {int(RETRY_SECS)} ثانیه صبر...")
+        if attempt < RETRY_MAX:
+            time.sleep(RETRY_SECS)
+    print(f"❌ setWebhook بعد از {RETRY_MAX} تلاش ناموفق ماند{(' — ' + why) if why else ''} —"
+          f" supervisor هر ۲ دقیقه دوباره تلاش می‌کند (بات می‌تواند بالا بیاید)")
+    return False  # ← بدونِ sys.exit(1): وارک‌فلو ادامه پیدا کند
+
+
+def ensure(token, base, secret):
+    """حالتِ --ensure برای supervisor: فقط وقتی لازم است ست می‌کند"""
+    info = _api(token, "getWebhookInfo")
+    if not info.get("ok"):
+        print(f"⚠️ getWebhookInfo ناموفق: {info.get('description')} — ستِ مستقیم را امتحان می‌کنم")
+        return set_with_retry(token, _payload(base, secret), why="ensure→direct")
+    res = info.get("result") or {}
+    cur = (res.get("url") or "").rstrip("/")
+    want = base.rstrip("/") + "/webhook"
+    last_err = res.get("last_error_message") or ""
+    if cur == want and not last_err:
+        return True  # همه‌چیز سالم — هیچ کاری لازم نیست
+    if cur == want and last_err:
+        print(f"🔁 وبهوک ست است ولی تلگرام خطا دارد: «{last_err}» — دوباره ست می‌کنم (idempotent)")
+        return set_with_retry(token, _payload(base, secret), why="ensure: last_error")
+    print(f"🔁 وبهوکِ فعلی «{cur or '(خالی)'}» ≠ موردِ انتظار «{want}» — ست می‌کنم")
+    return set_with_retry(token, _payload(base, secret), why="ensure: url changed")
+
+
+def main():
+    argv = [a for a in sys.argv[1:] if not a.startswith("--")]
+    flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    if not argv:
+        print("usage: python deploy/set_webhook.py <tunnel_url> [--ensure|--force|--dry-run]", file=sys.stderr)
+        sys.exit(2)
+    base = argv[0]
+    token = (os.environ.get("BOT_TOKEN") or "").strip()
+    if not token:
+        print("❌ BOT_TOKEN در محیط نیست! (Secret گیت‌هاب را چک کن)", file=sys.stderr)
+        sys.exit(0)  # ← حتی اینجا هم وارک‌فلو را نمی‌کشیم؛ supervisor بعداً دوباره تلاش می‌کند
+    secret = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+    payload = _payload(base, secret)
     print("🔗 Webhook URL:", payload["url"])
-    if dry:
+    if "--dry-run" in flags:
         print("🧪 dry-run — تماسی زده نشد:", payload)
         return
-    r = requests.post(f"https://api.telegram.org/bot{token}/setWebhook",
-                      json=payload, timeout=30)
-    data = r.json()
-    if data.get("ok"):
-        print("✅ setWebhook موفق:", data.get("result"))
-    else:
-        print("❌ setWebhook رد شد:", data, file=sys.stderr)
-        sys.exit(1)
+    if "--ensure" in flags:
+        ensure(token, base, secret)
+    else:  # پیش‌فرض و --force هر دو: ست با حلقهٔ retry
+        set_with_retry(token, payload, why="force (تونلِ تازه)" if "--force" in flags else "")
+    # exit code همیشه ۰ — ادامهٔ وارک‌فلو (استارتِ بات) مقدس است!
 
 
 if __name__ == "__main__":
