@@ -1,0 +1,21 @@
+{
+  "version": "V188",
+  "total": 70,
+  "passed": 70,
+  "failed": 0,
+  "sections": [
+    "level70_lore",
+    "entity_shop",
+    "settings_media",
+    "card_prices",
+    "war_engine",
+    "miniapp_ui",
+    "sanity"
+  ],
+  "images": [
+    "map_hero.jpg",
+    "win.jpg",
+    "lose.jpg",
+    "attack.jpg"
+  ]
+}

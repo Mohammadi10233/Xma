@@ -1,0 +1,85 @@
+# ══════════════════════════════════════════════════════════════════════
+# V194.1 — امپراطوری فرعونیان — اجرای بات روی GitHub Actions (هر ۵ ساعت)
+# تلگرام → POST /webhook (FastAPI/uvicorn) → تونلِ رایگانِ کلادفلر
+# ══════════════════════════════════════════════════════════════════════
+name: Pharaoh Bot Runtime
+
+on:
+  schedule:
+    # هر ۵ ساعت یک‌بار (ساعتِ UTC)
+    - cron: "0 */5 * * *"
+  workflow_dispatch: {}   # اجرای دستی از تبِ Actions (برای اولین راه‌اندازی)
+
+permissions:
+  contents: write          # برای آپلودِ اسنپ‌شاتِ رمزشدهٔ دیتابیس روی Release
+
+# اگر اجرای بعدی شروع شود، اجرای قبلی لغو می‌شود (دو بات همزمان = دکمه‌های خراب!)
+concurrency:
+  group: pharaoh-bot
+  cancel-in-progress: true
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    # سقفِ رانرهای گیت‌هاب ۶ ساعت است — ۳۵۵ دقیقه زیرِ سقف تا تمیز تمام شود
+    timeout-minutes: 355
+    env:
+      PORT: "7860"
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+      DB_PASS: ${{ secrets.DB_PASS }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: 📥 دریافت سورس
+        uses: actions/checkout@v4
+
+      - name: 🐍 پایتون ۳.۱۰
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: 📦 نصب وابستگی‌ها
+        run: pip install -r requirements.txt
+
+      - name: 🗝️ پیش‌بازرسیِ سکرت‌ها
+        run: |
+          [ -n "$BOT_TOKEN" ] || { echo "❌ سِکرِتِ BOT_TOKEN تنظیم نشده! Settings ← Secrets ← Actions"; exit 1; }
+          [ -n "$DB_PASS" ]   || { echo "❌ سِکرِتِ DB_PASS تنظیم نشده! (کلیدِ رمزِ دیتابیس)"; exit 1; }
+          echo "✅ سکرت‌ها آماده‌اند"
+
+      - name: 🗄️ بازیابیِ دیتابیسِ رمزشده (از اجرای قبلی)
+        run: python deploy/db_sync.py restore
+
+      - name: 🌍 تونلِ کلادفلر (رایگان، بدونِ نصب)
+        run: |
+          if ! command -v cloudflared >/dev/null 2>&1; then
+            wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+              -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+          fi
+          nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cloudflared.log >/dev/null 2>&1 &
+          echo "tunnel started (log: /tmp/cloudflared.log)"
+
+      - name: 🔎 استخراجِ URL تونل + آدرسِ مینی‌اپ
+        run: |
+          TUNNEL_URL=$(python deploy/tunnel_url.py /tmp/cloudflared.log)
+          echo "TUNNEL_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
+          echo "🌐 تونل: $TUNNEL_URL"
+          echo "🏛 مینی‌اپ: $TUNNEL_URL/miniapp/"
+
+      - name: 📡 ثبتِ Webhook تلگرام
+        run: |
+          curl -sS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || true  # هنوز بالا نیامده — فقط لاگ
+          python deploy/set_webhook.py "$TUNNEL_URL"
+
+      - name: 🚀 اجرای بات (uvicorn bot:app) + سرپرستِ اسنپ‌شاتِ دیتابیس
+        run: |
+          # uvicorn در پس‌زمینه بالا می‌آید؛ supervisor در پیش‌زمینه:
+          #  • هر ۳۰ ثانیه سلامتِ uvicorn را چک می‌کند (کرش = بالا آوردنِ دوباره)
+          #  • هر ۱۰ دقیقه اسنپ‌شاتِ رمزشدهٔ دیتابیس را روی Release می‌گذارد
+          #  • تا سقفِ timeout زنده می‌ماند — همان «uvicorn bot:app --host 0.0.0.0 --port 7860»
+          python deploy/supervisor.py
+
+      - name: 💾 اسنپ‌شاتِ پایانی (اگر تمیز تمام شده باشد)
+        if: always()
+        run: python deploy/db_sync.py snapshot

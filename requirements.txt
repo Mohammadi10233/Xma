@@ -1,0 +1,12 @@
+# V194.1 — امپراطوری فرعونیان — وابستگی‌های اجرا روی GitHub Actions (Docker/uvicorn)
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-telegram-bot[job-queue]==22.5
+aiosqlite>=0.20
+Pillow
+httpx[socks]>=0.27
+arabic-reshaper
+python-bidi
+requests==2.32.3
+# باینریِ تونلِ کلادفلر (پکیج رسمی PyPI — باینری را روی PATH می‌گذارد)
+cloudflared==1.4.4

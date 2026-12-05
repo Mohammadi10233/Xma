@@ -1,0 +1,16 @@
+# V194.1 — امپراطوری فرعونیان — مهاجرت به GitHub Actions (حالت Webhook)
+# فایل‌های runtime نباید به گیت‌هاب بروند
+*.db
+*.db-wal
+*.db-shm
+bot.pid
+__pycache__/
+*.pyc
+tg_session/
+miniapp/bin/
+miniapp/public_url.txt
+.venv/
+venv/
+.DS_Store
+test_*.py
+test_*.json

@@ -1,0 +1,678 @@
+"""
+اجتماعی: ازدواج، فرزندان، دزدی، طلاق - V23 کامل
+"""
+import logging, aiosqlite, json, random, os
+from datetime import datetime, timedelta, timezone
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import ContextTypes
+from db import get_db, get_user, ensure_user, update_user
+from utils.keyboards import back_button, IKB, COLOR_GREEN, COLOR_BLUE, COLOR_RED, COLOR_YELLOW, safe_edit_or_reply, is_style_error, strip_styles, disable_button_styles
+from utils.helpers import touch_user, to_persian_num, esc, is_jailed, is_frozen
+from utils.messages import (MARRY_PROPOSE_MSG, MARRY_SUCCESS_MSG, CHILD_BORN_MSG, BABY_DUE_MSG,
+                            STEAL_SUCCESS_MSG, STEAL_FAIL_MSG, ALREADY_MARRIED_MSG, INSUFFICIENT_FUNDS,
+                            JAILED_MSG, FROZEN_MSG_USER, DIVORCE_CONFIRM_MSG, DIVORCE_SUCCESS_MSG,
+                            DIVORCE_NOT_MARRIED_MSG, BABY_NOT_READY_MSG, BABY_BORN_MSG)
+from config import (MARRIAGE_COST_GOLD, MARRIAGE_COST_CREDIT, STEAL_COOLDOWN_HOURS,
+                    STEAL_SUCCESS_CHANCE, STEAL_MIN_PERCENT, STEAL_MAX_PERCENT,
+                    STEAL_FAIL_GOLD_PENALTY, STEAL_FAIL_CREDIT_PENALTY,
+                    REPRODUCTION_MIN_CREDIT, REPRODUCTION_COOLDOWN_DAYS, REPRODUCTION_DURATION_DAYS,
+                    ADMIN_ID)
+from handlers.common import respond
+from utils.keyboards import KB  # V131
+
+logger = logging.getLogger(__name__)
+BABY_NAMES_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "baby_names.json")
+PENDING_PROPOSALS = {}
+
+
+async def cmd_marry(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        user = update.effective_user
+        is_command = bool(update.message and update.message.text and update.message.text.startswith("/"))
+        if is_command:
+            from utils.helpers import send_typing_action, send_command_sticker
+            await send_typing_action(update, ctx)
+            await send_command_sticker(update, "marry")
+        chat = update.effective_chat
+        if chat.type == "private":
+            text = (
+                "💍 <b>ازدواج در امپراطوری</b> 💍\n\n"
+                "📍 <b>ازدواج فقط در گروه امکان‌پذیر است.</b>\n\n"
+                # V124-FIX: قبلاً متن قدیمی «500 طلا + 50 اعتبار» بود ولی هزینه واقعی از V113 همین است
+                f"💰 <b>هزینه:</b> {to_persian_num(MARRIAGE_COST_GOLD)} طلا + {to_persian_num(MARRIAGE_COST_CREDIT)} اعتبار\n"
+                "🎯 <b>روش:</b> در گروه روی پیام کسی reply کن و /marry بزن"
+            )
+            await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+            return
+
+        db = await get_db()
+        u = await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        if user.id != ADMIN_ID:
+            if is_jailed(u):
+                await db.close()
+                await respond(update, ctx, JAILED_MSG, back_button("social_menu"))
+                return
+            if is_frozen(u):
+                await db.close()
+                await respond(update, ctx, FROZEN_MSG_USER, back_button("social_menu"))
+                return
+        await db.close()
+
+        target = None
+        if update.message and update.message.reply_to_message:
+            target = update.message.reply_to_message.from_user
+        elif ctx.args:
+            uname = ctx.args[0].lstrip("@")
+            db = await get_db()
+            async with db.execute("SELECT * FROM users WHERE username = ?", (uname,)) as cur:
+                row = await cur.fetchone()
+            await db.close()
+            if row:
+                class Tmp:
+                    id = row["user_id"]
+                    first_name = row["first_name"] or uname
+                    username = row["username"]
+                target = Tmp()
+
+        if target is None or target.id == user.id:
+            text = ("💍 <b>برای ازدواج:</b>\n• روی پیام طرف reply کن و /marry بزن\n"
+                    "• یا /marry @username بزن")
+            await respond(update, ctx, text, back_button("social_menu"))
+            return
+
+        db = await get_db()
+        t = await ensure_user(db, target.id, target.username, target.first_name)
+        # V113: چک سطح هر دو کاربر برای ازدواج (سطح 15)
+        from db import get_player_level_safe
+        u_level = get_player_level_safe(u, user.id)
+        t_level = get_player_level_safe(t, target.id)
+        MARRY_LEVEL = 15
+        if u_level < MARRY_LEVEL and user.id != ADMIN_ID:
+            await db.close()
+            await respond(update, ctx,
+                f"🔒 <b>عشق داش!</b>\n\n"
+                f"برای ازدواج باید به سطح <b>{to_persian_num(MARRY_LEVEL)}</b> برسی!\n"
+                f"📊 سطح فعلی شما: <b>{to_persian_num(u_level)}</b>",
+                back_button("social_menu"))
+            return
+        if t_level < MARRY_LEVEL and target.id != ADMIN_ID:
+            await db.close()
+            await respond(update, ctx,
+                f"🔒 <b>طرف مقابل به سطح لازم نرسیده!</b>\n\n"
+                f"برای ازدواج، هر دو باید به سطح <b>{to_persian_num(MARRY_LEVEL)}</b> رسیده باشن!\n"
+                f"📊 سطح طرف مقابل: <b>{to_persian_num(t_level)}</b>",
+                back_button("social_menu"))
+            return
+        if u.get("is_married"):
+            await db.close()
+            await respond(update, ctx, ALREADY_MARRIED_MSG, back_button("social_menu"))
+            return
+        if t.get("is_married"):
+            await db.close()
+            await respond(update, ctx, "💔 این شخص از قبل ازدواج کرده!", back_button("social_menu"))
+            return
+        if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
+            await db.close()
+            await respond(update, ctx, INSUFFICIENT_FUNDS, back_button("social_menu"))
+            return
+        await db.close()
+
+        attacker_name = esc(u.get("first_name"))
+        defender_name = esc(t.get("first_name"))
+        text = MARRY_PROPOSE_MSG.format(user1=attacker_name, user2=defender_name)
+        kb = KB([
+            [IKB("💍 قبول", f"marry_accept_{user.id}_{target.id}", COLOR_GREEN),
+             IKB("❌ رد", f"marry_reject_{user.id}_{target.id}", COLOR_RED)],
+        ])
+        await respond(update, ctx, text, kb, is_important=True)
+        PENDING_PROPOSALS[(user.id, target.id)] = chat.id
+    except Exception as e:
+        logger.error(f"cmd_marry error: {e}", exc_info=True)
+        await respond(update, ctx, f"❌ خطا: {e}", back_button("social_menu"))
+
+
+async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_id: int, target_id: int):
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        if user.id != target_id:
+            await q.answer("فقط طرف پیشنهاد شده می‌تواند قبول کند!", show_alert=True)
+            return
+        db = await get_db()
+        u = await get_user(db, proposer_id)
+        t = await get_user(db, target_id)
+        if not u or not t:
+            await db.close()
+            await q.answer("کاربر یافت نشد!", show_alert=True)
+            return
+        if u.get("is_married") or t.get("is_married"):
+            await db.close()
+            await q.answer("یکی از شما ازدواج کرده!", show_alert=True)
+            return
+        if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
+            await db.close()
+            await q.answer("منابع کافی نیست!", show_alert=True)
+            return
+        await update_user(db, proposer_id, gold=u["gold"] - MARRIAGE_COST_GOLD,
+                          credit=u["credit"] - MARRIAGE_COST_CREDIT,
+                          is_married=1, spouse_id=target_id)
+        await update_user(db, target_id, is_married=1, spouse_id=proposer_id)
+        await db.execute("INSERT INTO marriages (user1_id, user2_id, married_at) VALUES (?, ?, ?)",
+                         (proposer_id, target_id, datetime.now(timezone.utc).isoformat()))
+        await db.commit()
+        await db.close()
+        # پیام به پیوی هر دو طرف
+        try:
+            await ctx.bot.send_message(proposer_id,
+                f"💍 <b>ازدواج شما با {esc(t.get('first_name'))} ثبت شد!</b>\n"
+                f"💰 هزینه: {to_persian_num(MARRIAGE_COST_GOLD)} طلا + {to_persian_num(MARRIAGE_COST_CREDIT)} اعتبار",
+                parse_mode="HTML")
+        except:
+            pass
+        try:
+            await ctx.bot.send_message(target_id,
+                f"💍 <b>ازدواج شما با {esc(u.get('first_name'))} ثبت شد!</b>",
+                parse_mode="HTML")
+        except:
+            pass
+        PENDING_PROPOSALS.pop((proposer_id, target_id), None)
+        text = MARRY_SUCCESS_MSG.format(user1=esc(u.get("first_name")), user2=esc(t.get("first_name")))
+        await q.answer("💍 ازدواج مبارک!", show_alert=True)
+        try:
+            await q.edit_message_text(text, parse_mode="HTML")
+        except:
+            pass
+    except Exception as e:
+        logger.error(f"marry_accept error: {e}", exc_info=True)
+
+
+async def marry_reject(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_id: int, target_id: int):
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        if user.id != target_id:
+            await q.answer("فقط طرف پیشنهاد شده می‌تواند رد کند!", show_alert=True)
+            return
+        PENDING_PROPOSALS.pop((proposer_id, target_id), None)
+        await q.answer()
+        try:
+            await q.edit_message_text("💔 <b>ای دل شکسته!</b> درخواست ازدواج رد شد.", parse_mode="HTML")
+        except:
+            pass
+    except Exception as e:
+        logger.error(f"marry_reject error: {e}", exc_info=True)
+
+
+async def cmd_children(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        user = update.effective_user
+        db = await get_db()
+        await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        async with db.execute("SELECT * FROM children WHERE parent_id = ? ORDER BY born_at DESC", (user.id,)) as cur:
+            rows = await cur.fetchall()
+        await db.close()
+        if not rows:
+            text = "👶 <b>هنوز فرزندی نداری!</b> برای تولید مثل، /reproduce رو در گروه بزن."
+        else:
+            lines = [f"👶 <b>فرزندان فرعون ({to_persian_num(len(rows))})</b> 👶\n"]
+            for c in rows:
+                gender_emoji = "👦" if c["gender"] == "male" else "👧"
+                twin = " (دوقلو)" if c["is_twin"] else ""
+                lines.append(f"{gender_emoji} {esc(c['name'])}{twin}")
+                born = c["born_at"][:10] if c["born_at"] else "نامشخص"
+                lines.append(f"   📅 تولد: {born}\n")
+            text = "\n".join(lines)
+        await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+    except Exception as e:
+        logger.error(f"cmd_children error: {e}", exc_info=True)
+
+
+async def cmd_reproduce(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        user = update.effective_user
+        chat = update.effective_chat
+        if chat.type == "private":
+            text = (
+                "👶 <b>تولید مثل فرعونی</b> 👶\n\n"
+                "📍 <b>تولید مثل فقط در گروه امکان‌پذیر است.</b>\n\n"
+                "📋 <b>شرایط:</b>\n• باید ازدواج کرده باشید\n• حداقل 1000 اعتبار\n"
+                "• هر 20 روز یک بار\n• 10 روز تا تولد\n\n"
+                "🎁 <b>پاداش تولد:</b>\n• پسر: 200 طلا\n• دختر: 100 طلا\n• دوقلو: 500 طلا (شانس 5٪)\n\n"
+                "🎯 <b>روش:</b> در گروه /reproduce بزن"
+            )
+            await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+            return
+
+        db = await get_db()
+        u = await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        if user.id != ADMIN_ID:
+            if is_jailed(u):
+                await db.close()
+                await respond(update, ctx, JAILED_MSG, back_button("social_menu"))
+                return
+            if is_frozen(u):
+                await db.close()
+                await respond(update, ctx, FROZEN_MSG_USER, back_button("social_menu"))
+                return
+        if not u.get("is_married"):
+            await db.close()
+            await respond(update, ctx, "💍 <b>اول ازدواج کن!</b> برای تولید مثل باید متأهل باشی.", back_button("social_menu"))
+            return
+        if u.get("baby_due_date"):
+            try:
+                due_dt = datetime.fromisoformat(u["baby_due_date"])
+                now = datetime.now(timezone.utc)
+                if now < due_dt:
+                    remaining = due_dt - now
+                    days = remaining.days
+                    hours = int(remaining.total_seconds() // 3600) % 24
+                    await db.close()
+                    text = BABY_NOT_READY_MSG.format(days=to_persian_num(days), hours=to_persian_num(hours))
+                    await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+                    return
+            except:
+                pass
+        if u["credit"] < REPRODUCTION_MIN_CREDIT:
+            await db.close()
+            await respond(update, ctx, f"⭐ <b>اعتبار کافی نیست!</b> نیاز به {to_persian_num(REPRODUCTION_MIN_CREDIT)} اعتبار.", back_button("social_menu"))
+            return
+        last = u.get("last_reproduction")
+        if last:
+            try:
+                last_dt = datetime.fromisoformat(last)
+                if datetime.now(timezone.utc) - last_dt < timedelta(days=REPRODUCTION_COOLDOWN_DAYS):
+                    remaining = timedelta(days=REPRODUCTION_COOLDOWN_DAYS) - (datetime.now(timezone.utc) - last_dt)
+                    await db.close()
+                    await respond(update, ctx, f"⏳ <b>هنوز زود است!</b> {to_persian_num(remaining.days)} روز دیگر صبر کن.", back_button("social_menu"))
+                    return
+            except:
+                pass
+        due_date = datetime.now(timezone.utc) + timedelta(days=REPRODUCTION_DURATION_DAYS)
+        # V136: ثبت گروهِ محل بارداری برای تولد مطمئن (حتی بعد از ری‌استارت بات)
+        await update_user(db, user.id, last_reproduction=datetime.now(timezone.utc).isoformat(),
+                          baby_gender=random.choice(["male", "female"]),
+                          baby_due_date=due_date.isoformat(),
+                          baby_chat_id=chat.id)
+        spouse = await get_user(db, u.get("spouse_id")) if u.get("spouse_id") else None
+        spouse_name = esc(spouse.get("first_name")) if spouse else "نامشخص"
+        user_name = esc(u.get("first_name"))
+        await db.commit()
+        await db.close()
+
+        text = BABY_DUE_MSG.format(user1=user_name, user2=spouse_name)
+        await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+        # V124-FIX: قبلاً تولد با تاخیر ثابت ۶۰ ثانیه زمان‌بندی میشد در حالی که پیام
+# میگفت ۱۰ روز! الان دقیقاً روی موعد اعلامشده (baby_due_date) متولد میشه.
+        try:
+            born_delay = max(5, (due_date - datetime.now(timezone.utc)).total_seconds())
+        except Exception:
+            born_delay = timedelta(days=REPRODUCTION_DURATION_DAYS).total_seconds()
+        # V136: اگر job_queue در دسترس نبود (سروش)، تیک نجات‌دهندهٔ baby_due_check_tick
+        # هر ۱۰ دقیقه موعد را چک می‌کند و نوزاد را به دنیا می‌آورد — هیچ نوزادی دیگر گم نمی‌شود.
+        try:
+            if getattr(ctx, "job_queue", None) is not None:
+                ctx.job_queue.run_once(baby_born_job, born_delay, data={"user_id": user.id, "chat_id": chat.id},
+                                       name=f"baby_born_{user.id}_{int(datetime.now(timezone.utc).timestamp())}")
+        except AttributeError:
+            pass
+    except Exception as e:
+        logger.error(f"cmd_reproduce error: {e}", exc_info=True)
+        await respond(update, ctx, f"❌ خطا: {e}", back_button("social_menu"))
+
+
+async def baby_born_job(ctx):
+    try:
+        data = ctx.job.data
+        user_id, chat_id = data["user_id"], data["chat_id"]
+        db = await get_db()
+        u = await get_user(db, user_id)
+        if not u:
+            await db.close()
+            return
+        # V136: اگر بارداری قبلاً با تیک نجات‌دهنده تحویل شده، دوباره تولد نزن
+        if not u.get("baby_due_date"):
+            await db.close()
+            return
+        gender = u.get("baby_gender") or "male"
+        is_twin = random.random() < 0.05
+        try:
+            with open(BABY_NAMES_PATH, "r", encoding="utf-8") as f:
+                names = json.load(f)
+            baby_names = names.get(gender, ["آریا"])
+        except:
+            # V136: اسم‌های ایرانی (طبق درخواست صاحب ربات)
+            baby_names = ["آریا"] if gender == "male" else ["یاسنا"]
+        name = random.choice(baby_names)
+        # V136: اگر گروه ثبت‌شده در دسترس نیست از baby_chat_id استفاده کن
+        chat_id = chat_id or u.get("baby_chat_id")
+        reward = 500 if is_twin else (200 if gender == "male" else 100)
+        await update_user(db, user_id, gold=u["gold"] + reward, baby_gender=None,
+                          baby_due_date=None, prestige=u["prestige"] + (10 if is_twin else 5))
+        await db.execute(
+            "INSERT INTO children (parent_id, mother_id, father_id, name, gender, born_at, is_twin) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user_id, u.get("spouse_id") or 0, user_id, name, gender,
+             datetime.now(timezone.utc).isoformat(), 1 if is_twin else 0))
+        # V124-FIX (باگ خطرناک): قبلاً اینجا بود: UPDATE users SET gold = gold + 10 بدون WHERE
+# یعنی موقع هر تولد، همه‌ی بازیکنان کل دیتابیس ۱۰ طلا مجانی می‌گرفتن (تورم بی‌سروصدا)!
+        # الان برکت تولد فقط به پدر و مادر میرسه.
+        if u.get("spouse_id"):
+            spouse_row = await get_user(db, u["spouse_id"])
+            if spouse_row:
+                from utils.helpers import clamp_db_int
+                await update_user(db, u["spouse_id"], gold=clamp_db_int(spouse_row["gold"] + 10))
+        await db.commit()
+        # V109: 100 XP تولد فرزند (هم به شوهر هم به همسر)
+        try:
+            from db import add_player_xp
+            await add_player_xp(db, user_id, 100)  # شوهر
+            spouse_id = u.get("spouse_id")
+            if spouse_id:
+                await add_player_xp(db, spouse_id, 100)  # همسر
+        except:
+            pass
+        spouse = await get_user(db, u.get("spouse_id")) if u.get("spouse_id") else None
+        spouse_name = esc(spouse.get("first_name")) if spouse else "نامشخص"
+        user_name = esc(u.get("first_name"))
+        await db.close()
+        gender_text = "👦 پسر" if gender == "male" else "👧 دختر"
+        if is_twin:
+            gender_text = "👶 دوقلو!"
+        text = BABY_BORN_MSG.format(
+            user1=user_name, user2=spouse_name,
+            name=esc(name), gender=gender_text, reward=to_persian_num(reward)
+        )
+        try:
+            # V136: طبق قانون دائمی صاحب ربات — هیچ پیامی سنجاق نمی‌شود
+            await ctx.bot.send_message(chat_id, text, parse_mode="HTML")
+        except:
+            pass
+        # پیام به پیوی هر دو والد
+        try:
+            await ctx.bot.send_message(user_id,
+                f"👶 <b>فرزندت متولد شد!</b>\n"
+                f"👤 نام: {esc(name)}\n"
+                f"🪙 پاداش: +{to_persian_num(reward)} طلا",
+                parse_mode="HTML")
+        except:
+            pass
+        if u.get("spouse_id"):
+            try:
+                await ctx.bot.send_message(u["spouse_id"],
+                    f"👶 <b>فرزندت متولد شد!</b>\n"
+                    f"👤 نام: {esc(name)}\n"
+                    f"🪙 پاداش: +10 طلا (هدیه جمعی)",
+                    parse_mode="HTML")
+            except:
+                pass
+    except Exception as e:
+        logger.error(f"baby_born error: {e}")
+
+
+async def cmd_steal(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        user = update.effective_user
+        is_command = bool(update.message and update.message.text and update.message.text.startswith("/"))
+        if is_command:
+            from utils.helpers import send_typing_action, send_command_sticker
+            await send_typing_action(update, ctx)
+            await send_command_sticker(update, "steal")
+        chat = update.effective_chat
+        if chat.type != "private":
+            text = "🕵️ <b>دزدی فقط در پیوی ربات امکان‌پذیر است!</b>\n📍 به پیوی ربات بیا و دستور /steal رو بزن."
+            await respond(update, ctx, text, back_button("social_menu"))
+            return
+
+        if not ctx.args:
+            db = await get_db()
+            u = await ensure_user(db, user.id, user.username, user.first_name)
+            await touch_user(db, user.id)
+            await db.close()
+            text = (
+                "🕵️ <b>دزدی فرعونی</b> 🕵️\n\n"
+                "🎯 <b>روش استفاده:</b>\n"
+                "<code>/steal &lt;آیدی مخفی 12 رقمی&gt;</code>\n\n"
+                "⏳ هر 24 ساعت یک بار\n📊 شانس موفقیت: 50٪\n"
+                "💰 موفقیت: 10-30٪ طلا قربانی\n💔 شکست: 100 طلا + 10 اعتبار جریمه\n\n"
+                "<i>مثال: /steal 123456789012</i>\n\n"
+                f"🤫 <b>آیدی مخفی شما:</b> <code>{u['hidden_id']}</code>\n"
+                "<i>هر 6 ساعت می‌توانی با دکمه زیر آن را تغییر دهی</i>"
+            )
+            kb = KB([
+                [IKB("🔄 تغییر آیدی مخفی", "change_hidden_id", COLOR_YELLOW)],
+                [IKB("🔙 برگشت", "main_menu", COLOR_BLUE)],
+            ])
+            await respond(update, ctx, text, kb, is_important=True)
+            return
+
+        hidden_id = ctx.args[0]
+        db = await get_db()
+        u = await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        # V124-FIX: دستور /steal چک زندان/فریز نداشت - کاربر زندانی و فریزشده می‌توانست دزدی کند!
+        if user.id != ADMIN_ID and (is_jailed(u) or is_frozen(u)):
+            await db.close()
+            await respond(update, ctx, JAILED_MSG if is_jailed(u) else FROZEN_MSG_USER, back_button("social_menu"))
+            return
+        async with db.execute("SELECT * FROM users WHERE hidden_id = ?", (hidden_id,)) as cur:
+            row = await cur.fetchone()
+        if not row:
+            await db.close()
+            await respond(update, ctx, "🔍 <b>قربانی با این آیدی مخفی یافت نشد!</b>", back_button("social_menu"))
+            return
+        if row["user_id"] == user.id:
+            await db.close()
+            await respond(update, ctx, "🤔 <b>از خودت دزدی نمی‌توانی بکنی!</b>", back_button("social_menu"))
+            return
+        last = u.get("last_steal")
+        if last:
+            try:
+                last_dt = datetime.fromisoformat(last)
+                if datetime.now(timezone.utc) - last_dt < timedelta(hours=STEAL_COOLDOWN_HOURS):
+                    remaining = timedelta(hours=STEAL_COOLDOWN_HOURS) - (datetime.now(timezone.utc) - last_dt)
+                    hours = int(remaining.total_seconds() / 3600)
+                    await db.close()
+                    await respond(update, ctx, f"⏳ <b>هنوز زود است!</b> {to_persian_num(hours)} ساعت دیگر صبر کن.", back_button("social_menu"))
+                    return
+            except:
+                pass
+        success = random.random() < STEAL_SUCCESS_CHANCE
+        if success:
+            percent = random.uniform(STEAL_MIN_PERCENT, STEAL_MAX_PERCENT)
+            stolen = int(row["gold"] * percent)
+            if stolen <= 0:
+                success = False
+            else:
+                await update_user(db, user.id, gold=u["gold"] + stolen, last_steal=datetime.now(timezone.utc).isoformat())
+                await update_user(db, row["user_id"], gold=max(0, row["gold"] - stolen))
+                await db.commit()
+                await db.close()
+                text = STEAL_SUCCESS_MSG.format(user=esc(row["first_name"]), amount=to_persian_num(stolen))
+                await respond(update, ctx, text, back_button("social_menu"))
+                return
+        if not success:
+            await update_user(db, user.id, gold=max(0, u["gold"] - STEAL_FAIL_GOLD_PENALTY),
+                              credit=max(0, u["credit"] - STEAL_FAIL_CREDIT_PENALTY),
+                              last_steal=datetime.now(timezone.utc).isoformat())
+            await db.commit()
+            await db.close()
+            text = STEAL_FAIL_MSG.format(user=esc(row["first_name"]))
+            await respond(update, ctx, text, back_button("social_menu"))
+    except Exception as e:
+        logger.error(f"cmd_steal error: {e}", exc_info=True)
+        await respond(update, ctx, f"❌ خطا: {e}", back_button("social_menu"))
+
+
+async def change_hidden_id_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        await q.answer()
+        db = await get_db()
+        u = await get_user(db, user.id)
+        if not u:
+            await db.close()
+            await q.answer("ابتدا /start بزن!", show_alert=True)
+            return
+        await db.close()
+        text = (
+            "🔄 <b>تغییر آیدی مخفی</b>\n\n"
+            f"🤫 آیدی مخفی فعلی: <code>{u['hidden_id']}</code>\n\n"
+            "⚠️ <b>هشدار:</b>\n"
+            "• آیدی مخفی قبلی دیگر قابل استفاده نخواهد بود\n"
+            "• این عمل قابل بازگشت نیست\n\n"
+            "آیا مطمئنی؟"
+        )
+        kb = KB([
+            [IKB("✅ بله، تغییر بده", "do_change_hidden_id", COLOR_GREEN),
+             IKB("❌ خیر", "steal_menu", COLOR_RED)],
+        ])
+        await safe_edit_or_reply(q, text, kb)
+    except Exception as e:
+        logger.error(f"change_hidden_id_handler error: {e}", exc_info=True)
+
+
+async def do_change_hidden_id_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        await q.answer()
+        db = await get_db()
+        from db import change_hidden_id
+        new_id = await change_hidden_id(db, user.id)
+        await db.close()
+        text = (
+            "✅ <b>آیدی مخفی تغییر کرد!</b>\n\n"
+            f"🤫 آیدی مخفی جدید: <code>{new_id}</code>\n\n"
+            "<i>این آیدی را مخفی نگه دار!</i>"
+        )
+        kb = KB([
+            [IKB("🔙 برگشت", "steal_menu", COLOR_BLUE)],
+        ])
+        await safe_edit_or_reply(q, text, kb)
+    except Exception as e:
+        logger.error(f"do_change_hidden_id error: {e}", exc_info=True)
+
+
+# ==================== طلاق ====================
+async def cmd_divorce(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        user = update.effective_user
+        db = await get_db()
+        u = await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        await db.close()
+        if not u.get("is_married"):
+            await respond(update, ctx, DIVORCE_NOT_MARRIED_MSG, back_button("social_menu"))
+            return
+        if u["gold"] < 3000 or u["wheat"] < 5000:  # V113
+            await respond(update, ctx, "💸 <b>منابع کافی نیست!</b> طلاق نیاز به 3000 طلا + 5000 گندم دارد.", back_button("social_menu"))
+            return
+        kb = KB([
+            [IKB("💔 بله، طلاق بگیر", "divorce_confirm", COLOR_RED),
+             IKB("❌ خیر", "main_menu", COLOR_GREEN)],
+        ])
+        await respond(update, ctx, DIVORCE_CONFIRM_MSG, kb, is_important=True)
+    except Exception as e:
+        logger.error(f"cmd_divorce error: {e}", exc_info=True)
+
+
+async def divorce_confirm_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        await q.answer()
+        db = await get_db()
+        u = await get_user(db, user.id)
+        if not u or not u.get("is_married"):
+            await db.close()
+            await q.answer("شما ازدواج نکرده‌اید!", show_alert=True)
+            return
+        if u["gold"] < 3000 or u["wheat"] < 5000:  # V113
+            await db.close()
+            await q.answer("طلا کافی نیست!", show_alert=True)
+            return
+        spouse_id = u.get("spouse_id")
+        spouse = await get_user(db, spouse_id) if spouse_id else None
+        new_gold = u["gold"] - 3000  # V113
+        new_wheat = u["wheat"] - 5000  # V113
+        gold_loss = int(new_gold * 0.01)
+        wheat_loss = int(new_wheat * 0.01)
+        stone_loss = int(u["stone"] * 0.01)
+        wood_loss = int(u["wood"] * 0.01)
+        await update_user(db, user.id,
+                          gold=new_gold - gold_loss,
+                          wheat=new_wheat - wheat_loss,
+                          stone=u["stone"] - stone_loss,
+                          wood=u["wood"] - wood_loss,
+                          is_married=0, spouse_id=None)
+        if spouse:
+            await update_user(db, spouse_id, is_married=0, spouse_id=None)
+        await db.execute("UPDATE marriages SET divorced=1, divorced_at=? WHERE (user1_id=? OR user2_id=?) AND divorced=0",
+                         (datetime.now(timezone.utc).isoformat(), user.id, user.id))
+        await db.commit()
+        # تقسیم بین 5 کاربر تصادفی
+        async with db.execute("SELECT user_id FROM users WHERE user_id != ? AND is_blocked = 0 ORDER BY RANDOM() LIMIT 5", (user.id,)) as cur:
+            random_users = [r[0] for r in await cur.fetchall()]
+        if random_users and gold_loss > 0:
+            share = gold_loss // len(random_users)
+            for ruid in random_users:
+                ru = await get_user(db, ruid)
+                if ru:
+                    await update_user(db, ruid, gold=ru["gold"] + share)
+            await db.commit()
+        await db.close()
+        # پیام طلاق به پیوی هر دو طرف
+        try:
+            await ctx.bot.send_message(user.id,
+                f"💔 <b>طلاق ثبت شد!</b>\n"
+                f"💸 3000 طلا + 5000 گندم + 1٪ از اموال شما",
+                parse_mode="HTML")
+        except:
+            pass
+        if spouse_id:
+            try:
+                await ctx.bot.send_message(spouse_id,
+                    f"💔 <b>{esc(u.get('first_name'))} از شما طلاق گرفت!</b>",
+                    parse_mode="HTML")
+            except:
+                pass
+        text = DIVORCE_SUCCESS_MSG
+        try:
+            await q.edit_message_text(text, reply_markup=back_button("social_menu"), parse_mode="HTML")
+        except:
+            await q.message.reply_text(text, reply_markup=back_button("social_menu"), parse_mode="HTML")
+    except Exception as e:
+        logger.error(f"divorce_confirm error: {e}", exc_info=True)
+
+
+# ==================== V136: تیک نجات‌دهندهٔ تولد نوزاد ====================
+async def baby_due_check_tick(ctx):
+    """باگ قدیمی: نوزاد بعد از ۱۰ روز به دنیا نمی‌آمد چون job زندهٔ حاملگی
+    فقط در حافظه بود و با ری‌استارت بات برای همیشه گم می‌شد.
+    این تیک هر ۱۰ دقیقه همهٔ بارداری‌های سررسیده را پیدا و تولد را اجرا می‌کند —
+    هیچ نوزاد دیگری گم نمی‌شود (چه تلگرام چه سروش)."""
+    try:
+        db = await get_db()
+        now = datetime.now(timezone.utc)
+        async with db.execute(
+            "SELECT user_id, baby_due_date, baby_chat_id FROM users "
+            "WHERE baby_due_date IS NOT NULL AND baby_due_date <= ?",
+            (now.isoformat(),)) as cur:
+            due_rows = await cur.fetchall()
+        await db.close()
+        for row in due_rows:
+            try:
+                fake_ctx = type("J", (), {})()
+                fake_ctx.job = type("JD", (), {})()
+                fake_ctx.job.data = {"user_id": row["user_id"],
+                                     "chat_id": row["baby_chat_id"] or 0}
+                fake_ctx.bot = ctx.bot
+                await baby_born_job(fake_ctx)
+            except Exception as be:
+                logger.error(f"baby_due_check delivery failed for {row['user_id']}: {be}")
+    except Exception as e:
+        logger.error(f"baby_due_check_tick error: {e}", exc_info=True)

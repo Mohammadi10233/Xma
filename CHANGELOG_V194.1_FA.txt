@@ -1,0 +1,39 @@
+═══════════════════════════════════════════════════════════════
+تغییرات نسخهٔ V194.1 — امپراطوری فرعونیان 🗿
+مهاجرت به GitHub Actions — حالتِ Webhook (به‌جای Polling)
+═══════════════════════════════════════════════════════════════
+
+⚡ ۱) بازنویسیِ bot.py — معماریِ تازه
+   • حذفِ کاملِ کدهای Polling (updater/start_polling/watchdog)
+   • FastAPI + uvicorn:  app = FastAPI()  با  POST /webhook
+     — آپدیت‌های تلگرام مستقیم به Application.process_update می‌روند
+   • GET / و GET /health برای سلامت‌سنجیِ وارک‌فلو
+   • مینی‌اپ: FastAPI پوشهٔ miniapp را روی /miniapp سرو می‌کند (ساختار حفظ شد)
+   • توکن اول از  os.environ["BOT_TOKEN"] (Secret گیت‌هاب) — config.py فقط fallback
+   • فلسفهٔ «بات هرگز نمی‌میرد» حفظ شد: خطای شبکه/توکن = تلاشِ عقب‌عقبِ خودکار
+
+🌍 ۲) .github/workflows/deploy.yml — قلبِ مهاجرت
+   • cron هر ۵ ساعت + اجرای دستی (workflow_dispatch)
+   • پایتون ۳.۱۰ + pip install + پیش‌بازرسیِ سکرت‌ها
+   • بازیابیِ دیتابیسِ رمزشده از Release
+   • تونلِ کلادفلرِ رایگان + استخراجِ trycloudflare URL از لاگ
+   • setWebhook خودکار به {tunnel}/webhook (با secret اختیاری)
+   • اجرای uvicorn bot:app --host 0.0.0.0 --port 7860 با supervisor
+   • concurrency: اجرای تازه، اجرای قبلی را لغو می‌کند (بدونِ دو-باتی)
+   • timeout ۳۵۵ دقیقه (زیرِ سقفِ ۶ ساعتهٔ گیت‌هاب)
+
+🗄 ۳) بقاِ دیتابیس بین اجرای ۵ ساعته‌ها (نوآوریِ مهم!)
+   • deploy/db_sync.py: هر ۱۰ دقیقه اسنپ‌شاتِ دیتابیس (AES-256-CBC/PBKDF2
+     با سکرتِ DB_PASS) روی Release «runtime-db» — اجرای بعدی restore می‌کند
+   • رمزشده چون ریپوی پابلیک هم محتوای بازی را لو ندهد
+   • deploy/supervisor.py: چکِ سلامتِ هر ۳۰ ثانیه + ری‌استارتِ خودکارِ uvicorn
+   • حداکثرِ دیتای در خطر: ۱۰ دقیقه (نه همه‌چیز!)
+
+🐋 ۴) Dockerfile — python:3.10-slim، EXPOSE 7860، CMD uvicorn bot:app
+📦 ۵) requirements.txt کامل: fastapi/uvicorn/PTB[job-queue]/aiosqlite/Pillow/
+   httpx[socks]/arabic-reshaper/python-bidi/requests/cloudflared
+📖 ۶) README_GITHUB_FA.md — راه‌اندازیِ ۶ قدمی + سکرت‌ها + هزینه + قوانینِ گیت‌هاب
+🧹 ۷) .gitignore — بدونِ *.db، سشن، باینریِ تونل
+
+⚠️ نکته: کدِ اصلیِ بازی (V193: شکارچی/مسافر/جوایز...) دست‌نخورده ماند — فقط
+   لایهٔ اجرا عوض شد. MD5 را قبل از استفاده چک کن.

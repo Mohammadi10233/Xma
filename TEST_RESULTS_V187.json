@@ -1,0 +1,15 @@
+{
+  "version": "V187",
+  "total": 54,
+  "passed": 54,
+  "failed": 0,
+  "sections": [
+    "tax_night",
+    "treasury_grant",
+    "angels_digest",
+    "more_menu_2x2",
+    "economy_nerf",
+    "sanity"
+  ],
+  "db": "temp sqlite (real schema via init_db)"
+}

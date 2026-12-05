@@ -1,0 +1,2697 @@
+# -*- coding: utf-8 -*-
+"""V156 — miniapp/webapi.py — قلب مینی‌اپ فرعون
+==================================================
+۱) وب‌سرور امن داخل خودِ پروسهٔ بات (بدون وابستگی جدید — فقط کتابخانهٔ استاندارد پایتون)
+   صفحهٔ miniapp/index.html را روی http://127.0.0.1:PORT سرو می‌کند.
+۲) تونل HTTPS رایگان Cloudflare (cloudflared quick tunnel) خودکار اجرا می‌شود تا اپ از
+   داخل تلگرام باز شود. فال‌بک: پل pinggy از راه ssh. اگر هیچ‌کدام نشد پیام به ادمین + بات سالم می‌ماند.
+۳) بعد از گرفتن آدرس عمومی، دکمهٔ منوی چت با setChatMenuButton روی «🏛 معبد فرعون» تنظیم
+   می‌شود — هر بار بات بالا بیاید آدرس تازه می‌شود (تونل‌های رایگان آدرسشان عوض می‌شود).
+۴) APIهای امن:
+      POST /api/validate {initData} → تأیید هویت (HMAC-SHA256 دقیقاً طبق سند تلگرام)
+      POST /api/profile  {initData} → کیف پول دو دنیا + وضعیت هدیهٔ روزانه (فقط-خواندنی)
+۵) فاز ۱ — خرید واقعی از داخل معبد:
+      POST /api/shop {initData} → فهرست آیتم‌ها با قیمت/تخفیف زنده از دیتابیس ربات
+      POST /api/buy  {initData,item,qty} → خرید واقعی با نگهبان اتمی طلا (دقیقاً قواعد فروشگاه ربات)
+      POST /api/gift {initData} → هدیهٔ روزانهٔ معبد (هر ۲۰ ساعت)
+      GET  /img/<name>.webp → عکس‌های واقعی کارت‌ها (کش ۲۴ ساعته)
+۶) فاز ۲ و ۳ (V158) — همهٔ دروازه‌ها باز شدند:
+      POST /api/estate    → ساختمان (دقیقاً با نام منوی ربات): ساختمان‌ها + انبار + هزینهٔ ارتقا (فقط-خواندنی)
+      POST /api/collect   → برداشت واقعی تولید (آینهٔ build.py)
+      POST /api/build     → ارتقای واقعی ساختمان (سطح ۵۰)
+      POST /api/battle    → نبرد واقعی با حریف تصادفی (آینهٔ battle.py: شانس/غنیمت/شمشیر/XP)
+      V181: اندپوینت‌های حذف‌شده (شکار/فروشگاه/ساختمان/دوئل/...) — همه در بات زنده‌اند
+      POST /api/admin      → آمار امپراتوری (فقط ادمین — ۴۰۳ برای بقیه)
+      POST /api/advanced   → حیوانات + لشکر + انبار آیتم‌ها (دنیای فانی)
+امنیت: هیچ داده‌ای بدون امضای معتبر تلگرام پذیرفته نمی‌شود — جعل هویت ریاضی‌شده غیرممکن است.
+"""
+import hashlib
+import hmac
+import json
+import os
+import random
+import re
+import shutil
+import sqlite3
+import subprocess
+import threading
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+_THIS = os.path.dirname(os.path.abspath(__file__))
+_BOT_ROOT = os.path.dirname(_THIS)
+if _BOT_ROOT not in os.sys.path:  # type: ignore[attr-defined]
+    import sys
+    sys.path.insert(0, _BOT_ROOT)
+
+try:
+    import config
+    BOT_TOKEN = config.BOT_TOKEN
+    ADMIN_ID = int(config.ADMIN_ID)
+    DB_PATH = config.DB_PATH
+    PROXY = (getattr(config, "TELEGRAM_PROXY_URL", "") or "").strip()
+    PORT = int(getattr(config, "MINIAPP_PORT", 8765))
+    ENABLED = bool(getattr(config, "MINIAPP_ENABLED", True))
+except Exception as _cfg_e:  # بات نباید بمیرد — فقط مینی‌اپ خاموش می‌شود
+    print(f"⚠️ [miniapp] config خوانده نشد ({_cfg_e}) — مینی‌اپ غیرفعال")
+    ENABLED = False
+    BOT_TOKEN = ADMIN_ID = DB_PATH = PROXY = None
+    PORT = 8765
+
+VERSION = "V185"  # V185 = رفع BUILD_RES/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
+                  # + بازی دوم (فرعون M) اجرا شد (/lib/three.min.js) + حذف بازی «راه فرعون» — مینی‌اپ عین V167
+MENU_TEXT = "PHARAOH"
+CF_RELEASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{arch}"
+_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+_PINGGY_RE = re.compile(r"https://[a-zA-Z0-9-]+\.a\.free\.pinggy\.io")
+_state = {"url": None, "proc": None, "started": False, "lock": threading.Lock(), "notified_fail": False}
+
+# ══════════════════════════ ۱) امنیت: HMAC-SHA256 ══════════════════════════
+def validate_init_data(init_data: str, max_age_hours: int = 72):
+    """امضای initData را با توکن بات بررسی می‌کند — دقیقاً طبق سند رسمی تلگرام.
+    خروجی: دیکشنری کاربر تاییدشده یا None (هر چیزی مشکوک = None)."""
+    if not init_data or not BOT_TOKEN:
+        return None
+    try:
+        pairs = urllib.parse.parse_qsl(init_data, keep_blank_values=True)
+    except Exception:
+        return None
+    got_hash, fields = None, []
+    for k, v in pairs:
+        if k == "hash":
+            got_hash = v
+        else:
+            fields.append((k, v))
+    if not got_hash or len(got_hash) != 64:
+        return None
+    data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(fields))
+    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
+    calc = hmac.new(secret, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, got_hash):
+        return None
+    auth_date = 0
+    user = None
+    for k, v in fields:
+        if k == "user":
+            try:
+                user = json.loads(v)
+            except Exception:
+                user = None
+        elif k == "auth_date":
+            try:
+                auth_date = int(v)
+            except Exception:
+                pass
+    if not auth_date or (max_age_hours and time.time() - auth_date > max_age_hours * 3600):
+        return None
+    if not isinstance(user, dict) or not user.get("id"):
+        return None
+    return {"user": user, "auth_date": auth_date}
+
+
+# ═══════════════════ فاز ۱: فروشگاه واقعی + هدیهٔ روزانهٔ معبد ═══════════════════
+# قواعد دقیقاً همان فروشگاه ربات است (handlers/shop.py) — فقط اتمی‌تر و امن‌تر:
+# خرید با BEGIN IMMEDIATE و شرط موجودی در همان تراکنش انجام می‌شود (ضد TOCTOU).
+GIFT_COOLDOWN = 20 * 3600  # هدیهٔ معبد هر ۲۰ ساعت
+GIFT_REWARDS = {"gold": 5000, "wheat": 500, "stone": 200, "credit": 50}
+MA_CATEGORIES = ("weapons", "pets", "army", "food")  # V188 (فرمان مالک): لوکس حذف شد — سپرها فقط از ربات
+MA_CAT_TITLES = {"weapons": "⚔️ سلاح‌ها", "pets": "🐾 حیوانات",
+                 "army": "🏰 لشکر فرعون", "food": "🍖 غذای لشکر"}
+MA_QTYS = (1, 10)
+_buy_rl = {}  # ضد اسپم خرید: uid → آخرین زمان خرید
+_IMG_DIR = os.path.join(_THIS, "img")
+_IMG_RE = re.compile(r"[a-z0-9_]+\.webp")
+
+
+def _db_rw():
+    """اتصال نوشتنی کوتاه‌عمر — فقط برای خرید/هدیه، تراکنش‌های چند میلی‌ثانیه‌ای"""
+    con = sqlite3.connect(DB_PATH, timeout=15)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _sync_price(cur, item_key):
+    """آینهٔ get_price_with_discount — قیمت با تورم + تخفیف فعال (فقط-خواندنی)"""
+    cur.execute("SELECT price, inflation FROM prices WHERE item_name=?", (item_key,))
+    row = cur.fetchone()
+    if not row:
+        return None, 0
+    base = int(row[0] * (1 + (row[1] or 0) / 100))
+    cur.execute("SELECT discount_percent, ends_at FROM discounts WHERE item_name=?", (item_key,))
+    d = cur.fetchone()
+    percent = 0
+    if d and d[0]:
+        valid = True
+        if d[1]:
+            try:
+                valid = datetime.now(timezone.utc) <= datetime.fromisoformat(str(d[1]))
+            except Exception:
+                valid = True
+        if valid:
+            percent = int(d[0])
+    if percent > 0:
+        return int(base * (100 - percent) / 100), percent
+    return base, 0
+
+
+def shop_catalog(uid: int):
+    """فهرست کامل فروشگاه معبد + موجودی کاربر — فقط-خواندنی"""
+    from handlers.shop import SHOP_ITEMS, ITEM_INFO_MAP
+    out = {"categories": [], "user": None}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        cur = con.cursor()
+        u = cur.execute("SELECT gold, stone, wheat, wood, credit, sword_count FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if u:
+            out["user"] = {"gold": u["gold"], "stone": u["stone"], "wheat": u["wheat"],
+                           "wood": u["wood"], "credit": u["credit"], "sword_count": u["sword_count"]}
+        for cat in MA_CATEGORIES:
+            items = []
+            for key, name, desc in SHOP_ITEMS.get(cat, []):
+                price, disc = _sync_price(cur, key)
+                if price is None:  # آیتم بدون قیمت ثبت‌شده → نمایش داده نمی‌شود
+                    continue
+                info = ITEM_INFO_MAP.get(key)
+                items.append({"key": key, "name": name, "desc": desc,
+                              "type": info[0] if info else cat,
+                              "price": price, "discount": disc})
+            if items:
+                out["categories"].append({"id": cat, "title": MA_CAT_TITLES.get(cat, cat), "items": items})
+    finally:
+        con.close()
+    return out
+
+
+def buy_item(uid: int, item_key: str, qty):
+    """خرید واقعی — آینهٔ buy_item ربات با تراکنش اتمی و ضد اسپم"""
+    from handlers.shop import ITEM_INFO_MAP, find_item_name
+    from db import ARMY_PRICES, ARMY_FOOD_INFO
+    if not isinstance(qty, int) or qty not in MA_QTYS:
+        return {"ok": False, "error": "bad_qty"}
+    if item_key not in ITEM_INFO_MAP:
+        return {"ok": False, "error": "no_item"}
+    now = time.time()
+    if now - _buy_rl.get(uid, 0) < 2.0:
+        return {"ok": False, "error": "rate"}
+    _buy_rl[uid] = now
+    if len(_buy_rl) > 5000:
+        for k in [k for k, v in _buy_rl.items() if v < now - 3600]:
+            _buy_rl.pop(k, None)
+
+    item_type, item_name, _ = ITEM_INFO_MAP[item_key]
+    # V157-FIX (باگ پول‌سوز): سپرها و هر نوعِ بدون منطق تحویل در معبد ممنوعند —
+    # در غیر این صورت طلا کم می‌شد و چیزی تحویل نمی‌شد (سپر فقط از ربات با منطق وضعیتش).
+    if item_type not in ("weapon", "potion", "pet", "luxury", "army", "food"):
+        return {"ok": False, "error": "no_item"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        price, disc = _sync_price(cur, item_key)
+        if price is None:
+            con.rollback()
+            return {"ok": False, "error": "no_price"}
+        total = price * qty
+        need_gold = total
+        need_stone = need_wheat = 0
+        if item_type == "army":
+            p = ARMY_PRICES.get(item_name, {})
+            need_stone = p.get("stone", 0) * qty
+            need_wheat = p.get("wheat", 0) * qty
+        elif item_type == "food":
+            f = ARMY_FOOD_INFO.get(item_name, {})
+            need_stone = f.get("price_stone", 0) * qty
+            need_wheat = f.get("price_wheat", 0) * qty
+
+        con.execute("BEGIN IMMEDIATE")  # قفل کوتاه — ضد دوخریدِ همزمان
+        u = cur.execute("SELECT gold, stone, wheat FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not u:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if u["gold"] < need_gold or u["stone"] < need_stone or u["wheat"] < need_wheat:
+            con.rollback()
+            return {"ok": False, "error": "poor",
+                    "need": {"gold": need_gold, "stone": need_stone, "wheat": need_wheat},
+                    "have": {"gold": u["gold"], "stone": u["stone"], "wheat": u["wheat"]}}
+        cur.execute("UPDATE users SET gold=gold-?, stone=stone-?, wheat=wheat-? WHERE user_id=?",
+                    (need_gold, need_stone, need_wheat, int(uid)))
+
+        # اثر خرید — دقیقاً همان قواعد فروشگاه ربات
+        if item_type == "weapon" and "sword" in item_key:
+            cur.execute("UPDATE users SET sword_count=sword_count+? WHERE user_id=?", (qty, int(uid)))
+        elif item_type in ("weapon", "potion", "luxury"):
+            cur.execute(
+                "INSERT INTO inventory (user_id, item_type, item_name, quantity) VALUES (?,?,?,?) "
+                "ON CONFLICT(user_id, item_type, item_name) DO UPDATE SET quantity=quantity+?",
+                (int(uid), item_type, item_name, qty, qty))
+        elif item_type == "pet":
+            cur.execute(
+                "INSERT OR IGNORE INTO pets (user_id, pet_type, acquired_at) VALUES (?,?,?)",
+                (int(uid), item_name, datetime.now(timezone.utc).isoformat()))
+        elif item_type == "army":
+            cur.execute(
+                "INSERT INTO army_units (user_id, unit_type, count) VALUES (?,?,?) "
+                "ON CONFLICT(user_id, unit_type) DO UPDATE SET count=count+?",
+                (int(uid), item_name, qty, qty))
+        elif item_type == "food":
+            if item_name not in ARMY_FOOD_INFO:
+                con.rollback()
+                return {"ok": False, "error": "no_item"}
+            cur.execute(f"UPDATE army_food SET {item_name}={item_name}+? WHERE user_id=?", (qty, int(uid)))
+            if cur.rowcount == 0:
+                cur.execute(
+                    "INSERT INTO army_food (user_id, meat, rosary, chick, last_fed) VALUES (?,?,?,?,?)",
+                    (int(uid),
+                     qty if item_name == "meat" else 0,
+                     qty if item_name == "rosary" else 0,
+                     qty if item_name == "chick" else 0,
+                     datetime.now(timezone.utc).isoformat()))
+
+        con.commit()
+        b = cur.execute("SELECT gold, stone, wheat, sword_count FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        return {"ok": True, "item": find_item_name(item_key), "qty": qty, "total": total,
+                "discount": disc,
+                "balances": {"gold": b["gold"], "stone": b["stone"],
+                             "wheat": b["wheat"], "sword_count": b["sword_count"]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] buy error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def _gift_table(cur):
+    cur.execute("CREATE TABLE IF NOT EXISTS miniapp_claims ("
+                "user_id INTEGER PRIMARY KEY, last_ts INTEGER)")
+
+
+def gift_status(uid: int):
+    """وضعیت هدیهٔ روزانه — فقط-خواندنی (برای پروفایل/خانه)"""
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        try:
+            cur = con.cursor()
+            _gift_table(cur)  # امن: CREATE IF NOT EXISTS روی فقط-خواندنی خطا می‌دهد → پایین هندل می‌شود
+            con.commit()
+            row = cur.execute("SELECT last_ts FROM miniapp_claims WHERE user_id=?", (int(uid),)).fetchone()
+        finally:
+            con.close()
+    except Exception:
+        row = None  # جدول هنوز ساخته نشده = هرگز ادعا نکرده = آماده
+    now = time.time()
+    if row and row[0] and now - row[0] < GIFT_COOLDOWN:
+        return {"ready": False, "next_in": int(GIFT_COOLDOWN - (now - row[0]))}
+    return {"ready": True, "next_in": 0}
+
+
+def gift_claim(uid: int):
+    """هدیهٔ روزانهٔ معبد — یک‌بار در ۲۰ ساعت، با تراکنش اتمی"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _gift_table(cur)
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")
+        row = cur.execute("SELECT last_ts FROM miniapp_claims WHERE user_id=?", (int(uid),)).fetchone()
+        now = time.time()
+        if row and row[0] and now - row[0] < GIFT_COOLDOWN:
+            con.rollback()
+            return {"ok": False, "error": "cooldown",
+                    "next_in": int(GIFT_COOLDOWN - (now - row[0]))}
+        cur.execute("INSERT INTO miniapp_claims (user_id, last_ts) VALUES (?,?) "
+                    "ON CONFLICT(user_id) DO UPDATE SET last_ts=excluded.last_ts",
+                    (int(uid), int(now)))
+        cur.execute("UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, credit=credit+? "
+                    "WHERE user_id=?",
+                    (GIFT_REWARDS["gold"], GIFT_REWARDS["wheat"], GIFT_REWARDS["stone"],
+                     GIFT_REWARDS["credit"], int(uid)))
+        con.commit()
+        return {"ok": True, "rewards": dict(GIFT_REWARDS), "next_in": GIFT_COOLDOWN}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] gift error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+# ════════════════════ فاز ۲ و ۳ (V158): ساختمان، نبرد، شکار، دنیای ابدی، ماعت، دادگاه ════════════════════
+# همهٔ اعداد و قواعد آینهٔ دقیق هندلرهای ربات‌اند:
+#   ساختمان ← build.py + db.production_rate/storage_capacity/upgrade_cost
+#   نبرد  ← battle.py (شانس ۵۵٪، غنیمت بر پایهٔ pure_wins، شمشیر −۱، XP ±)
+# امنیت: همهٔ نوشتن‌ها BEGIN IMMEDIATE کوتاه + ضد اسپم + uid فقط از initData معتبر.
+
+_RL_SECS = {"battle": 5.0, "hunt": 2.0, "pray": 2.0, "sacr": 2.0, "asc": 2.0,
+            "ebuy": 2.0, "col": 1.0, "bld": 1.0,
+            # V159 فاز ۴
+            "duel": 2.0, "expl": 2.0, "guard": 2.0, "bshit": 2.0, "ecol": 1.0, "ebld": 1.0,
+            # V160 فاز ۵
+            "bank": 1.0, "exch": 1.0, "cdon": 1.0, "angl": 1.0, "steal": 2.0}
+_rl = {k: {} for k in _RL_SECS}  # kind → {uid: last_ts}
+
+
+def _rl_ok(kind: str, uid: int) -> bool:
+    now = time.time()
+    d = _rl[kind]
+    if now - d.get(uid, 0) < _RL_SECS[kind]:
+        return False
+    d[uid] = now
+    if len(d) > 5000:
+        for k in [k for k, v in d.items() if v < now - 3600]:
+            d.pop(k, None)
+    return True
+
+
+def _hour_key() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%d%H")
+
+
+_MORTAL_XP = None  # V185-FIX: جدول XP باید در سطح ماژول مقدار اولیه داشته باشد — وگرنه battle کرش می‌کرد
+
+
+def _xp_table():
+    global _MORTAL_XP
+    if _MORTAL_XP is None:
+        try:
+            from db import LEVEL_XP_TABLE, MAX_PLAYER_LEVEL
+            _MORTAL_XP = (dict(LEVEL_XP_TABLE), int(MAX_PLAYER_LEVEL))
+        except Exception:
+            _MORTAL_XP = ({i: 100 for i in range(1, 21)}, 20)
+    return _MORTAL_XP
+
+
+def _player_xp_delta(cur, uid: int, delta: int) -> int:
+    """آینهٔ add_player_xp — V176: بدون هدیهٔ سطح (فرمان مالک). خروجی: تعداد سطح‌های گرفته‌شده."""
+    table, maxl = _xp_table()
+    r = cur.execute("SELECT player_level, level_xp, is_admin FROM users WHERE user_id=?",
+                    (int(uid),)).fetchone()
+    if not r or r["is_admin"]:
+        return 0
+    lvl = r["player_level"] or 1
+    xp = r["level_xp"] or 0
+    if delta < 0:
+        new_xp = xp + delta
+        while new_xp < 0 and lvl > 1:
+            lvl -= 1
+            new_xp += table.get(lvl, 100)
+        new_xp = max(0, new_xp)
+        cur.execute("UPDATE users SET player_level=?, level_xp=? WHERE user_id=?", (lvl, new_xp, int(uid)))
+        return 0
+    if lvl >= maxl:
+        return 0
+    new_xp = xp + delta
+    gained = 0
+    while lvl < maxl:
+        need = table.get(lvl, 100)
+        if new_xp >= need:
+            new_xp -= need
+            lvl += 1
+            gained += 1
+            # V179: جایزهٔ سطح ۲۰ فانی — آینهٔ db.add_player_xp (۲۵M طلا + ۳۰M گندم + ۲۰M سنگ + ۲۰M چوب)
+            if lvl == 20:
+                cur.execute(
+                    "UPDATE users SET gold = gold + 25000000, "
+                    "wheat = wheat + 30000000, "
+                    "stone = stone + 20000000, "
+                    "wood = wood + 20000000 "
+                    "WHERE user_id=?", (int(uid),))
+            # V176 (فرمان مالک): هدیهٔ سطوح دیگر حذف شد — سطح فقط با XP
+        else:
+            break
+    cur.execute("UPDATE users SET player_level=?, level_xp=? WHERE user_id=?", (lvl, new_xp, int(uid)))
+    return gained
+
+
+def _prod_rate(btype, level):
+    return {"farm": level * 20, "mine": level * 18, "woodshop": level * 18,
+            "goldfactory": level * 2}.get(btype, 0)
+
+
+def _store_cap(level):
+    return min(level * 200, 10000)
+
+
+def _build_cost(btype, level):
+    base = {"farm": 20, "mine": 24, "woodshop": 24, "goldfactory": 80}.get(btype, 20)
+    g = int(base * (1.5 ** level))
+    r = int(g * 0.5)
+    return {"gold": g, "stone": r if btype != "mine" else 0,
+            "wood": r if btype != "woodshop" else 0,
+            "wheat": r if btype == "goldfactory" else 0}
+
+
+BUILD_MAX_LEVEL = 50  # V183 (مطابق V178)
+
+# V183: نام‌های ساختمان‌ها (مطابق نمایش ربات — utils/messages.py)
+BUILD_NAMES = {"farm": "🌾 مزرعه", "mine": "⛏️ معدن سنگ",
+               "woodshop": "🪵 کارگاه چوب", "goldfactory": "🏭 کارخانهٔ طلا"}
+
+# V185-FIX: نگاشت ساختمان→منبع که BUILD_RES تعریف نشده بود و collect/build کرش می‌کردند
+BUILD_RES = {"farm": "wheat", "mine": "stone", "woodshop": "wood", "goldfactory": "gold"}
+
+
+def estate_of(uid: int):
+    """وضعیت ساختمان‌های فانی (آینهٔ «ساختمان» ربات) — ساختمان‌ها + موجودی (فقط-خواندنی)"""
+    out = {"buildings": [], "user": None}
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        con.row_factory = sqlite3.Row
+        try:
+            u = con.execute("SELECT gold, stone, wheat, wood FROM users WHERE user_id=?",
+                            (int(uid),)).fetchone()
+            if u:
+                out["user"] = dict(u)
+            rows = con.execute("SELECT type, level, stored FROM buildings WHERE user_id=?",
+                               (int(uid),)).fetchall()
+            have = {r["type"]: r for r in rows}
+            for btype in ("farm", "mine", "woodshop", "goldfactory"):
+                r = have.get(btype)
+                level = r["level"] if r else 1
+                stored = (r["stored"] or 0) if r else 0
+                cost = _build_cost(btype, level)
+                out["buildings"].append({
+                    "type": btype, "name": BUILD_NAMES[btype], "level": level,
+                    "stored": stored, "cap": _store_cap(level),
+                    "rate": _prod_rate(btype, level),
+                    "cost": cost, "maxed": level >= BUILD_MAX_LEVEL})
+        finally:
+            con.close()
+    except Exception as _e:
+        print(f"[miniapp] estate read skip: {_e}")
+    return out
+
+
+def _e_score_mirror(cur, uid: int, kind: str, points: int):
+    """آینهٔ امتیاز لیدربورد ۳۰ روزه — V185-FIX: این تابع در V184 فراموش شده بود
+    و collect/battle مینی‌اپ با NameError کرش می‌کردند"""
+    row = cur.execute("SELECT id FROM mortal_periods WHERE kind=? AND status='active' "
+                      "ORDER BY id DESC LIMIT 1", (kind,)).fetchone()
+    if not row:
+        cur.execute("INSERT INTO mortal_periods (kind, started_at, ends_at, status) "
+                    "VALUES (?, datetime('now'), datetime('now', '+30 days'), 'active')", (kind,))
+        row = cur.execute("SELECT id FROM mortal_periods WHERE kind=? AND status='active' "
+                          "ORDER BY id DESC LIMIT 1", (kind,)).fetchone()
+    pid = row[0]
+    cur.execute("INSERT INTO mortal_scores (period_id, kind, user_id, score) VALUES (?,?,?,?) "
+                "ON CONFLICT(period_id, kind, user_id) DO UPDATE SET score = score + excluded.score",
+                (int(pid), kind, int(uid), int(points)))
+
+
+def collect_do(uid: int, btype=None):
+    """برداشت — آینهٔ collect_building / collect_all با تراکنش اتمی"""
+    if btype is not None and btype not in BUILD_RES:
+        return {"ok": False, "error": "no_building"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        if btype:
+            rows = cur.execute("SELECT id, type, stored FROM buildings WHERE user_id=? AND type=?",
+                               (int(uid), btype)).fetchall()
+        else:
+            rows = cur.execute("SELECT id, type, stored FROM buildings WHERE user_id=?",
+                               (int(uid),)).fetchall()
+        totals = {}
+        now_iso = datetime.now(timezone.utc).isoformat()
+        touched = 0
+        for r in rows:
+            stored = r["stored"] or 0
+            if stored <= 0:
+                continue
+            res = BUILD_RES[r["type"]]
+            totals[res] = totals.get(res, 0) + stored
+            cur.execute("UPDATE buildings SET stored=0, last_collected=? WHERE id=?", (now_iso, r["id"]))
+            touched += 1
+        if not touched:
+            con.rollback()
+            return {"ok": False, "error": "empty"}
+        sets = ", ".join(f"{k}={k}+?" for k in totals)
+        cur.execute(f"UPDATE users SET {sets} WHERE user_id=?",
+                    tuple(totals.values()) + (int(uid),))
+        # امتیاز لیدربورد فانی: ۱ امتیاز برداشت در هر ساعت (آینهٔ mortal_collect_score)
+        _col_hk = getattr(collect_do, "_hk", {})
+        if _col_hk.get(uid) != _hour_key():
+            _col_hk[uid] = _hour_key()
+            collect_do._hk = _col_hk
+            _e_score_mirror(cur, uid, "mortal", 1)
+        con.commit()
+        b = cur.execute("SELECT gold, stone, wheat, wood FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        return {"ok": True, "collected": totals,
+                "balances": {"gold": b["gold"], "stone": b["stone"],
+                             "wheat": b["wheat"], "wood": b["wood"]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] collect error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def build_upgrade_do(uid: int, btype: str):
+    """ارتقای ساختمان — آینهٔ upgrade_building (سطح ۵۰ سقف)"""
+    if btype not in BUILD_RES:
+        return {"ok": False, "error": "no_building"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        b = cur.execute("SELECT id, level FROM buildings WHERE user_id=? AND type=?",
+                        (int(uid), btype)).fetchone()
+        if not b:
+            cur.execute("INSERT INTO buildings (user_id, type, level, stored) VALUES (?,?,1,0)",
+                        (int(uid), btype))
+            cur.execute("SELECT id, level FROM buildings WHERE user_id=? AND type=?",
+                        (int(uid), btype))
+            b = cur.fetchone()
+        if b["level"] >= BUILD_MAX_LEVEL:
+            con.rollback()
+            return {"ok": False, "error": "max_level"}
+        cost = _build_cost(btype, b["level"])
+        u = cur.execute("SELECT gold, stone, wood, wheat FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if not u:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        for res in ("gold", "stone", "wood", "wheat"):
+            if cost.get(res, 0) and u[res] < cost[res]:
+                con.rollback()
+                return {"ok": False, "error": "poor", "res": res,
+                        "need": cost[res], "have": u[res]}
+        cur.execute("UPDATE users SET gold=gold-?, stone=stone-?, wood=wood-?, wheat=wheat-? "
+                    "WHERE user_id=?",
+                    (cost["gold"], cost["stone"], cost["wood"], cost["wheat"], int(uid)))
+        cur.execute("UPDATE buildings SET level=level+1 WHERE id=?", (b["id"],))
+        con.commit()
+        b2 = cur.execute("SELECT level FROM buildings WHERE id=?", (b["id"],)).fetchone()
+        bal = cur.execute("SELECT gold, stone, wood, wheat FROM users WHERE user_id=?",
+                          (int(uid),)).fetchone()
+        return {"ok": True, "level": b2["level"], "cost": cost,
+                "balances": {"gold": bal["gold"], "stone": bal["stone"],
+                             "wheat": bal["wheat"], "wood": bal["wood"]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] build error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+# ────────────────── میدان نبرد (آینهٔ battle.py) ──────────────────
+def battle_do(uid: int, insured: bool = False):
+    """نبرد واقعی با حریف تصادفی — دقیقاً فرمول battle.py:
+    شانس ۰.۵۵ (کلمپ ۰.۲۰-۰.۸۵) · غنیمت بر پایهٔ pure_wins حریف و سقف دارایی‌اش
+    · شمشیر −۱ · XP +۲۰/−۲ · ردیف battles + ۱۰ امتیاز لیدربورد.
+    V162 بیمهٔ نبرد (پیشنهاد ۲۳): با insured=True حق بیمهٔ داینامیک کسر و
+    در باخت ۵۰٪ غرامت طلا برمی‌گردد — نرخ بر پایهٔ سابقهٔ برد/باخت."""
+    if not _rl_ok("battle", uid):
+        return {"ok": False, "error": "rate"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        me = cur.execute(
+            "SELECT user_id, first_name, gold, wheat, stone, wood, sword_count, wins, losses,"
+            " pure_wins, player_level, is_jailed, is_frozen, is_blocked"
+            " FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not me:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if me["is_jailed"] or me["is_frozen"] or me["is_blocked"]:
+            con.rollback()
+            return {"ok": False, "error": "locked"}
+        if (me["sword_count"] or 0) < 1:
+            con.rollback()
+            return {"ok": False, "error": "no_sword"}
+        premium = 0
+        if insured:
+            from miniapp.features_v162 import insurance_premium
+            premium, _lr = insurance_premium(me["wins"], me["losses"])
+            if (me["gold"] or 0) < premium:
+                con.rollback()
+                return {"ok": False, "error": "no_gold_ins", "premium": premium}
+        now_iso = datetime.now(timezone.utc).isoformat()
+        # حریف تصادفی: غیرادمین، سالم، با غنیمت معنی‌دار، بدون سپر حملهٔ فعال
+        cands = cur.execute(
+            "SELECT user_id, first_name, gold, wheat, stone, wood, pure_wins,"
+            " shield_attack_until"
+            " FROM users"
+            " WHERE user_id != ? AND is_admin = 0 AND is_jailed = 0 AND is_frozen = 0"
+            "  AND is_blocked = 0 AND gold > 200"
+            " ORDER BY RANDOM() LIMIT 25", (int(uid),)).fetchall()
+        foe = None
+        for c in cands:
+            until = c["shield_attack_until"]
+            if until:
+                try:
+                    if datetime.fromisoformat(str(until)) > datetime.now(timezone.utc):
+                        continue
+                except Exception:
+                    pass
+            foe = c
+            break
+        if foe is None:
+            con.rollback()
+            return {"ok": False, "error": "no_target"}
+        win_chance = 0.55  # بدون debuff بیماری در معبد — آینهٔ پایهٔ battle.py
+        attacker_wins = random.random() < win_chance
+        if attacker_wins:
+            loot_gold = random.randint(40, min(10000, 40 + (foe["pure_wins"] or 0) * 5))
+            loot_wheat = random.randint(20, min(5000, 20 + (foe["pure_wins"] or 0) * 3))
+            loot_stone = int(loot_gold * 0.3)
+            loot_wood = int(loot_gold * 0.2)
+            win_gold = random.randint(20, 50)
+            # V124: غنیمت حداکثر به اندازهٔ دارایی واقعی حریف
+            loot_gold = min(loot_gold, foe["gold"] or 0)
+            loot_wheat = min(loot_wheat, foe["wheat"] or 0)
+            loot_stone = min(loot_stone, foe["stone"] or 0)
+            loot_wood = min(loot_wood, foe["wood"] or 0)
+            cur.execute(
+                "UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, wood=wood+?,"
+                " wins=wins+1, pure_wins=pure_wins+1, sword_count=max(0, sword_count-1)"
+                " WHERE user_id=?",
+                (win_gold + loot_gold, loot_wheat, loot_stone, loot_wood, int(uid)))
+            _player_xp_delta(cur, uid, 20)
+            cur.execute(
+                "UPDATE users SET gold=max(0, gold-?), wheat=max(0, wheat-?),"
+                " stone=max(0, stone-?), wood=max(0, wood-?), losses=losses+1 WHERE user_id=?",
+                (loot_gold, loot_wheat, loot_stone, loot_wood, foe["user_id"]))
+            cur.execute(
+                "INSERT INTO battles (attacker_id, defender_id, chat_id, status, message_id,"
+                " started_at, ended_at, winner_id, gold_looted)"
+                " VALUES (?,?,NULL,'attack',NULL,?,?,?,?)",
+                (int(uid), foe["user_id"], now_iso, now_iso, int(uid), win_gold + loot_gold))
+            _e_score_mirror(cur, uid, "mortal", 10)  # mortal_battle_win_score
+            con.commit()
+            b = cur.execute("SELECT gold, wheat, stone, wood, sword_count, wins, losses, player_level"
+                            " FROM users WHERE user_id=?", (int(uid),)).fetchone()
+            return {"ok": True, "won": True, "win_gold": win_gold,
+                    "loot": {"gold": loot_gold, "wheat": loot_wheat,
+                             "stone": loot_stone, "wood": loot_wood},
+                    "foe": (foe["first_name"] or "حریف")[:24],
+                    "balances": dict(b)}
+        else:
+            cur.execute("UPDATE users SET gold=gold+30, wins=wins+1, pure_wins=pure_wins+1"
+                        " WHERE user_id=?", (foe["user_id"],))
+            cur.execute("UPDATE users SET gold=max(0, gold-20), losses=losses+1,"
+                        " pure_wins=max(0, pure_wins-1), sword_count=max(0, sword_count-1)"
+                        " WHERE user_id=?", (int(uid),))
+            _player_xp_delta(cur, uid, -2)
+            ins_paid = 0
+            if insured:
+                # غرامت ۵۰٪ باخت (۲۰ طلا → ۱۰ طلا برمی‌گردد)
+                ins_paid = int(20 * 0.5)
+                cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (ins_paid, int(uid)))
+            if premium:
+                cur.execute("UPDATE users SET gold=max(0, gold-?) WHERE user_id=?",
+                            (premium, int(uid)))
+            cur.execute(
+                "INSERT INTO battles (attacker_id, defender_id, chat_id, status, message_id,"
+                " started_at, ended_at, winner_id, gold_looted)"
+                " VALUES (?,?,NULL,'attack_failed',NULL,?,?,?,0)",
+                (int(uid), foe["user_id"], now_iso, now_iso, foe["user_id"]))
+            con.commit()
+            b = cur.execute("SELECT gold, wheat, stone, wood, sword_count, wins, losses, player_level"
+                            " FROM users WHERE user_id=?", (int(uid),)).fetchone()
+            return {"ok": True, "won": False, "lost_gold": 20,
+                    "insurance": {"paid": True, "premium": premium,
+                                  "compensation": ins_paid},
+                    "foe": (foe["first_name"] or "حریف")[:24],
+                    "balances": dict(b)}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] battle error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def _setting_get(cur, key):
+    cur.execute("SELECT value FROM settings WHERE key=?", (key,))
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def _setting_set(cur, key, value):
+    cur.execute("INSERT INTO settings (key, value) VALUES (?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
+
+def _cfg(name, default):
+    try:
+        return getattr(config, name)
+    except Exception:
+        return default
+
+
+_FALLBACK_RACE = {
+    "werewolf": {"name": "🐺 گرگینه", "pvp": 1.70, "boss": 1.50, "explore": 1.30,
+                 "economy": 1.00, "night": 0.30, "day": -0.20},
+    "vampire": {"name": "🦇 خون‌آشام", "pvp": 1.52, "boss": 1.35, "explore": 1.18,
+                "economy": 1.20, "night": 0.37, "day": -0.25},
+}
+
+
+def _display_name(cur, uid):
+    r = cur.execute("SELECT first_name, username FROM users WHERE user_id=?", (int(uid),)).fetchone()
+    if r and (r["first_name"] or r["username"]):
+        return (r["first_name"] or ("@" + r["username"]))[:24]
+    return f"فرعون #{int(uid) % 10000}"
+
+
+def _fmt_reward(rw):
+    icons = {"gold": "💰", "wheat": "🌾", "stone": "🪨", "wood": "🪵", "divine_stone": "🪨",
+             "divine_credit": "⭐", "obsidian": "💎", "water": "💧", "fire": "🔥"}
+    parts = []
+    for k, v in (rw or {}).items():
+        if k in ("title", "title_days"):
+            continue
+        parts.append(f"{icons.get(k, '')}{int(v):,}".replace(",", "٬"))
+    if rw and rw.get("title"):
+        parts.append(f"لقب «{rw['title']}»")
+    return " + ".join(parts) if parts else "—"
+
+
+def lb_of(uid: int, kind: str):
+    """لیدربورد ۳۰ روزهٔ فانی"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        cur.execute("SELECT id FROM mortal_periods WHERE kind=? AND status='active' "
+                    "ORDER BY id DESC LIMIT 1", (kind,))
+        row = cur.fetchone()
+        if not row:
+            cur.execute("INSERT INTO mortal_periods (kind, started_at, ends_at, status) "
+                        "VALUES (?, datetime('now'), datetime('now', '+30 days'), 'active')", (kind,))  # V185-FIX: kind پارامتر نادیده گرفته شده بود
+            con.commit()
+            cur.execute("SELECT id FROM mortal_periods WHERE kind='mortal' AND status='active' "
+                        "ORDER BY id DESC LIMIT 1")
+            row = cur.fetchone()
+        pid = row[0]
+        cur.execute("SELECT user_id, score FROM mortal_scores WHERE period_id=? AND kind=? AND score>0 "
+                    "ORDER BY score DESC LIMIT 20", (pid, kind))
+        rows = cur.fetchall()
+        out = []
+        for k, (r_uid, score) in enumerate(rows, 1):
+            out.append({"rank": k, "uid": r_uid,
+                        "name": _display_name(cur, r_uid), "score": int(score or 0)})
+        cur.execute("SELECT ends_at FROM mortal_periods WHERE id=?", (pid,))
+        ends = (cur.fetchone() or [None])[0]
+        rewards = []
+        for rank in (1, 2, 3):
+            rw = config.MORTAL_LB_REWARDS.get(rank)
+            if rw:
+                rewards.append({"rank": rank, "text": _fmt_reward(rw)})
+        return {"period_id": pid, "kind": kind, "top": out,
+                "rewards": rewards, "ends_at": ends}
+    finally:
+        con.close()
+
+
+def admin_stats(uid: int):
+    """آمار امپراتوری — فقط ادمین (آینهٔ admin_stats ربات)"""
+    if int(uid) != int(ADMIN_ID or 0):
+        return None
+    out = {}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=8)
+    con.row_factory = sqlite3.Row  # برای _display_name (دسترسی با نام ستون)
+    try:
+        cur = con.cursor()
+        out["users"] = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        from datetime import timedelta
+        lim = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        out["online24"] = cur.execute("SELECT COUNT(*) FROM users WHERE last_active > ?",
+                                      (lim,)).fetchone()[0]
+        out["gold"] = cur.execute("SELECT COALESCE(SUM(gold),0) FROM users").fetchone()[0]
+        out["jailed"] = cur.execute("SELECT COUNT(*) FROM users WHERE is_jailed=1").fetchone()[0]
+        out["frozen"] = cur.execute("SELECT COUNT(*) FROM users WHERE is_frozen=1").fetchone()[0]
+        out["battles"] = cur.execute("SELECT COUNT(*) FROM battles").fetchone()[0]
+        out["buildings"] = cur.execute("SELECT COUNT(*) FROM buildings").fetchone()[0]
+        # V181: آمار تک‌دنیایی
+        try:
+            out["top_rich"] = [
+                {"name": _display_name(cur, r[0]), "gold": r[1]}
+                for r in cur.execute("SELECT user_id, gold FROM users ORDER BY gold DESC LIMIT 5").fetchall()]
+        except Exception:
+            out["top_rich"] = []
+        out["version"] = VERSION
+        out["time"] = int(time.time())
+    except Exception as _e:
+        print(f"[miniapp] admin stats skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def advanced_of(uid: int):
+    """پیشرفتهٔ فانی — حیوانات + لشکر + غذای لشکر + انبار (فقط-خواندنی)"""
+    out = {"pets": [], "army": [], "food": None, "items": []}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        cur = con.cursor()
+        try:
+            from handlers.shop import SHOP_ITEMS
+            pet_names = {k: n for k, n, _ in SHOP_ITEMS.get("pets", [])}
+        except Exception:
+            pet_names = {}
+        for r in cur.execute("SELECT pet_type, acquired_at FROM pets WHERE user_id=?", (int(uid),)).fetchall():
+            out["pets"].append({"type": r["pet_type"], "name": pet_names.get(r["pet_type"], r["pet_type"])})
+        for r in cur.execute("SELECT unit_type, count FROM army_units WHERE user_id=? AND count>0",
+                             (int(uid),)).fetchall():
+            out["army"].append({"type": r["unit_type"], "count": r["count"]})
+        f = cur.execute("SELECT meat, rosary, chick FROM army_food WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if f:
+            out["food"] = {"meat": f["meat"], "rosary": f["rosary"], "chick": f["chick"]}
+        for r in cur.execute("SELECT item_type, item_name, quantity FROM inventory WHERE user_id=?"
+                             " AND quantity>0 ORDER BY quantity DESC LIMIT 40", (int(uid),)).fetchall():
+            out["items"].append({"type": r["item_type"], "name": r["item_name"], "qty": r["quantity"]})
+    except Exception as _e:
+        print(f"[miniapp] advanced read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+# ══════════ فاز ۵ (V160): همهٔ دکمه‌های بات داخل معبد ══════════
+# آینهٔ sync: assets.py (بانک/صرافی) · clan.py (اهدا) · angels.py (شروع/توقف) ·
+# social.py (دزدی) · medical.py (بیماری‌ها) · will.py · features.py (قرض/پیمان) · shadows.py
+# همه اتمی با BEGIN IMMEDIATE + ضد اسپم جدا + uid فقط از initData.
+
+BANK_RATES = {1: 0.015, 7: 0.025, 14: 0.035, 30: 0.05}
+BANK_MIN_WD = {1: 0, 7: 2, 14: 9, 30: 17}
+BANK_WD_FEE = float(_cfg("BANK_WITHDRAW_FEE", 0.002))
+EXCH_RATES = {"gold": 1.0, "wheat": 0.1, "stone": 0.2, "wood": 0.15}
+EXCH_FEE = float(_cfg("EXCHANGE_FEE", 0.05))
+RES_NAMES = {"gold": "🪙 طلا", "wheat": "🌾 گندم", "stone": "🪨 سنگ", "wood": "🪵 چوب"}
+STEAL_CD_H = int(_cfg("STEAL_COOLDOWN_HOURS", 24))
+STEAL_CHANCE = float(_cfg("STEAL_SUCCESS_CHANCE", 0.5))
+STEAL_MIN_P = float(_cfg("STEAL_MIN_PERCENT", 0.10))
+STEAL_MAX_P = float(_cfg("STEAL_MAX_PERCENT", 0.30))
+STEAL_FAIL_GOLD = int(_cfg("STEAL_FAIL_GOLD_PENALTY", 100))
+STEAL_FAIL_CRED = int(_cfg("STEAL_FAIL_CREDIT_PENALTY", 10))
+TREASURY_FIELDS = ("gold", "wheat", "stone", "wood")
+
+
+def bank_of(uid: int):
+    """بانک فرعون — سپرده‌های فعال با سود زنده (آینهٔ bank_menu/bank_list)"""
+    out = {"gold": None, "deposits": [], "rates": {str(k): v for k, v in BANK_RATES.items()},
+           "min_wd": {str(k): v for k, v in BANK_MIN_WD.items()}, "wd_fee": BANK_WD_FEE}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        u = con.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if u:
+            out["gold"] = u["gold"]
+        for d in con.execute("SELECT * FROM bank_deposits WHERE user_id=? AND status='active'"
+                             " ORDER BY deposited_at DESC", (int(uid),)).fetchall():
+            days_passed = 0
+            days_left = d["duration_days"]
+            try:
+                dep = datetime.fromisoformat(str(d["deposited_at"]))
+                days_passed = max(0, (datetime.now(timezone.utc) - dep).days)
+                wa = datetime.fromisoformat(str(d["withdraw_at"]))
+                days_left = max(0, (wa - datetime.now(timezone.utc)).days)
+            except Exception:
+                pass
+            interest = int((d["amount"] or 0) * (d["interest_rate"] or 0) * days_passed)
+            out["deposits"].append({
+                "id": d["id"], "amount": d["amount"], "days": d["duration_days"],
+                "passed": days_passed, "left": days_left, "interest": interest,
+                "total": (d["amount"] or 0) + interest,
+                "rate": d["interest_rate"], "can_wd": days_passed >= BANK_MIN_WD.get(d["duration_days"], 0)})
+    except Exception as _e:
+        print(f"[miniapp] bank read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def bank_do(uid: int, action: str, days=None, amount=None, deposit_id=None):
+    """سپرده‌گذاری/برداشت — آینهٔ bank_deposit_amount_received + withdraw_bank_deposit (اتمی)"""
+    if not _rl_ok("bank", uid):
+        return {"ok": False, "error": "rate"}
+    if action not in ("deposit", "withdraw"):
+        return {"ok": False, "error": "bad_request"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        u = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not u:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if action == "deposit":
+            if days not in BANK_RATES:
+                con.rollback()
+                return {"ok": False, "error": "bad_days"}
+            if not isinstance(amount, int) or amount <= 0 or amount > 1_000_000_000_000:
+                con.rollback()
+                return {"ok": False, "error": "bad_amount"}
+            if (u["gold"] or 0) < amount:
+                con.rollback()
+                return {"ok": False, "error": "poor", "have": u["gold"] or 0, "need": amount}
+            rate = BANK_RATES[days]
+            now_dt = datetime.now(timezone.utc)
+            from datetime import timedelta as _td
+            cur.execute("UPDATE users SET gold=gold-? WHERE user_id=?", (amount, int(uid)))
+            cur.execute("INSERT INTO bank_deposits (user_id, amount, deposited_at, duration_days,"
+                        " withdraw_at, interest_rate, status) VALUES (?,?,?,?,?,?,'active')",
+                        (int(uid), amount, now_dt.isoformat(), days,
+                         (now_dt + _td(days=days)).isoformat(), rate))
+            con.commit()
+            b = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+            return {"ok": True, "action": "deposit", "amount": amount, "days": days, "rate": rate,
+                    "predicted_interest": int(amount * rate * days),
+                    "balances": {"gold": b["gold"]}}
+        # withdraw
+        if not isinstance(deposit_id, int):
+            con.rollback()
+            return {"ok": False, "error": "bad_request"}
+        d = cur.execute("SELECT * FROM bank_deposits WHERE id=? AND user_id=? AND status='active'",
+                        (deposit_id, int(uid))).fetchone()
+        if not d:
+            con.rollback()
+            return {"ok": False, "error": "no_deposit"}
+        dep = datetime.fromisoformat(str(d["deposited_at"]))
+        days_passed = max(0, (datetime.now(timezone.utc) - dep).days)
+        min_days = BANK_MIN_WD.get(d["duration_days"], 0)
+        if days_passed < min_days:
+            con.rollback()
+            return {"ok": False, "error": "too_soon", "left": min_days - days_passed}
+        interest = int((d["amount"] or 0) * (d["interest_rate"] or 0) * days_passed)
+        total = (d["amount"] or 0) + interest
+        fee = int(total * BANK_WD_FEE)
+        payout = total - fee
+        cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (payout, int(uid)))
+        adm = cur.execute("SELECT user_id FROM users WHERE user_id=?", (int(ADMIN_ID or 0),)).fetchone()
+        if adm:
+            cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (fee, int(ADMIN_ID)))
+        cur.execute("UPDATE bank_deposits SET status='withdrawn' WHERE id=?", (deposit_id,))
+        con.commit()
+        b = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        return {"ok": True, "action": "withdraw", "payout": payout, "interest": interest, "fee": fee,
+                "balances": {"gold": b["gold"]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] bank error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def exchange_of(uid: int):
+    """صرافی — نرخ‌ها + موجودی (آینهٔ exchange_menu)"""
+    out = {"rates": EXCH_RATES, "fee": EXCH_FEE, "bal": {}}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    try:
+        r = con.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if r:
+            out["bal"] = {"gold": r[0], "wheat": r[1], "stone": r[2], "wood": r[3]}
+    except Exception as _e:
+        print(f"[miniapp] exchange read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def exchange_do(uid: int, from_res: str, to_res: str, amount):
+    """تبدیل منابع — آینهٔ do_exchange (کارمزد ۵٪ به بیت‌المال) اتمی"""
+    if not _rl_ok("exch", uid):
+        return {"ok": False, "error": "rate"}
+    if from_res not in EXCH_RATES or to_res not in EXCH_RATES or from_res == to_res:
+        return {"ok": False, "error": "bad_request"}
+    if not isinstance(amount, int) or amount <= 0:
+        return {"ok": False, "error": "bad_amount"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        u = cur.execute(f"SELECT user_id, {from_res}, {to_res}, gold FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if not u:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if (u[from_res] or 0) < amount:
+            con.rollback()
+            return {"ok": False, "error": "poor", "have": u[from_res] or 0, "need": amount}
+        from_value = amount * EXCH_RATES[from_res]
+        fee = int(from_value * EXCH_FEE)
+        received = int((from_value - fee) / EXCH_RATES[to_res])
+        if received <= 0:
+            con.rollback()
+            return {"ok": False, "error": "too_small"}
+        sets = []
+        vals = []
+        if from_res != "gold":
+            sets.append(f"{from_res}={from_res}-?")
+            vals.append(amount)
+        else:
+            sets.append("gold=gold-?")
+            vals.append(amount)
+        if to_res != "gold":
+            sets.append(f"{to_res}={to_res}+?")
+            vals.append(received)
+        else:
+            sets.append("gold=gold+?")
+            vals.append(received)
+        cur.execute(f"UPDATE users SET {', '.join(sets)} WHERE user_id=?",
+                    tuple(vals) + (int(uid),))
+        adm = cur.execute("SELECT user_id FROM users WHERE user_id=?", (int(ADMIN_ID or 0),)).fetchone()
+        if adm:
+            cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (fee, int(ADMIN_ID)))
+        con.commit()
+        b = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        return {"ok": True, "received": received, "fee": fee,
+                "balances": {"gold": b[0], "wheat": b[1], "stone": b[2], "wood": b[3]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] exchange error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def clan_of(uid: int):
+    """قبیله من — اطلاعات + خزانه + اعضا (آینهٔ clan_info)"""
+    out = {"has": False}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        m = con.execute("SELECT clan_id, role, title FROM clan_members WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        if not m:
+            return out
+        c = con.execute("SELECT * FROM clans WHERE id=?", (m["clan_id"],)).fetchone()
+        if not c:
+            return out
+        cap = 1_000_000 + 250_000 * (c["storage_level"] or 0) + 100_000 * ((c["level"] or 1) - 1)
+        out.update({"has": True, "name": c["name"], "level": c["level"], "xp": c["xp"],
+                    "role": m["role"], "title": m["title"],
+                    "treasury": {k: c[k] for k in TREASURY_FIELDS}, "cap": cap,
+                    "storage_level": c["storage_level"],
+                    "members": con.execute("SELECT COUNT(*) FROM clan_members WHERE clan_id=?",
+                                           (m["clan_id"],)).fetchone()[0]})
+        out["top"] = [{"name": _display_name(con, r["user_id"]), "role": r["role"]}
+                      for r in con.execute("SELECT user_id, role FROM clan_members WHERE clan_id=?"
+                                           " ORDER BY CASE role WHEN 'leader' THEN 0 WHEN 'deputy' THEN 1 ELSE 2 END"
+                                           " LIMIT 10", (m["clan_id"],)).fetchall()]
+    except Exception as _e:
+        print(f"[miniapp] clan read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def clan_donate_do(uid: int, resource: str, amount):
+    """اهدا به خزانه قبیله — آینهٔ clan_donate_cmd (ظرفیت + XP قبیله) اتمی"""
+    if not _rl_ok("cdon", uid):
+        return {"ok": False, "error": "rate"}
+    if resource not in TREASURY_FIELDS:
+        return {"ok": False, "error": "bad_request"}
+    if not isinstance(amount, int) or amount <= 0:
+        return {"ok": False, "error": "bad_amount"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        m = cur.execute("SELECT clan_id FROM clan_members WHERE user_id=?", (int(uid),)).fetchone()
+        if not m:
+            con.rollback()
+            return {"ok": False, "error": "no_clan"}
+        c = cur.execute("SELECT * FROM clans WHERE id=?", (m["clan_id"],)).fetchone()
+        if not c:
+            con.rollback()
+            return {"ok": False, "error": "no_clan"}
+        u = cur.execute(f"SELECT {resource} FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not u or (u[resource] or 0) < amount:
+            con.rollback()
+            return {"ok": False, "error": "poor", "have": (u[resource] if u else 0) or 0, "need": amount}
+        cap = 1_000_000 + 250_000 * (c["storage_level"] or 0) + 100_000 * ((c["level"] or 1) - 1)
+        accepted = min(amount, max(0, cap - (c[resource] or 0)))
+        if accepted <= 0:
+            con.rollback()
+            return {"ok": False, "error": "full", "cap": cap}
+        cur.execute(f"UPDATE users SET {resource}={resource}-? WHERE user_id=?", (accepted, int(uid)))
+        cur.execute(f"UPDATE clans SET {resource}={resource}+? WHERE id=?", (accepted, m["clan_id"]))
+        cur.execute("UPDATE clans SET xp=xp+? WHERE id=?", (max(1, accepted // 100), m["clan_id"]))
+        con.commit()
+        c2 = cur.execute(f"SELECT {resource} FROM clans WHERE id=?", (m["clan_id"],)).fetchone()
+        b = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        return {"ok": True, "accepted": accepted, "rejected": amount - accepted,
+                "treasury_now": c2[resource], "cap": cap,
+                "balances": {"gold": b[0], "wheat": b[1], "stone": b[2], "wood": b[3]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] clan donate error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def angel_of(uid: int):
+    """فرشتهٔ من — آینهٔ cmd_angels_menu (فقط-خواندنی)"""
+    out = {"has": False}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        a = con.execute("SELECT * FROM user_angels WHERE user_id=?", (int(uid),)).fetchone()
+        if not a:
+            return out
+        info = {}
+        try:
+            from handlers.angels import ANGELS
+            info = ANGELS.get(a["angel_type"], {})
+        except Exception:
+            pass
+        out.update({"has": True, "type": a["angel_type"], "name": info.get("name", a["angel_type"]),
+                    "emoji": info.get("emoji", "👼"), "desc": info.get("desc", ""),
+                    "active": bool(a["is_active"]), "actions": a["total_actions"] or 0})
+    except Exception as _e:
+        print(f"[miniapp] angel read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def angel_do(uid: int, action: str):
+    """شروع/توقف فرشته — آینهٔ angel_start / angel_stop"""
+    if not _rl_ok("angl", uid):
+        return {"ok": False, "error": "rate"}
+    if action not in ("start", "stop"):
+        return {"ok": False, "error": "bad_request"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        a = cur.execute("SELECT is_active FROM user_angels WHERE user_id=?", (int(uid),)).fetchone()
+        if not a:
+            con.rollback()
+            return {"ok": False, "error": "no_angel"}
+        cur.execute("UPDATE user_angels SET is_active=? WHERE user_id=?",
+                    (1 if action == "start" else 0, int(uid)))
+        con.commit()
+        return {"ok": True, "active": action == "start"}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def medical_of(uid: int):
+    """بیماری‌های فعال من — آینهٔ medical_my_diseases (فقط-خواندنی)"""
+    out = {"diseases": []}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        try:
+            rows = con.execute(
+                "SELECT ud.id, d.name, d.emoji, d.description, d.debuff_type, d.debuff_value,"
+                " ud.expires_at, ud.severity, ud.status"
+                " FROM user_diseases ud JOIN diseases d ON ud.disease_id = d.id"
+                " WHERE ud.user_id=? AND ud.status='active' ORDER BY ud.infected_at DESC",
+                (int(uid),)).fetchall()
+            for r in rows:
+                hours_left = None
+                try:
+                    dt = datetime.fromisoformat(str(r["expires_at"]))
+                    if dt > datetime.now(timezone.utc):
+                        hours_left = max(0, int((dt - datetime.now(timezone.utc)).total_seconds() // 3600))
+                    else:
+                        continue
+                except Exception:
+                    pass
+                out["diseases"].append({"id": r["id"], "name": r["name"], "emoji": r["emoji"],
+                                        "desc": r["description"], "debuff": f"{r['debuff_type']} {r['debuff_value']}٪",
+                                        "hours_left": hours_left, "severity": r["severity"]})
+        except Exception:
+            pass
+    finally:
+        con.close()
+    return out
+
+
+def will_of(uid: int):
+    """وصیت‌نامهٔ من (فقط-خواندنی)"""
+    out = {"has": False}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        w = con.execute("SELECT * FROM wills WHERE user_id=?", (int(uid),)).fetchone()
+        if w:
+            out.update({"has": True, "content": w["content"], "is_public": bool(w["is_public"]),
+                        "updated_at": w["updated_at"] if "updated_at" in w.keys() else None})
+    except Exception as _e:
+        print(f"[miniapp] will read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def loan_of(uid: int):
+    """وام‌های من — آینهٔ cmd_loan (فقط-خواندنی + محاسبهٔ جریمهٔ زنده)"""
+    out = {"loans": [], "banned_days": 0}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        d = con.execute("SELECT paid_at FROM loans WHERE user_id=? AND status='defaulted'"
+                        " ORDER BY paid_at DESC LIMIT 1", (int(uid),)).fetchone()
+        if d and d["paid_at"]:
+            try:
+                ban_until = datetime.fromisoformat(str(d["paid_at"])).timestamp() \
+                    + int(_cfg("LOAN_BAN_DAYS", 7)) * 86400
+                if time.time() < ban_until:
+                    out["banned_days"] = max(0, int((ban_until - time.time()) // 86400))
+            except Exception:
+                pass
+        pen = float(_cfg("LOAN_PENALTY_PER_DAY", 0.05))
+        for l in con.execute("SELECT * FROM loans WHERE user_id=? AND status IN ('active','overdue')"
+                             " ORDER BY due_at", (int(uid),)).fetchall():
+            days_left = None
+            total_due = l["total_due"] or l["amount"]
+            try:
+                days_left = (datetime.fromisoformat(str(l["due_at"])) - datetime.now(timezone.utc)).days
+                if days_left < 0:
+                    total_due += int(total_due * pen * abs(days_left))
+            except Exception:
+                pass
+            out["loans"].append({"id": l["id"], "amount": l["amount"], "status": l["status"],
+                                 "days_left": days_left, "total_due": total_due})
+    except Exception as _e:
+        print(f"[miniapp] loan read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def pact_of(uid: int):
+    """پیمان‌های من (فقط-خواندنی)"""
+    out = {"pacts": []}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        for p in con.execute("SELECT * FROM pacts WHERE (user1_id=? OR user2_id=?)"
+                             " AND status IN ('active','pending') ORDER BY created_at DESC",
+                             (int(uid), int(uid))).fetchall():
+            other = p["user2_id"] if p["user1_id"] == int(uid) else p["user1_id"]
+            days_left = None
+            try:
+                days_left = max(0, (datetime.fromisoformat(str(p["expires_at"]))
+                                    - datetime.now(timezone.utc)).days)
+            except Exception:
+                pass
+            out["pacts"].append({"other": _display_name(con, other), "status": p["status"],
+                                 "days_left": days_left})
+    except Exception as _e:
+        print(f"[miniapp] pact read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def shadow_of(uid: int):
+    """سایه‌های نیل — وضعیت هفته و نقش من (فقط-خواندنی، امن با جدول اختیاری)"""
+    out = {"week": None, "me": None}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    con.row_factory = sqlite3.Row
+    try:
+        wk = con.execute("SELECT * FROM shadow_weeks WHERE status='active' ORDER BY week_id DESC LIMIT 1").fetchone()
+        if wk:
+            out["week"] = {"id": wk["week_id"], "day": wk["day"] if "day" in wk.keys() else None}
+            try:
+                me = con.execute("SELECT * FROM shadow_players WHERE week_id=? AND user_id=?",
+                                 (wk["week_id"], int(uid))).fetchone()
+                if me:
+                    out["me"] = {"alive": not me["dead"] if "dead" in me.keys() else True,
+                                 "role": me["role"] if "role" in me.keys() else None,
+                                 "score": me["score"] if "score" in me.keys() else None}
+            except Exception:
+                pass
+    except Exception:
+        pass
+    finally:
+        con.close()
+    return out
+
+
+def steal_of(uid: int):
+    """دزدی فرعونی — آیدی مخفی + کول‌داون (آینهٔ /steal بدون هدف)"""
+    out = {"hidden_id": None, "next_in": 0, "chance": int(STEAL_CHANCE * 100),
+           "loot_pct": f"{int(STEAL_MIN_P * 100)}-{int(STEAL_MAX_P * 100)}",
+           "fail_gold": STEAL_FAIL_GOLD, "fail_credit": STEAL_FAIL_CRED}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+    try:
+        r = con.execute("SELECT hidden_id, last_steal FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if r:
+            out["hidden_id"] = r[0]
+            if r[1]:
+                try:
+                    el = (datetime.now(timezone.utc)
+                          - datetime.fromisoformat(str(r[1]))).total_seconds()
+                    out["next_in"] = max(0, int(STEAL_CD_H * 3600 - el))
+                except Exception:
+                    pass
+    except Exception as _e:
+        print(f"[miniapp] steal read skip: {_e}")
+    finally:
+        con.close()
+    return out
+
+
+def steal_do(uid: int, hidden_id):
+    """دزدی — آینهٔ کامل /steal (کول‌داون ۲۴h · شانس ۵۰٪ · غنیمت ۱۰-۳۰٪ · جریمهٔ شکست) اتمی"""
+    if not _rl_ok("steal", uid):
+        return {"ok": False, "error": "rate"}
+    if not isinstance(hidden_id, str) or not hidden_id.isdigit() or len(hidden_id) != 12:
+        return {"ok": False, "error": "bad_id"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        u = cur.execute("SELECT user_id, gold, credit, last_steal, is_jailed, is_frozen, is_blocked"
+                        " FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not u:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if int(uid) != int(ADMIN_ID or 0) and (u["is_jailed"] or u["is_frozen"] or u["is_blocked"]):
+            con.rollback()
+            return {"ok": False, "error": "locked"}
+        if u["last_steal"]:
+            try:
+                el = (datetime.now(timezone.utc)
+                      - datetime.fromisoformat(str(u["last_steal"]))).total_seconds()
+                if el < STEAL_CD_H * 3600:
+                    con.rollback()
+                    return {"ok": False, "error": "cooldown", "next_in": int(STEAL_CD_H * 3600 - el)}
+            except Exception:
+                pass
+        v = cur.execute("SELECT user_id, first_name, gold FROM users WHERE hidden_id=?",
+                        (hidden_id,)).fetchone()
+        if not v:
+            con.rollback()
+            return {"ok": False, "error": "no_victim"}
+        if v["user_id"] == int(uid):
+            con.rollback()
+            return {"ok": False, "error": "self"}
+        now_iso = datetime.now(timezone.utc).isoformat()
+        if random.random() < STEAL_CHANCE:
+            stolen = int((v["gold"] or 0) * random.uniform(STEAL_MIN_P, STEAL_MAX_P))
+            if stolen <= 0:
+                cur.execute("UPDATE users SET last_steal=? WHERE user_id=?", (now_iso, int(uid)))
+                con.commit()
+                return {"ok": True, "won": False, "victim": (v["first_name"] or "قربانی")[:24],
+                        "empty": True}
+            cur.execute("UPDATE users SET gold=gold+?, last_steal=? WHERE user_id=?",
+                        (stolen, now_iso, int(uid)))
+            cur.execute("UPDATE users SET gold=MAX(0, gold-?) WHERE user_id=?", (stolen, v["user_id"]))
+            con.commit()
+            b = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+            return {"ok": True, "won": True, "victim": (v["first_name"] or "قربانی")[:24],
+                    "stolen": stolen, "balances": {"gold": b["gold"]}}
+        cur.execute("UPDATE users SET gold=MAX(0, gold-?), credit=MAX(0, credit-?), last_steal=?"
+                    " WHERE user_id=?", (STEAL_FAIL_GOLD, STEAL_FAIL_CRED, now_iso, int(uid)))
+        con.commit()
+        b = cur.execute("SELECT gold, credit FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        return {"ok": True, "won": False, "victim": (v["first_name"] or "قربانی")[:24],
+                "penalty_gold": STEAL_FAIL_GOLD, "penalty_credit": STEAL_FAIL_CRED,
+                "balances": {"gold": b["gold"], "credit": b["credit"]}}
+    except Exception as _e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] steal error: {_e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+# ══════════════════════════ ۲) پروفایل فقط-خواندنی ══════════════════════════
+def profile_of(user_id: int):
+    """پروفایل تک‌دنیایی (V181) — فقط SELECT، هرگز INSERT/UPDATE."""
+    out = {"user_id": int(user_id), "mortal": None,
+           "world": "none", "is_admin": False}
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        con.row_factory = sqlite3.Row
+        try:
+            r = con.execute(
+                "SELECT user_id, username, first_name, gold, dbn, wheat, stone, wood, credit,"
+                " sword_count, shield_count, wins, losses, prestige, pyramids_stars, player_level,"
+                " level_xp, is_admin"
+                " FROM users WHERE user_id=?", (int(user_id),)).fetchone()
+            if r:
+                out["mortal"] = dict(r)
+        finally:
+            con.close()
+    except Exception as _e:
+        print(f"[miniapp] profile read skip: {_e}")
+    if out["mortal"]:
+        out["world"] = "mortal"
+    m = out.get("mortal") or {}
+    out["is_admin"] = bool(int(user_id) == int(ADMIN_ID or 0) or m.get("is_admin"))
+    # V162: اطلاعات قبیله + پرچم آموزش + رکورد بازی برای کارت پروفایل و صفحهٔ خانه
+    try:
+        con2 = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        con2.row_factory = sqlite3.Row
+        cm = con2.execute("SELECT c.id, c.name, c.tag, m.role FROM clan_members m"
+                          " JOIN clans c ON m.clan_id=c.id WHERE m.user_id=? LIMIT 1",
+                          (int(user_id),)).fetchone()
+        out["clan"] = dict(cm) if cm else None
+        ob = con2.execute("SELECT 1 FROM miniapp_cooldowns WHERE user_id=? AND key='onboard'",
+                          (int(user_id),)).fetchone()
+        out["onboard_done"] = bool(ob)
+        try:
+            sd = con2.execute("SELECT best_bank, plays FROM miniapp_sands WHERE user_id=?",
+                              (int(user_id),)).fetchone()
+            out["sands"] = {"best_bank": sd[0], "plays": sd[1]} if sd else {"best_bank": 0, "plays": 0}
+        except Exception:
+            out["sands"] = {"best_bank": 0, "plays": 0}
+        try:
+            pets_n = con2.execute("SELECT COUNT(*) FROM user_pets WHERE user_id=?",
+                                  (int(user_id),)).fetchone()[0]
+            out["pets_count"] = int(pets_n or 0)
+        except Exception:
+            out["pets_count"] = 0
+        con2.close()
+    except Exception:
+        out["clan"] = None
+        out["onboard_done"] = True
+        out["sands"] = {"best_bank": 0, "plays": 0}
+        out["pets_count"] = 0
+    return out
+
+
+# ══════════════════════════ ۳) سرور HTTP ══════════════════════════
+_INDEX_PATH = os.path.join(_THIS, "index.html")
+_INDEX_CACHE = {"data": None, "mtime": 0}
+
+
+def _index_bytes():
+    try:
+        mt = os.path.getmtime(_INDEX_PATH)
+        if _INDEX_CACHE["data"] is None or mt != _INDEX_CACHE["mtime"]:
+            with open(_INDEX_PATH, "rb") as f:
+                _INDEX_CACHE["data"] = f.read()
+            _INDEX_CACHE["mtime"] = mt
+        return _INDEX_CACHE["data"]
+    except Exception:
+        return "<!doctype html><meta charset=utf-8><title>معبد فرعون</title><p>index.html یافت نشد".encode("utf-8")
+
+
+_GAME_PATH = os.path.join(_THIS, "game_sands.html")
+_GAME_CACHE = {"data": None, "mtime": 0}
+
+
+def _game_bytes():
+    """فایل بازی شن‌های فرعون — هر بار که مالک فایل را عوض کند تازه می‌شود"""
+    try:
+        mt = os.path.getmtime(_GAME_PATH)
+        if _GAME_CACHE["data"] is None or mt != _GAME_CACHE["mtime"]:
+            with open(_GAME_PATH, "rb") as f:
+                _GAME_CACHE["data"] = f.read()
+            _GAME_CACHE["mtime"] = mt
+        return _GAME_CACHE["data"]
+    except Exception:
+        return "<!doctype html><meta charset=utf-8><title>شن‌های فرعون</title><p>فایل بازی یافت نشد".encode("utf-8")
+
+
+
+_GAME_M_PATH = os.path.join(_THIS, "game_m.html")
+_GAME_M_CACHE = {"data": None, "mtime": 0}
+
+
+def _game_m_bytes():
+    """V163: بازی دوم فرعون — فایل محلی با کش mtime (رفع وابستگی CDN در ایران)"""
+    try:
+        mt = os.path.getmtime(_GAME_M_PATH)
+        if _GAME_M_CACHE["data"] is None or mt != _GAME_M_CACHE["mtime"]:
+            with open(_GAME_M_PATH, "rb") as f:
+                _GAME_M_CACHE["data"] = f.read()
+            _GAME_M_CACHE["mtime"] = mt
+        return _GAME_M_CACHE["data"]
+    except Exception:
+        return "<!doctype html><meta charset=utf-8><title>بازی فرعون</title><p>فایل بازی دوم یافت نشد".encode("utf-8")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = f"PharaohsMiniApp/{VERSION}"
+    protocol_version = "HTTP/1.1"
+
+    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8", cache: bool = False):
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400" if cache else "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        except Exception:
+            pass
+
+    def _json(self, obj, code: int = 200):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+    def _read_json(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except Exception:
+            n = 0
+        if n <= 0 or n > 1_000_000:
+            return None
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            return None
+
+    def do_GET(self):  # noqa: N802
+        path = urllib.parse.urlparse(self.path).path
+        if path in ("/", "/index.html"):
+            self._send(200, _index_bytes(), "text/html; charset=utf-8")
+        elif path in ("/game_sands.html", "/game"):
+            # V162: بازی «شن‌های فرعون» — تمام‌صفحه (فرمان مالک)
+            self._send(200, _game_bytes(), "text/html; charset=utf-8")
+        elif path == "/game_m.html":
+            # V163: بازی دوم فرعون — تمام‌صفحه (فرمان مالک، موج R2 بند ۷)
+            self._send(200, _game_m_bytes(), "text/html; charset=utf-8")
+        elif path == "/api/convert":
+            # V163: نرخ‌های تبدیل (عمومی — بدون دادهٔ کاربر)
+            from miniapp import v163_convert as _CV163
+            return self._json({"ok": True, "rates": _CV163.rates_payload()})
+        elif path == "/api/health":
+            self._json({"ok": True, "version": VERSION, "time": int(time.time())})
+        elif path == "/api/card_img":
+            # V165: پیش‌نمایش کارت بانکی — initData در query اعتبارسنجی می‌شود
+            import urllib.parse as _up
+            from handlers.pharaoh_card import gen_card, _bal, WORLD_FA
+            q = _up.parse_qs(_up.urlparse(self.path).query)
+            ini = (q.get("initData") or [""])[0]
+            verdict = validate_init_data(ini) if ini else None
+            if verdict is None:
+                return self._json({"ok": False, "error": "unauthorized"}, 401)
+            try:
+                d_i = max(0, min(9, int((q.get("d") or ["0"])[0])))
+            except Exception:
+                d_i = 0
+            w = (q.get("w") or ["fa"])[0]
+            world = WORLD_FA if w == "et" else WORLD_FA
+            uid = verdict["user"]["id"]
+            nm = verdict["user"].get("first_name") or "فرعون"
+            g, s = _bal(uid, world)
+            try:
+                p = gen_card(uid, d_i, world, nm, g, s)
+                with open(p, "rb") as f:
+                    self._send(200, f.read(), "image/png", cache=True)
+            except Exception as _e:
+                self._json({"ok": False, "error": str(_e)}, 500)
+        elif path.startswith("/img/"):
+            # V168-FIX (فرمان مالک: «بعضی عکس ها لود نشدن — کارت ها و ارز ها»):
+            # قبلاً فقط [a-z0-9_]+\.webp تخت سرو می‌شد → یعنی:
+            #   • img/cur/*.png   (آیکون‌های شفاف ارز)  ۴۰۴
+            #   • img/boss/*.webp (عکس باس‌ها)           ۴۰۴
+            #   • img/st_*.webm   (هر ۲۵ استیکر!)       ۴۰۴
+            # V168-HOTFIX (تست واقعی Playwright): نسخهٔ اول فیکس فقط زیرپوشه را
+            # پاس می‌کرد — فایل‌های «تختِ» ریشه (img/hero.webp، img/st_*.webm،
+            # img/boss.webp و همهٔ ۹۸ عکس اصلی!) چون نقطه در گروه اول نداشتند
+            # باز ۴۰۴ می‌شدند. حالا نقطه در هر سگمنت مجاز است + ممانعت صریح از «..».
+            name = path[len("/img/"):].lstrip("/")
+            safe = os.path.normpath(name).replace("\\", "/")
+            _nf = lambda: self._send(404, b"{\"ok\":false}", "application/json")
+            if (not safe or safe.startswith("../") or safe.startswith("/")
+                    or ".." in safe.split("/")
+                    or not re.fullmatch(r"[a-z0-9_.\-]+(/[a-z0-9_.\-]+)*", safe)):
+                return _nf()
+            ext = os.path.splitext(safe)[1].lower()
+            mime = {".webp": "image/webp", ".png": "image/png",
+                    ".webm": "video/webm", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(ext)
+            if not mime:
+                return _nf()
+            root = os.path.abspath(_IMG_DIR)
+            p = os.path.abspath(os.path.join(root, safe))
+            if not p.startswith(root + os.sep):
+                return _nf()
+            try:
+                with open(p, "rb") as f:
+                    self._send(200, f.read(), mime, cache=True)
+                return
+            except Exception:
+                pass
+            _nf()
+        elif path.startswith("/lib/") or path.startswith("/bin/"):
+            # V168-FIX (فرمان مالک: «بازی دوم اجرا نمیشه»):
+            # game_m.html به lib/three.min.js نیاز دارد؛ قبلاً هیچ مسیری برای
+            # /lib/ تعریف نشده بود → ۴۰۴ → «THREE is not defined» → بازیِ دوم
+            # همان اول می‌مرد! فقط فایل‌های .js/.map امن از همین دو پوشه.
+            _nf = lambda: self._send(404, b'{"ok":false}', "application/json")
+            name = path.split("/", 2)[2] if path.count("/") >= 2 else ""
+            safe = os.path.normpath(name).replace("\\", "/")
+            if (not safe or safe.startswith("../") or safe.startswith("/")
+                    or not re.fullmatch(r"[a-z0-9_.\-]+(\.js|\.map|\.polyfill\.js)", safe)):
+                return _nf()
+            root = os.path.abspath(_THIS)
+            p = os.path.abspath(os.path.join(root, path.lstrip("/")))
+            if not p.startswith(root + os.sep):
+                return _nf()
+            try:
+                with open(p, "rb") as f:
+                    self._send(200, f.read(), "application/javascript", cache=True)
+                return
+            except Exception:
+                pass
+            _nf()
+        else:
+            self._json({"ok": False, "error": "not_found"}, 404)
+
+    def do_POST(self):  # noqa: N802
+        try:
+            return self._do_POST_impl()
+        except Exception as _e:
+            import logging, traceback
+            logging.getLogger("miniapp").error("do_POST error: %s\n%s", _e, traceback.format_exc())
+            try:
+                return self._json({"ok": False, "error": f"server_error: {_e}"}, 500)
+            except Exception:
+                pass
+
+    def _do_POST_impl(self):  # noqa: N802
+        path = urllib.parse.urlparse(self.path).path
+        data = self._read_json()
+        if not isinstance(data, dict) or not isinstance(data.get("initData"), str):
+            return self._json({"ok": False, "error": "bad_request"}, 400)
+        verdict = validate_init_data(data["initData"])
+        if verdict is None:
+            return self._json({"ok": False, "error": "unauthorized"}, 401)
+        uid = verdict["user"]["id"]
+        if path == "/api/validate":
+            u = verdict["user"]
+            return self._json({"ok": True, "user": {
+                "id": u.get("id"), "first_name": u.get("first_name", ""),
+                "username": u.get("username", ""), "photo_url": u.get("photo_url", "")}})
+        if path == "/api/profile":
+            try:
+                from miniapp.features_v162 import stats_snapshot
+                stats_snapshot(uid)  # V162: اسنپ‌شات روزانهٔ پیشخوان آمار
+            except Exception:
+                pass
+            prof = profile_of(uid)
+            prof["gift"] = gift_status(uid)  # V157: وضعیت هدیهٔ روزانهٔ معبد
+            return self._json({"ok": True, "profile": prof})
+        # ═══ فاز ۱: فروشگاه واقعی + هدیهٔ روزانه ═══
+        if path == "/api/shop":
+            return self._json({"ok": True, "shop": shop_catalog(uid)})
+        if path == "/api/buy":
+            item = data.get("item")
+            qty = data.get("qty", 1)
+            if not isinstance(item, str) or len(item) > 64:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(buy_item(uid, item, qty))
+        if path == "/api/gift":
+            return self._json(gift_claim(uid))
+        # ═══ فاز ۲ و ۳ (V158): باغ / نبرد / شکار / دنیای ابدی / ماعت / دادگاه ═══
+        if path == "/api/estate":
+            return self._json({"ok": True, "estate": estate_of(uid)})
+        if path == "/api/collect":
+            b = data.get("building")
+            if b is not None and (not isinstance(b, str) or len(b) > 20):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(collect_do(uid, b))
+        if path == "/api/build":
+            b = data.get("building")
+            if not isinstance(b, str) or len(b) > 20:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(build_upgrade_do(uid, b))
+        if path == "/api/battle":
+            ins = bool(data.get("insured"))
+            return self._json(battle_do(uid, insured=ins))
+        if path == "/api/insurance_quote":
+            q = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+            try:
+                r = q.execute("SELECT wins, losses FROM users WHERE user_id=?",
+                              (int(uid),)).fetchone()
+            finally:
+                q.close()
+            from miniapp.features_v162 import insurance_premium
+            prem, lr = insurance_premium(r[0] if r else 0, r[1] if r else 0)
+            return self._json({"ok": True, "premium": prem, "loss_rate": lr,
+                               "payout": 10, "pct": 50})
+        # ═══ V183: حیوانات مقدس — تکامل با تغذیه (پیشنهاد ۶) ═══
+        if path == "/api/pets":
+            from miniapp.features_v162 import pets_of
+            return self._json({"ok": True, "pets": pets_of(uid)})
+        if path == "/api/pet_feed":
+            from miniapp.features_v162 import pet_feed
+            pt = data.get("pet")
+            if not isinstance(pt, str) or len(pt) > 24:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(pet_feed(uid, pt))
+        # ═══ V183: کارگاه ساخت + چت و تابلوی قبیله (فانی — پورت از V178) ═══
+        if path == "/api/craft":
+            from miniapp.features_v162 import craft_of
+            return self._json({"ok": True, "craft": craft_of(uid)})
+        if path == "/api/craft_do":
+            from miniapp.features_v162 import craft_do
+            rk = data.get("recipe")
+            if not isinstance(rk, str) or len(rk) > 32:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(craft_do(uid, rk))
+        if path == "/api/clan_chat":
+            from miniapp.features_v162 import clan_chat_of
+            return self._json({"ok": True, "chat": clan_chat_of(uid)})
+        if path == "/api/clan_chat_post":
+            from miniapp.features_v162 import clan_chat_post
+            return self._json(clan_chat_post(uid, data.get("text")))
+        if path == "/api/clan_board_post":
+            from miniapp.features_v162 import clan_board_post
+            return self._json(clan_board_post(uid, data.get("text")))
+        # ═══ V188: نقشهٔ امپراطوری — جنگ کامل (مارس/نبرد/بازگشت) ═══
+        if path == "/api/map":
+            return self._json(map_of(uid))
+        if path == "/api/map_attack":
+            t = data.get("target")
+            if not isinstance(t, int):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            comp = data.get("comp")
+            if comp is not None and not isinstance(comp, dict):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(map_attack_do(uid, t, comp))
+        if path == "/api/map_state":
+            aid = data.get("attack")
+            if aid is not None and not isinstance(aid, int):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(map_state_do(uid, aid))
+        if path == "/api/map_resolve":
+            aid = data.get("attack")
+            if aid is not None and not isinstance(aid, int):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(map_resolve_do(uid, aid))
+        # ═══ V188: تنظیمات کاربر ═══
+        if path == "/api/settings_get":
+            return self._json(settings_get(uid))
+        if path == "/api/settings_set":
+            return self._json(settings_set(uid, data.get("key", ""), data.get("value", "")))
+        if path == "/api/lb":
+            # V181: فقط فانی
+            return self._json({"ok": True, "lb": lb_of(uid, "mortal")})
+        if path == "/api/admin":
+            st = admin_stats(uid)
+            if st is None:
+                return self._json({"ok": False, "error": "forbidden"}, 403)
+            return self._json({"ok": True, "admin": st})
+        if path == "/api/advanced":
+            return self._json({"ok": True, "advanced": advanced_of(uid)})
+        # ═══ فاز ۵ (V160): بانک / صرافی / قبیله / فرشته / پزشکی / وصیت / قرض / پیمان / سایه / دزدی ═══
+        if path == "/api/bank":
+            return self._json({"ok": True, "bank": bank_of(uid)})
+        if path == "/api/bank_do":
+            act = data.get("action")
+            days = data.get("days")
+            if isinstance(days, str) and days.isdigit():
+                days = int(days)
+            amt = data.get("amount")
+            if isinstance(amt, str) and amt.isdigit():
+                amt = int(amt)
+            did = data.get("id")
+            if isinstance(did, str) and did.isdigit():
+                did = int(did)
+            return self._json(bank_do(uid, act, days, amt, did))
+        if path == "/api/exchange":
+            return self._json({"ok": True, "exchange": exchange_of(uid)})
+        if path == "/api/exchange_do":
+            fr = data.get("from")
+            to = data.get("to")
+            amt = data.get("amount")
+            if isinstance(amt, str) and amt.isdigit():
+                amt = int(amt)
+            if not isinstance(fr, str) or not isinstance(to, str) or len(fr) > 10 or len(to) > 10 \
+                    or fr not in EXCH_RATES or to not in EXCH_RATES:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            res = exchange_do(uid, fr, to, amt)
+            try:
+                from miniapp.features_v162 import fx_log, rate_snapshot
+                rate_snapshot()  # V162: نرخ روزانه
+                if res.get("ok"):
+                    fx_log(uid, fr, to, amt, res.get("received", 0), res.get("fee", 0))
+            except Exception:
+                pass
+            return self._json(res)
+        if path == "/api/clan":
+            return self._json({"ok": True, "clan": clan_of(uid)})
+        if path == "/api/clan_donate":
+            res = data.get("resource")
+            amt = data.get("amount")
+            if isinstance(amt, str) and amt.isdigit():
+                amt = int(amt)
+            if not isinstance(res, str) or len(res) > 10:
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(clan_donate_do(uid, res, amt))
+        if path == "/api/angel":
+            return self._json({"ok": True, "angel": angel_of(uid)})
+        if path == "/api/angel_do":
+            act = data.get("action")
+            if act not in ("start", "stop"):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(angel_do(uid, act))
+        if path == "/api/medical":
+            return self._json({"ok": True, "medical": medical_of(uid)})
+        if path == "/api/will":
+            return self._json({"ok": True, "will": will_of(uid)})
+        if path == "/api/loan":
+            return self._json({"ok": True, "loan": loan_of(uid)})
+        if path == "/api/pact":
+            return self._json({"ok": True, "pact": pact_of(uid)})
+        if path == "/api/shadow":
+            return self._json({"ok": True, "shadow": shadow_of(uid)})
+        if path == "/api/steal":
+            return self._json({"ok": True, "steal": steal_of(uid)})
+        if path == "/api/steal_do":
+            hid = data.get("hidden_id")
+            if not isinstance(hid, str) or len(hid) != 12 or not hid.isdigit():
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(steal_do(uid, hid))
+        # ═══ V162/V181: پیشنهادهای فانی مینی‌اپ + بازی‌ها ═══
+        from miniapp import features_v162 as V162
+        V162.ensure_tables()
+        if path == "/api/onboard":
+            return self._json({"ok": True, **V162.onboard_status(uid)})
+        if path == "/api/onboard_done":
+            return self._json(V162.onboard_done(uid))
+        if path == "/api/sands_save":
+            return self._json(V162.sands_save(uid, data.get("bank"), data.get("bag"),
+                                              data.get("army"), data.get("items")))
+        if path == "/api/sands":
+            return self._json({"ok": True, "sands": V162.sands_of(uid)})
+        if path == "/api/goldchart":
+            V162.rate_snapshot()
+            return self._json({"ok": True, "chart": V162.goldchart_of(uid)})
+        if path == "/api/stats":
+            return self._json({"ok": True, "stats": V162.stats_of(uid)})
+        if path == "/api/ticker":
+            return self._json({"ok": True, "ticker": V162.ticker_of(uid)})
+        if path == "/api/convert":
+            # V163: تبدیل سکه/سوسک/الماس به طلا — واریز مستقیم به اکانت (فرمان مالک)
+            from miniapp import v163_convert as _CV163
+            return self._json(_CV163.convert_do(
+                uid, data.get("res"), data.get("amount"), data.get("world"), DB_PATH))
+        if path == "/api/gm_save":
+            # V165: ذخیرهٔ موجودی بازی دوم (فرعون M) — فقط موجودیِ بازی، طلا نمی‌دهد
+            from miniapp import v163_convert as _CV163
+            return self._json(_CV163.gm_save(uid, data.get("bank"), data.get("diamonds"), DB_PATH))
+        if path == "/api/sarafi_of":
+            # V165: موجودی‌ها + نرخ‌ها برای «صرافی»
+            from miniapp import v163_convert as _CV163
+            return self._json({"ok": True, "bal": _CV163.balances_of(uid, DB_PATH),
+                               "rates": _CV163.rates_payload()})
+        if path == "/api/card_of":
+            # V165: صفحهٔ کارت بانکی در مینی‌اپ
+            try:
+                from handlers.pharaoh_card import card_page_data, WORLD_FA
+                world = WORLD_FA
+                return self._json(card_page_data(uid, world))
+            except Exception as _e:
+                return self._json({"ok": False, "error": str(_e)}, 500)
+        if path == "/api/card_buy":
+            try:
+                from handlers.pharaoh_card import buy_design, WORLD_FA
+                world = WORLD_FA
+                return self._json(buy_design(uid, world, int(data.get("design") or 0)))
+            except Exception as _e:
+                return self._json({"ok": False, "error": str(_e)}, 500)
+        if path == "/api/card_sel":
+            try:
+                from handlers.pharaoh_card import select_design, owned_designs, WORLD_FA
+                world = WORLD_FA
+                d_i = int(data.get("design") or 0)
+                if d_i not in owned_designs(uid, world):
+                    return self._json({"ok": False, "error": "اول این طرح را بخر"})
+                return self._json({"ok": select_design(uid, world, d_i)})
+            except Exception as _e:
+                return self._json({"ok": False, "error": str(_e)}, 500)
+        if path == "/api/card_send":
+            # V165: «ارسال کارت در چت» — تولید + sendPhoto (خرید خودکار اگر مالک نیست)
+            try:
+                from handlers.pharaoh_card import (gen_card, buy_design, owned_designs,
+                                                   select_design, _bal, DESIGNS, WORLD_FA)
+                world = WORLD_FA
+                d_i = data.get("design")
+                if d_i is None:
+                    from handlers.pharaoh_card import selected_design as _seld
+                    d_i = _seld(uid, world) or 0
+                d_i = max(0, min(9, int(d_i)))
+                if d_i not in owned_designs(uid, world):
+                    r = buy_design(uid, world, d_i)
+                    if not r.get("ok"):
+                        return self._json(r)
+                else:
+                    select_design(uid, world, d_i)
+                g, s = _bal(uid, world)
+                nm = verdict["user"].get("first_name") or "فرعون"
+                p = gen_card(uid, d_i, world, nm, g, s)
+                cap = "💳 کارت بانکی «%s» | %s\n🆔 %s" % (DESIGNS[d_i][0], world, uid)
+                res = _tg_send_photo(uid, p, cap)
+                if res and res.get("ok"):
+                    return self._json({"ok": True})
+                return self._json({"ok": False, "error": "ارسال ناموفق — دوباره تلاش کن"})
+            except Exception as _e:
+                return self._json({"ok": False, "error": str(_e)}, 500)
+        return self._json({"ok": False, "error": "not_found"}, 404)
+
+    def log_message(self, fmt, *args):  # ساکت — کنسول بات شلوغ نشود
+        pass
+
+
+def _server_worker():
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        srv.daemon_threads = True
+        print(f"🏛 [miniapp] وب‌سرور داخلی روی http://127.0.0.1:{PORT} بالا آمد")
+        srv.serve_forever(poll_interval=0.5)
+    except OSError as _oe:
+        print(f"⚠️ [miniapp] پورت {PORT} اشغال است (احتمالاً نسخهٔ قبلی زنده است) — {_oe}")
+    except Exception as _e:
+        print(f"⚠️ [miniapp] سرور متوقف شد: {_e}")
+
+
+# ══════════════════════════ ۴) تلگرام API (httpx موجود در پروژه) ══════════════════════════
+def _tg_call(method: str, payload: dict):
+    try:
+        import httpx
+        kw = {"timeout": 30.0}
+        if PROXY:
+            kw["proxy"] = PROXY
+        with httpx.Client(**kw) as c:
+            r = c.post(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}", json=payload)
+            return r.json() if r.status_code == 200 else None
+    except Exception as _e:
+        print(f"⚠️ [miniapp] {method} ناموفق: {_e}")
+        return None
+
+
+def _tg_send_photo(chat_id: int, photo_path: str, caption: str):
+    """V165: ارسال کارت بانکی تولیدشده به چت کاربر (multipart)"""
+    try:
+        import httpx
+        kw = {"timeout": 60.0}
+        if PROXY:
+            kw["proxy"] = PROXY
+        with open(photo_path, "rb") as fh:
+            files = {"photo": (os.path.basename(photo_path), fh, "image/png")}
+            data = {"chat_id": str(int(chat_id)), "caption": caption}
+            with httpx.Client(**kw) as c:
+                r = c.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto", data=data, files=files)
+                return r.json() if r.status_code == 200 else None
+    except Exception as _e:
+        print(f"⚠️ [miniapp] sendPhoto ناموفق: {_e}")
+        return None
+
+
+def set_menu_button(url: str):
+    res = _tg_call("setChatMenuButton", {"menu_button": {
+        "type": "web_app", "text": MENU_TEXT, "web_app": {"url": url}}})
+    if res and res.get("ok"):
+        print(f"🏛 [miniapp] دکمهٔ منوی چت تنظیم شد → {url}")
+    return bool(res and res.get("ok"))
+
+
+def notify_admin(text: str):
+    return bool(_tg_call("sendMessage", {
+        "chat_id": ADMIN_ID, "text": text[:3500], "disable_web_page_preview": True}))
+
+
+# ══════════════════════════ ۵) تونل HTTPS خودکار ══════════════════════════
+def _cf_binary():
+    """مسیر cloudflared را برمی‌گرداند؛ نبود → دانلود خودکار در miniapp/bin/"""
+    local = os.path.join(_THIS, "bin", "cloudflared")
+    if os.path.isfile(local) and os.access(local, os.X_OK):
+        return local
+    found = shutil.which("cloudflared")
+    if found:
+        return found
+    arch = "arm64" if os.uname().machine in ("aarch64", "arm64") else "amd64"
+    os.makedirs(os.path.dirname(local), exist_ok=True)
+    try:
+        print(f"🏛 [miniapp] دانلود cloudflared ({arch})…")
+        req = urllib.request.Request(CF_RELEASE.format(arch=arch),
+                                     headers={"User-Agent": "pharaohs-miniapp"})
+        with urllib.request.urlopen(req, timeout=180) as r, open(local, "wb") as f:
+            while True:
+                chunk = r.read(1 << 16)
+                if not chunk:
+                    break
+                f.write(chunk)
+        os.chmod(local, 0o755)
+        print("🏛 [miniapp] cloudflared آماده شد")
+        return local
+    except Exception as _e:
+        print(f"⚠️ [miniapp] دانلود cloudflared نشد: {_e}")
+        try:
+            os.unlink(local)
+        except Exception:
+            pass
+        return None
+
+
+def _publish_url(url: str, how: str):
+    _state["url"] = url
+    try:
+        with open(os.path.join(_THIS, "public_url.txt"), "w") as f:
+            f.write(url + "\n")
+    except Exception:
+        pass
+    ok = set_menu_button(url)
+    print(f"🏛 [miniapp] آدرس عمومی ({how}): {url} | دکمهٔ منو: {'✅' if ok else '❌'}")
+    notify_admin(
+        "🏛 <b>معبد فرعون آنلاین شد!</b>\n\n"
+        f"آدرس مینی‌اپ (<code>{how}</code>):\n<code>{url}</code>\n\n"
+        "✅ دکمهٔ «PHARAOH» روی منوی چت همهٔ کاربران تنظیم شد.\n"
+        "ℹ️ اگر بات ری‌استارت شود و آدرس عوض شود، همین پیام دوباره می‌آید و دکمه خودکار تازه می‌شود.")
+
+
+def _tunnel_worker():
+    """نگهبان تونل: اجرای cloudflared → گرفتن آدرس → تنظیم منو → اگر مرد، دوباره با فاصله."""
+    backoff = 15
+    while True:
+        url, proc = None, None
+        cf = _cf_binary()
+        if cf:
+            try:
+                proc = subprocess.Popen(
+                    [cf, "tunnel", "--no-autoupdate", "--protocol", "http2",
+                     "--url", f"http://127.0.0.1:{PORT}"],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                t0 = time.time()
+                for line in proc.stdout:
+                    m = _URL_RE.search(line or "")
+                    if m:
+                        url = m.group(0)
+                        break
+                    if time.time() - t0 > 90:
+                        break
+            except Exception as _e:
+                print(f"⚠️ [miniapp] cloudflared اجرا نشد: {_e}")
+        if not url:
+            ssh = shutil.which("ssh")
+            if ssh:  # فال‌بک رایگان: پل pinggy
+                try:
+                    proc = subprocess.Popen(
+                        [ssh, "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30",
+                         "-p", "443", "-R0:localhost:%d" % PORT, "free@a.pinggy.io"],
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                    t0 = time.time()
+                    for line in proc.stdout:
+                        m = _PINGGY_RE.search(line or "")
+                        if m:
+                            url = m.group(0)
+                            break
+                        if time.time() - t0 > 90:
+                            break
+                except Exception as _e:
+                    print(f"⚠️ [miniapp] pinggy اجرا نشد: {_e}")
+        if url:
+            backoff = 15
+            _publish_url(url, "cloudflared" if "trycloudflare" in url else "pinggy")
+            try:
+                proc.wait()
+            except Exception:
+                pass
+            print("⚠️ [miniapp] تونل بسته شد — ۱۰ ثانیه بعد دوباره بالا می‌آید…")
+            time.sleep(10)
+            continue
+        if proc:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        if not _state["notified_fail"]:
+            _state["notified_fail"] = True
+            notify_admin(
+                "⚠️ <b>تونل مینی‌اپ برقرار نشد.</b>\n\n"
+                "میزبان تو اجازهٔ دانلود/اجرای cloudflared یا ssh را نمی‌دهد.\n"
+                "راه‌حل ۵ دقیقه‌ای: فایل <code>miniapp/index.html</code> را در GitHub Pages "
+                "بگذار و آدرسش را در config.py بگذار:\n"
+                "<code>MINIAPP_PUBLIC_URL = \"https://….github.io/…/\"</code>\n\n"
+                "(ربات سالم است؛ فقط دکمهٔ معبد تا آن موقع تنظیم نمی‌شود.)")
+        print(f"⚠️ [miniapp] تونل در دسترس نیست — {backoff} ثانیه بعد دوباره تلاش می‌کنم…")
+        time.sleep(backoff)
+        backoff = min(backoff * 2, 120)
+
+
+def _static_url_worker():
+    """اگر مالک آدرس ثابت (GitHub Pages و…) در config گذاشته باشد، تونل لازم نیست."""
+    fixed = (getattr(config, "MINIAPP_PUBLIC_URL", "") or "").strip()
+    if not fixed:
+        return True  # ادامه به تونل
+    if not fixed.endswith("/"):
+        fixed += "/"
+    _publish_url(fixed, "static")
+    return False
+
+
+# ══════════════════════════ ۶) نقطهٔ ورود ══════════════════════════
+def start_miniapp():
+    """از bot.py صدا زده می‌شود — هرگز خطا نمی‌دهد، هرگز بات را نمی‌بندد."""
+    if not ENABLED:
+        return
+    with _state["lock"]:
+        if _state["started"]:
+            return
+        _state["started"] = True
+    # V162: جدول‌های فیچرهای تازه (باغ/جعبه/چت قبیله/کمپین/حیوان/بازی) ساخته شوند
+    try:
+        from miniapp.features_v162 import ensure_tables as _v162_tables
+        _v162_tables()
+    except Exception as _te:
+        print(f"[miniapp] V162 tables early skip: {_te}")
+    # V156-FIX: آدرس کهنهٔ اجرای قبل پاک می‌شود — تونل رایگان هر بار آدرس تازه می‌دهد؛
+    # دکمهٔ «ورود به مینی‌اپ فرعون» در صفحهٔ اصلی باید فقط با آدرس زنده ظاهر شود.
+    try:
+        os.unlink(os.path.join(_THIS, "public_url.txt"))
+    except Exception:
+        pass
+    try:
+        _ensure_map_tables()
+    except Exception as _e:
+        import logging; logging.getLogger('miniapp').error('map tables: %s', _e)
+    threading.Thread(target=_server_worker, name="miniapp-server", daemon=True).start()
+    fixed = ""
+    try:
+        fixed = (getattr(config, "MINIAPP_PUBLIC_URL", "") or "").strip()
+    except Exception:
+        fixed = ""
+    # V156-FIX (باگ بحرانی): قبلاً فقط _static_url_worker استارت می‌شد و در حالت
+    # پیش‌فرض (آدرس ثابت خالی) همان return True می‌کرد و _tunnel_worker هرگز
+    # اجرا نمی‌شد → تونل HTTPS بالا نمی‌آمد و دکمهٔ «🏛 معبد فرعون» هرگز تنظیم نمی‌شد.
+    if fixed:
+        threading.Thread(target=_static_url_worker, name="miniapp-url", daemon=True).start()
+    else:
+        threading.Thread(target=_tunnel_worker, name="miniapp-tunnel", daemon=True).start()
+    print("🏛 [miniapp] فاز ۰ فعال شد — معبد فرعون در حال آنلاین شدن است…")
+
+
+# ══════════════════ V183: نقشهٔ امپراطوری — قصرها + حملهٔ زندهٔ زمان‌دار ══════════════════
+def _castle_pos(uid: int):
+    """V189 (فرمان مالک): نقشهٔ بزرگ ۲۰۰۰×۱۳۰۰ — قصرها روی شبکهٔ ۱۴×۹ با فاصلهٔ واقعی
+    هر سلول ~۱۴۳×۱۴۴px یعنی هیچ دو قصری چسبیده به هم نیستند؛ لرزش hash فقط شخصیت می‌دهد"""
+    GW, GH, CW, CH = 20, 14, 2000.0, 1300.0
+    h = (uid * 2654435761) % (2**32)
+    col = h % GW
+    row = (h // GW) % GH
+    jx = (((h >> 8) % 3) - 1) * 22   # جابه‌جایی کم داخل سلول — فاصله‌ها حفظ می‌شود
+    jy = (((h >> 16) % 3) - 1) * 18
+    x = min(CW - 50, max(50, col * (CW / GW) + (CW / GW) / 2 + jx))
+    y = min(CH - 50, max(50, row * (CH / GH) + (CH / GH) / 2 + jy))
+    return x, y
+
+
+WAR_ARMY_PW = {"soldier": 12, "priest": 25, "elephant": 90, "wolf": 8}   # V188: قدرت رزمی هر واحد
+# ═══ V189 (فرمان مالک): زمان‌های فرعونی — بر پایهٔ نوع و تعداد لشکر ═══
+WAR_MARCH_PM = {"elephant": 25, "soldier": 15, "priest": 15, "wolf": 3}     # ثانیه در هر متر (مارس)
+WAR_BATTLE_PS = {"elephant": 45, "soldier": 35, "wolf": 25, "priest": 20}   # ثانیه برای هر واحد (نبرد)
+WAR_RETURN_PM = {"elephant": 30, "soldier": 20, "priest": 20, "wolf": 5}    # ثانیه در هر متر (بازگشت)
+
+
+def _war_times(dist_px: float, comp: dict, def_units: dict):
+    """V189: زمان‌ها با فرمول فرمان مالک — ستون لشکر با کندترین واحد می‌رود؛
+    نبرد = مجموعِ ثانیهٔ تک‌تک واحدهای دو طرف. خروجی: (متر، مارس، نبرد، بازگشت)"""
+    dist_m = max(6.0, dist_px / 10.0)
+    spd = [WAR_MARCH_PM[k] for k in comp if comp.get(k)]
+    travel = int(min(5400, max(120, dist_m * (max(spd) if spd else 15))))
+    rpd = [WAR_RETURN_PM[k] for k in comp if comp.get(k)]
+    ret = int(min(5400, max(120, dist_m * (max(rpd) if rpd else 20))))
+    bs = sum(WAR_BATTLE_PS.get(k, 20) * v for k, v in comp.items()) + \
+         sum(WAR_BATTLE_PS.get(k, 20) * v for k, v in (def_units or {}).items())
+    battle = int(min(3600, max(120, bs)))
+    return round(dist_m, 1), travel, battle, ret
+WAR_ARMY_EM = {"soldier": "⚔️", "priest": "📿", "elephant": "🐘", "wolf": "🐺"}
+WAR_ARMY_FA = {"soldier": "سرباز", "priest": "کاهن", "elephant": "فیل جنگی", "wolf": "گرگ"}
+WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war")
+
+
+def _war_army_counts(cur, uid):
+    """ارتشِ فعلی کاربر — دیکشنری {نوع: تعداد}"""
+    rows = cur.execute("SELECT unit_type, count FROM army_units WHERE user_id=? AND count>0",
+                       (int(uid),)).fetchall()
+    return {r[0]: int(r[1]) for r in rows if r[0] in WAR_ARMY_PW}
+
+
+def _war_army_power(units):
+    return sum(WAR_ARMY_PW.get(k, 0) * v for k, v in (units or {}).items())
+
+
+def _war_jnow():
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone.utc)
+
+
+def _war_iso(dt):
+    return dt.isoformat()
+
+
+def _war_parse(ts):
+    import datetime as _dt
+    try:
+        return _dt.datetime.fromisoformat(str(ts))
+    except Exception:
+        return None
+
+
+def _war_ensure_cols(cur):
+    """ستون‌های تازهٔ جنگ V188 — idempotent"""
+    for col, typ in (("army_json", "TEXT"), ("phase", "TEXT DEFAULT 'marching'"),
+                     ("travel_ends_at", "TEXT"), ("battle_ends_at", "TEXT"),
+                     ("return_ends_at", "TEXT"), ("result_json", "TEXT"),
+                     ("atk_power", "REAL DEFAULT 0"), ("def_power", "REAL DEFAULT 0")):
+        try:
+            cur.execute(f"ALTER TABLE map_attacks ADD COLUMN {col} {typ}")
+        except Exception:
+            pass
+    cur.execute("""CREATE TABLE IF NOT EXISTS war_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL, kind TEXT, body TEXT,
+        created TEXT, sent INTEGER DEFAULT 0)""")
+
+
+def _war_report(cur, uid, kind, body):
+    cur.execute("INSERT INTO war_reports (user_id, kind, body, created) VALUES (?,?,?,?)",
+                (int(uid), kind, body, _war_iso(_war_jnow())))
+
+
+def _war_fa(comp):
+    parts = []
+    for k, v in (comp or {}).items():
+        if v:
+            parts.append(f"{WAR_ARMY_EM.get(k, '')} {WAR_ARMY_FA.get(k, k)} ×{v}")
+    return " + ".join(parts) if parts else "بدون لشکر"
+
+
+def map_of(uid: int):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        con.commit()
+        cur.execute("SELECT user_id, first_name, player_level, gold FROM users "
+                    "WHERE is_blocked=0 ORDER BY last_active DESC LIMIT 60")
+        castles = []
+        for r in cur.fetchall():
+            x, y = _castle_pos(int(r[0]))
+            castles.append({"uid": int(r[0]), "name": (r[1] or "فرعون")[:16],
+                            "level": int(r[2] or 1), "gold": int(r[3] or 0),
+                            "x": x, "y": y, "me": int(r[0]) == int(uid),
+                            "army": _war_army_counts(cur, int(r[0]))})
+        my = _war_army_counts(cur, int(uid))
+        cur.execute("SELECT id, target_id, started_at, travel_ends_at, battle_ends_at, "
+                    "return_ends_at, phase, army_json, atk_power, result_json FROM map_attacks "
+                    "WHERE attacker_id=? AND status IN ('flying','returning') ORDER BY id DESC LIMIT 5",
+                    (int(uid),))
+        mine = [{"id": int(a[0]), "target": int(a[1]), "started_at": a[2],
+                 "travel_ends_at": a[3], "battle_ends_at": a[4], "return_ends_at": a[5],
+                 "phase": a[6] or "marching", "army": a[7], "atk_power": a[8] or 0,
+                 "result": a[9]} for a in cur.fetchall()]
+        cur.execute("SELECT id, attacker_id, started_at, travel_ends_at, battle_ends_at, "
+                    "phase, army_json, atk_power FROM map_attacks "
+                    "WHERE target_id=? AND status='flying' ORDER BY id DESC LIMIT 5", (int(uid),))
+        incoming = [{"id": int(a[0]), "attacker": int(a[1]), "started_at": a[2],
+                     "travel_ends_at": a[3], "battle_ends_at": a[4],
+                     "phase": a[5] or "marching", "army": a[6], "atk_power": a[7] or 0}
+                    for a in cur.fetchall()]
+        return {"ok": True, "map": {"size": [2000, 1300], "castles": castles,
+                                    "my_army": my, "my_power": _war_army_power(my),
+                                    "attacks": mine, "incoming": incoming}}
+    finally:
+        con.close()
+
+
+def map_attack_do(uid: int, target_id: int, comp=None):
+    """V188: حملهٔ واقعی — ترکیب لشکر + مسافت + زمان پرواز/نبرد/بازگشت"""
+    import json as _js
+    import random as _rd
+    if int(target_id) == int(uid):
+        return {"ok": False, "error": "self"}
+    comp = {k: max(0, int(v)) for k, v in (comp or {}).items() if k in WAR_ARMY_PW}
+    comp = {k: v for k, v in comp.items() if v > 0}
+    if not comp or sum(comp.values()) > 500:
+        return {"ok": False, "error": "bad_army"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        have = _war_army_counts(cur, int(uid))
+        for k, v in comp.items():
+            if have.get(k, 0) < v:
+                return {"ok": False, "error": "not_enough", "unit": k,
+                        "need": v, "have": have.get(k, 0)}
+        cur.execute("SELECT 1 FROM map_attacks WHERE attacker_id=? AND status='flying'", (int(uid),))
+        if cur.fetchone():
+            return {"ok": False, "error": "already_flying"}
+        cur.execute("SELECT user_id, player_level FROM users WHERE user_id=? AND is_blocked=0",
+                    (int(target_id),))
+        t = cur.fetchone()
+        if not t:
+            return {"ok": False, "error": "no_target"}
+        mx, my_ = _castle_pos(int(uid))
+        tx, ty = _castle_pos(int(target_id))
+        dist = max(1.0, ((mx - tx) ** 2 + (my_ - ty) ** 2) ** 0.5)
+        pw_a = _war_army_power(comp)
+        def_units = _war_army_counts(cur, int(target_id))
+        pw_d = _war_army_power(def_units)
+        dist_m, travel, battle, ret = _war_times(dist, comp, def_units)
+        now = _war_jnow()
+        travel_end = now + _war_td(seconds=travel)
+        battle_end = travel_end + _war_td(seconds=battle)
+        ret_end = battle_end + _war_td(seconds=ret)
+        for k, v in comp.items():
+            cur.execute("UPDATE army_units SET count = count - ? WHERE user_id=? AND unit_type=?",
+                        (v, int(uid), k))
+        cur.execute("INSERT INTO map_attacks (attacker_id, target_id, started_at, ends_at, status, "
+                    "army_json, phase, travel_ends_at, battle_ends_at, return_ends_at, atk_power, def_power) "
+                    "VALUES (?,?,?,?,'flying',?,?,?,?,?,?,?)",
+                    (int(uid), int(target_id), _war_iso(now), _war_iso(travel_end),
+                     _js.dumps(comp, ensure_ascii=False), "marching",
+                     _war_iso(travel_end), _war_iso(battle_end), _war_iso(ret_end),
+                     pw_a, pw_d))
+        con.commit()
+        aid = cur.execute("SELECT last_insert_rowid()").fetchone()[0]
+        return {"ok": True, "attack": int(aid), "travel": travel, "battle": battle,
+                "ret": ret, "dist_m": dist_m,
+                "ends_at": _war_iso(travel_end), "battle_ends_at": _war_iso(battle_end),
+                "return_ends_at": _war_iso(ret_end),
+                "my_power": pw_a, "def_power": pw_d,
+                "target": {"uid": int(target_id), "level": int(t[1] or 1)}}
+    finally:
+        con.close()
+
+
+def _war_td(**kw):
+    import datetime as _dt
+    return _dt.timedelta(**kw)
+
+
+def _war_resolve_attack(cur, aid):
+    """حل یک حمله — غنیمت ۹٪ پیروزی / ۵٪ باخت + تلفات دو طرف + گزارش برای بات"""
+    import json as _js
+    import random as _rd
+    row = cur.execute("SELECT attacker_id, target_id, army_json, atk_power, def_power, "
+                      "battle_ends_at, return_ends_at, phase FROM map_attacks "
+                      "WHERE id=? AND status='flying'", (int(aid),)).fetchone()
+    if not row:
+        return None
+    att_id, tgt_id, army_json, pw_a, pw_d, battle_ends, ret_ends, phase = row
+    pw_a = float(pw_a or 0)
+    pw_d = float(pw_d or 0)
+    now = _war_jnow()
+    be = _war_parse(battle_ends)
+    re_ = _war_parse(ret_ends)
+    if be and now < be:
+        return {"state": "marching", "id": int(aid)}
+    # ═══ لحظهٔ حقیقت: نبرد تمام شد — نتیجه ثبت می‌شود ═══
+    try:
+        comp = _js.loads(army_json or "{}")
+    except Exception:
+        comp = {}
+    a_lvl = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(att_id),)).fetchone()
+    t_lvl = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(tgt_id),)).fetchone()
+    la = int((a_lvl or [1])[0] or 1)
+    ld = int((t_lvl or [1])[0] or 1)
+    total = pw_a + pw_d
+    win_p = 0.55 + ((pw_a - pw_d) / (total + 1.0)) * 0.28 + (la - ld) * 0.01
+    win_p = max(0.22, min(0.88, win_p))
+    won = _rd.random() < win_p
+    loot = {"gold": 0, "wheat": 0, "stone": 0, "wood": 0}
+    loss_a = {"soldier": 0, "priest": 0, "elephant": 0, "wolf": 0}
+    loss_d = {"soldier": 0, "priest": 0, "elephant": 0, "wolf": 0}
+    if won:
+        t_res = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?",
+                            (int(tgt_id),)).fetchone()
+        caps = {"gold": 10_000_000, "wheat": 5_000_000, "stone": 5_000_000, "wood": 5_000_000}
+        if t_res:
+            loot = {"gold": min(int((t_res[0] or 0) * 0.09), caps["gold"]),
+                    "wheat": min(int((t_res[1] or 0) * 0.09), caps["wheat"]),
+                    "stone": min(int((t_res[2] or 0) * 0.09), caps["stone"]),
+                    "wood": min(int((t_res[3] or 0) * 0.09), caps["wood"])}
+            cur.execute("UPDATE users SET gold=MAX(0,gold-?), wheat=MAX(0,wheat-?), "
+                        "stone=MAX(0,stone-?), wood=MAX(0,wood-?) WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(tgt_id)))
+            cur.execute("UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, wood=wood+? "
+                        "WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(att_id)))
+        cur.execute("UPDATE users SET wins=wins+1 WHERE user_id=?", (int(att_id),))
+        cur.execute("UPDATE users SET losses=losses+1 WHERE user_id=?", (int(tgt_id),))
+        # تلفات: مهاجم سبک، مدافع سنگین
+        for k, v in comp.items():
+            loss_a[k] = int(v * _rd.uniform(0.12, 0.30))
+            d_have = cur.execute("SELECT count FROM army_units WHERE user_id=? AND unit_type=?",
+                                 (int(tgt_id), k)).fetchone()
+            dv = int((d_have[0] if d_have else 0) or 0)
+            loss_d[k] = min(dv, int(dv * _rd.uniform(0.50, 0.75)) if dv else 0)
+            if loss_d[k]:
+                cur.execute("UPDATE army_units SET count=MAX(0,count-?) WHERE user_id=? AND unit_type=?",
+                            (loss_d[k], int(tgt_id), k))
+        # بازگشتِ بقاآ مهاجم
+        for k, v in comp.items():
+            back = max(0, int(v) - loss_a.get(k, 0))
+            if back:
+                cur.execute("UPDATE army_units SET count=count+? WHERE user_id=? AND unit_type=?",
+                            (back, int(att_id), k))
+        body_a = ("⚔️ <b>پیروزی فرعونی!</b> 🏛\n"
+                  + f"🎯 هدف: فرعونِ <code>{tgt_id}</code>\n"
+                  + f"💰 غنیمت (۹٪): {loot['gold']:,} طلا + {loot['wheat']:,} گندم + {loot['stone']:,} سنگ + {loot['wood']:,} چوب\n"
+                  + f"💀 تلفات: {_war_fa(loss_a) or 'هیچ'}\n"
+                  + "🪖 لشکرِ بازمانده در راه بازگشت است!")
+        body_d = ("🚨 <b>حملهٔ فرعون مهاجم!</b>\n"
+                  + f"⚔️ مهاجم: <code>{att_id}</code> — قلعهٔ تو فتح شد!\n"
+                  + f"💸 از خزانه‌ات ۹٪ رفت: {loot['gold']:,} طلا\n"
+                  + f"💀 تلفات لشکر: {_war_fa(loss_d) or 'هیچ'}\n"
+                  + "🗿 استراتژی‌ات را بازسازی کن!")
+    else:
+        a_res = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?",
+                            (int(att_id),)).fetchone()
+        caps = {"gold": 6_000_000, "wheat": 3_000_000, "stone": 3_000_000, "wood": 3_000_000}
+        if a_res:
+            loot = {"gold": min(int((a_res[0] or 0) * 0.05), caps["gold"]),
+                    "wheat": min(int((a_res[1] or 0) * 0.05), caps["wheat"]),
+                    "stone": min(int((a_res[2] or 0) * 0.05), caps["stone"]),
+                    "wood": min(int((a_res[3] or 0) * 0.05), caps["wood"])}
+            cur.execute("UPDATE users SET gold=MAX(0,gold-?), wheat=MAX(0,wheat-?), "
+                        "stone=MAX(0,stone-?), wood=MAX(0,wood-?) WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(att_id)))
+            cur.execute("UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, wood=wood+? "
+                        "WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(tgt_id)))
+        cur.execute("UPDATE users SET losses=losses+1 WHERE user_id=?", (int(att_id),))
+        cur.execute("UPDATE users SET wins=wins+1 WHERE user_id=?", (int(tgt_id),))
+        for k, v in comp.items():
+            loss_a[k] = int(v * _rd.uniform(0.45, 0.75))
+            d_have = cur.execute("SELECT count FROM army_units WHERE user_id=? AND unit_type=?",
+                                 (int(tgt_id), k)).fetchone()
+            dv = int((d_have[0] if d_have else 0) or 0)
+            loss_d[k] = min(dv, int(dv * _rd.uniform(0.10, 0.25)) if dv else 0)
+            if loss_d[k]:
+                cur.execute("UPDATE army_units SET count=MAX(0,count-?) WHERE user_id=? AND unit_type=?",
+                            (loss_d[k], int(tgt_id), k))
+        for k, v in comp.items():
+            back = max(0, int(v) - loss_a.get(k, 0))
+            if back:
+                cur.execute("UPDATE army_units SET count=count+? WHERE user_id=? AND unit_type=?",
+                            (back, int(att_id), k))
+        body_a = ("💀 <b>حمله شکست خورد!</b>\n"
+                  + f"🎯 هدف: فرعونِ <code>{tgt_id}</code> — دفاعش قوی‌تر بود\n"
+                  + f"💸 ۵٪ از دارایی‌ات به مدافع رسید: {loot['gold']:,} طلا\n"
+                  + f"☠️ تلفات سنگین: {_war_fa(loss_a) or 'هیچ'}\n"
+                  + "🗿 با ارتشِ بزرگ‌تر برگرد!")
+        body_d = ("🛡️ <b>دفاع موفق فرعونی!</b> 🏛\n"
+                  + f"⚔️ مهاجم <code>{att_id}</code> شکست خورد و گریخت!\n"
+                  + f"💰 غنیمت دفاعی: {loot['gold']:,} طلا + {loot['wheat']:,} گندم\n"
+                  + f"💀 تلفات تو: {_war_fa(loss_d) or 'هیچ'}")
+    res = {"won": bool(won), "loot": loot, "loss_att": loss_a, "loss_def": loss_d,
+           "att_power": pw_a, "def_power": pw_d, "win_chance": round(win_p, 2)}
+    ret_iso = re_ or _war_iso(now + _war_td(seconds=60))
+    cur.execute("UPDATE map_attacks SET status='returning', phase='returning', result=?, "
+                "return_ends_at=? WHERE id=?",
+                (_js.dumps(res, ensure_ascii=False), ret_iso, int(aid)))
+    _war_report(cur, att_id, "win" if won else "lose", body_a)
+    _war_report(cur, tgt_id, "def_" + ("lose" if won else "win"), body_d)
+    return {"state": "battle_done", "id": int(aid), "won": bool(won), "result": res,
+            "return_ends_at": ret_iso}
+
+
+def map_state_do(uid: int, attack_id=None):
+    """V188: وضعیت زندهٔ حمله‌ها — پیش‌روی فازها + حل خودکار نبرد رسیده"""
+    import json as _js
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        con.commit()
+        now = _war_jnow()
+        if attack_id:
+            rows = cur.execute("SELECT id, target_id, phase, travel_ends_at, battle_ends_at, "
+                               "return_ends_at, army_json, atk_power, def_power, status, result_json, "
+                               "started_at FROM map_attacks WHERE id=? AND attacker_id=?",
+                               (int(attack_id), int(uid))).fetchall()
+        else:
+            rows = cur.execute("SELECT id, target_id, phase, travel_ends_at, battle_ends_at, "
+                               "return_ends_at, army_json, atk_power, def_power, status, result_json, "
+                               "started_at FROM map_attacks WHERE attacker_id=? AND status IN ('flying','returning') "
+                               "ORDER BY id DESC LIMIT 3", (int(uid),)).fetchall()
+        out = []
+        resolved = []
+        for (aid, tgt, phase, te, be, re_, aj, pa, pd, status, rj, srt) in rows:
+            if status == "returning":
+                re_d = _war_parse(re_)
+                if re_d and now >= re_d:
+                    cur.execute("UPDATE map_attacks SET status='done' WHERE id=?", (int(aid),))
+                    out.append({"id": int(aid), "phase": "done", "target": int(tgt),
+                                "result": (json.loads(rj) if rj else None)})
+                else:
+                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt),
+                                "started_at": srt, "return_ends_at": re_})
+                continue
+            be_d = _war_parse(be)
+            if be_d and now >= be_d:
+                r = _war_resolve_attack(cur, int(aid))
+                con.commit()
+                if r and r.get("state") == "battle_done":
+                    resolved.append({"id": int(aid), "won": r["won"], "result": r["result"],
+                                     "return_ends_at": r.get("return_ends_at")})
+                    out.append({"id": int(aid), "phase": "battle_done", "target": int(tgt),
+                                "started_at": srt, "return_ends_at": r.get("return_ends_at")})
+                else:
+                    out.append({"id": int(aid), "phase": "marching", "target": int(tgt),
+                                "started_at": srt, "battle_ends_at": be})
+                continue
+            te_d = _war_parse(te)
+            ph = "marching" if (te_d and now < te_d) else "battle"
+            if ph != (phase or "marching"):
+                cur.execute("UPDATE map_attacks SET phase=? WHERE id=?", (ph, int(aid)))
+                con.commit()
+            out.append({"id": int(aid), "phase": ph, "target": int(tgt),
+                        "started_at": srt, "travel_ends_at": te, "battle_ends_at": be,
+                        "army": aj, "atk_power": pa, "def_power": pd})
+        con.commit()
+        return {"ok": True, "attacks": out, "resolved": resolved}
+    finally:
+        con.close()
+
+
+def map_resolve_do(uid: int, attack_id=None):
+    """سازگاری V182/V183 — حالا از موتور فازی V188 عبور می‌کند"""
+    st = map_state_do(uid, attack_id)
+    return {"ok": True, "results": st.get("resolved", [])}
+
+
+def war_background_do():
+    """V190: ادامهٔ جنگ‌ها حتی وقتی هیچ‌کس مینی‌اپ را باز نکرده —
+    همهٔ مهاجمانِ فعال عبور داده می‌شوند تا مارس/نبرد/بازگشت به‌موقع حل شود؛
+    گزارش‌ها در war_reports می‌نشیند و war_reports_tick آن‌ها را پیوی می‌فرستد."""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        con.commit()
+        rows = cur.execute(
+            "SELECT DISTINCT attacker_id FROM map_attacks WHERE status IN ('flying','returning')"
+        ).fetchall()
+        n = 0
+        for (uid,) in rows:
+            try:
+                st = map_state_do(int(uid))
+                n += len(st.get("resolved") or [])
+            except Exception:
+                pass
+        return {"ok": True, "attackers": len(rows), "resolved": n}
+    finally:
+        con.close()
+
+
+def settings_get(uid: int):
+    """V188: تنظیمات کاربر — عکس/استیکر + اعلان‌ها"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        out = {"media_style": "photo", "notif_angels": "on", "notif_tax": "on", "notif_war": "on"}
+        for k in WAR_SETTINGS_KEYS:
+            r = cur.execute("SELECT value FROM user_settings WHERE user_id=? AND key=?",
+                            (str(uid), k)).fetchone()
+            if r and r[0]:
+                out[k] = r[0]
+        return {"ok": True, "settings": out}
+    finally:
+        con.close()
+
+
+def settings_set(uid: int, key, value):
+    """V188: ذخیرهٔ تنظیم کاربر — فقط کلیدهای سفیدفهرست"""
+    if key not in WAR_SETTINGS_KEYS:
+        return {"ok": False, "error": "bad_key"}
+    val = str(value if value is not None else "")
+    if key == "media_style":
+        val = val if val in ("photo", "sticker") else "photo"
+    else:
+        val = "on" if val in ("on", "1", "true") else "off"
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        cur.execute("INSERT INTO user_settings (user_id, key, value) VALUES (?,?,?) "
+                    "ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value",
+                    (str(uid), key, val))
+        con.commit()
+        return {"ok": True, "key": key, "value": val}
+    finally:
+        con.close()
+
+
+def _ensure_map_tables():
+    con = _db_rw()
+    try:
+        con.execute("""CREATE TABLE IF NOT EXISTS map_attacks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attacker_id INTEGER NOT NULL, target_id INTEGER NOT NULL,
+            started_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+            status TEXT DEFAULT 'flying', result TEXT)""")
+        cur = con.cursor()
+        _war_ensure_cols(cur)
+        con.commit()
+    finally:
+        con.close()
+
+
