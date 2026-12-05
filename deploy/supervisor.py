@@ -146,7 +146,8 @@ def main():
             time.sleep(15)  # زمان برای انتشارِ رکوردِ DNS (ضدِ کشِ NXDOMAIN)
             r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
                                 tunnel_url, "--force"], capture_output=True, text=True,
-                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "15"})
+                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "15",
+                                    "WEBHOOK_RETRY_MAX": "5"})
             out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
             print(f"   ↳ {out[:220]}", flush=True)
         else:
@@ -190,7 +191,8 @@ def main():
             last_ensure = time.time()
             r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
                                 tunnel_url, "--ensure"], capture_output=True, text=True,
-                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0"})
+                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0",
+                                    "WEBHOOK_RETRY_MAX": "1"})
             out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
             if "ناموفق ماند" in out:
                 total_fails += 1
