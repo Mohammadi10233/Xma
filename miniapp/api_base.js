@@ -1,2 +1,2 @@
 // V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند
-window.API_BASE='https://thumbnails-kurt-boots-thanks.trycloudflare.com';
+window.API_BASE='https://cuisine-nebraska-last-criteria.trycloudflare.com';
