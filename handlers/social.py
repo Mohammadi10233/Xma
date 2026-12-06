@@ -7,7 +7,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from db import get_db, get_user, ensure_user, update_user
 from utils.keyboards import back_button, IKB, COLOR_GREEN, COLOR_BLUE, COLOR_RED, COLOR_YELLOW, safe_edit_or_reply, is_style_error, strip_styles, disable_button_styles
-from utils.helpers import touch_user, to_persian_num, esc, is_jailed, is_frozen
+from utils.helpers import touch_user, to_persian_num, esc, is_jailed, is_frozen, en_num
 from utils.messages import (MARRY_PROPOSE_MSG, MARRY_SUCCESS_MSG, CHILD_BORN_MSG, BABY_DUE_MSG,
                             STEAL_SUCCESS_MSG, STEAL_FAIL_MSG, ALREADY_MARRIED_MSG, INSUFFICIENT_FUNDS,
                             JAILED_MSG, FROZEN_MSG_USER, DIVORCE_CONFIRM_MSG, DIVORCE_SUCCESS_MSG,
@@ -23,6 +23,64 @@ from utils.keyboards import KB  # V131
 logger = logging.getLogger(__name__)
 BABY_NAMES_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "baby_names.json")
 PENDING_PROPOSALS = {}
+
+
+# ═══════════ V195 (فرمان مالک): ازدواجِ چند-همسریِ سطحی ═══════════
+# سطح 5←۱ همسر | 12←۲ | 25←۳ | 40←۴ | 60←۵
+SPOUSE_LIMITS = ((5, 1), (12, 2), (25, 3), (40, 4), (60, 5))
+
+
+def spouse_limit(level):
+    lim = 0
+    for lv, n in SPOUSE_LIMITS:
+        if (level or 0) >= lv:
+            lim = n
+    return lim
+
+
+def spouse_limit_text():
+    return ("💍 سقفِ همسر بر اساسِ سطح:\n"
+            "• سطح ۵+ ← ۱ همسر/شوهر\n• سطح ۱۲+ ← ۲\n• سطح ۲۵+ ← ۳\n"
+            "• سطح ۴۰+ ← ۴\n• سطح ۶۰+ ← ۵")
+
+
+async def active_spouse_ids(db, uid):
+    """شناسهٔ همسرانِ فعلی (ازدواج‌های ناطلقه)"""
+    async with db.execute(
+            "SELECT user1_id, user2_id FROM marriages "
+            "WHERE (user1_id=? OR user2_id=?) AND divorced=0", (uid, uid)) as cur:
+        rows = await cur.fetchall()
+    return {r[0] if r[1] == uid else r[1] for r in rows}
+
+
+async def marriage_conditions(db, uid, other_id):
+    """شرایطِ فرمانِ مالک: خانه (یکی از دو طرف کافی) | بیماریِ فعال: هیچ‌کدام |
+    ساختمان‌ها: همهٔ ساختمان‌هایِ یکی از دو طرف سطح ۶+ (حداقل ۴ ساختمان).
+    برمی‌گرداند (ok, دلیل)"""
+    async with db.execute(
+            "SELECT COUNT(*) FROM houses WHERE owner_id IN (?, ?)", (uid, other_id)) as cur:
+        n_house = (await cur.fetchone())[0]
+    if n_house <= 0:
+        return False, "🏠 خانه: حداقل یکی از دو طرف باید خانهٔ فرعونی داشته باشد!"
+    for who, pid in (("تو", uid), ("طرف مقابل", other_id)):
+        async with db.execute(
+                "SELECT COUNT(*) FROM user_diseases WHERE user_id=? AND status='active'",
+                (pid,)) as cur:
+            n_dis = (await cur.fetchone())[0]
+        if n_dis > 0:
+            return False, f"🩺 {who} {en_num(n_dis)} بیماریِ فعال داری! اول درمان کن."
+    ok_build = False
+    for pid in (uid, other_id):
+        async with db.execute(
+                "SELECT COUNT(*), MIN(level) FROM buildings WHERE user_id=?", (pid,)) as cur:
+            nb, minlv = await cur.fetchone()
+        if (nb or 0) >= 4 and (minlv or 0) >= 6:
+            ok_build = True
+            break
+    if not ok_build:
+        return False, ("🏗 ساختمان‌ها: همهٔ ساختمان‌هایِ یکی از دو طرف باید سطحِ ۶+ باشد "
+                       "(حداقل ۴ ساختمان: مزرعه/معدن/کارگاه چوب/کارخانه طلا).")
+    return True, ""
 
 
 async def cmd_marry(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -83,34 +141,48 @@ async def cmd_marry(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
         db = await get_db()
         t = await ensure_user(db, target.id, target.username, target.first_name)
-        # V113: چک سطح هر دو کاربر برای ازدواج (سطح 15)
+        # V195 (فرمان مالک): ازدواجِ چند-همسریِ سطحی — سطح ۵ برای اولین ازدواج + سقفِ همسر
         from db import get_player_level_safe
         u_level = get_player_level_safe(u, user.id)
         t_level = get_player_level_safe(t, target.id)
-        MARRY_LEVEL = 15
-        if u_level < MARRY_LEVEL and user.id != ADMIN_ID:
+        for who, lvl in (("تو", u_level), ("طرف مقابل", t_level)):
+            if lvl < 5 and who == "تو" and user.id != ADMIN_ID:
+                await db.close()
+                await respond(update, ctx,
+                    f"🔒 <b>عشق داش!</b>\n\n"
+                    f"اولین ازدواج از <b>سطح ۵</b> باز می‌شود!\n"
+                    f"📊 سطح فعلی شما: <b>{to_persian_num(lvl)}</b>\n\n"
+                    + spouse_limit_text(),
+                    back_button("social_menu"))
+                return
+            if lvl < 5 and who == "طرف مقابل" and target.id != ADMIN_ID:
+                await db.close()
+                await respond(update, ctx,
+                    f"🔒 طرف مقابل به <b>سطح ۵</b> نرسیده (سطحِ او: {to_persian_num(lvl)}).",
+                    back_button("social_menu"))
+                return
+        # سقفِ همسرِ هر دو طرف
+        for who, uid, lvl in (("تو", user.id, u_level), ("طرف مقابل", target.id, t_level)):
+            if uid == ADMIN_ID:
+                continue
+            lim = spouse_limit(lvl)
+            mine = await active_spouse_ids(db, uid)
+            if len(mine) >= lim:
+                await db.close()
+                await respond(update, ctx,
+                    f"💍 <b>{'سقفِ همسرِ تو' if who == 'تو' else 'سقفِ همسرِ طرف مقابل'} پر است!</b>\n\n"
+                    f"در سطحِ <b>{to_persian_num(lvl)}</b> حداکثر <b>{to_persian_num(lim)}</b> همسر/شوهر مجاز است "
+                    f"(فعلاً: {to_persian_num(len(mine))}).\n\n" + spouse_limit_text(),
+                    back_button("social_menu"))
+                return
+        # شرایطِ فرمانِ مالک: خانه + بیماری + ساختمان‌ها
+        ok, why = await marriage_conditions(db, user.id, target.id)
+        if not ok and user.id != ADMIN_ID and target.id != ADMIN_ID:
             await db.close()
             await respond(update, ctx,
-                f"🔒 <b>عشق داش!</b>\n\n"
-                f"برای ازدواج باید به سطح <b>{to_persian_num(MARRY_LEVEL)}</b> برسی!\n"
-                f"📊 سطح فعلی شما: <b>{to_persian_num(u_level)}</b>",
+                f"⛔ <b>شرایطِ ازدواج کامل نیست!</b>\n\n{why}\n\n"
+                "💍 شرایط: خانه (یکی از دو طرف کافی) | نداشتنِ بیماریِ فعال | ساختمان‌هایِ یکی از دو طرف همه سطحِ ۶+",
                 back_button("social_menu"))
-            return
-        if t_level < MARRY_LEVEL and target.id != ADMIN_ID:
-            await db.close()
-            await respond(update, ctx,
-                f"🔒 <b>طرف مقابل به سطح لازم نرسیده!</b>\n\n"
-                f"برای ازدواج، هر دو باید به سطح <b>{to_persian_num(MARRY_LEVEL)}</b> رسیده باشن!\n"
-                f"📊 سطح طرف مقابل: <b>{to_persian_num(t_level)}</b>",
-                back_button("social_menu"))
-            return
-        if u.get("is_married"):
-            await db.close()
-            await respond(update, ctx, ALREADY_MARRIED_MSG, back_button("social_menu"))
-            return
-        if t.get("is_married"):
-            await db.close()
-            await respond(update, ctx, "💔 این شخص از قبل ازدواج کرده!", back_button("social_menu"))
             return
         if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
             await db.close()
@@ -146,18 +218,26 @@ async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
             await db.close()
             await q.answer("کاربر یافت نشد!", show_alert=True)
             return
-        if u.get("is_married") or t.get("is_married"):
-            await db.close()
-            await q.answer("یکی از شما ازدواج کرده!", show_alert=True)
-            return
+        # V195: سقفِ همسرِ هر دو طرف (چند-همسریِ سطحی)
+        from db import get_player_level_safe
+        p_level = get_player_level_safe(u, proposer_id)
+        t_level2 = get_player_level_safe(t, target_id)
+        for uid, lvl in ((proposer_id, p_level), (target_id, t_level2)):
+            if uid == ADMIN_ID:
+                continue
+            mine = await active_spouse_ids(db, uid)
+            if len(mine) >= spouse_limit(lvl):
+                await db.close()
+                await q.answer("سقفِ همسرِ یکی از شما پر است!", show_alert=True)
+                return
         if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
             await db.close()
             await q.answer("منابع کافی نیست!", show_alert=True)
             return
         await update_user(db, proposer_id, gold=u["gold"] - MARRIAGE_COST_GOLD,
                           credit=u["credit"] - MARRIAGE_COST_CREDIT,
-                          is_married=1, spouse_id=target_id)
-        await update_user(db, target_id, is_married=1, spouse_id=proposer_id)
+                          is_married=1, spouse_id=u.get("spouse_id") or target_id)
+        await update_user(db, target_id, is_married=1, spouse_id=t.get("spouse_id") or proposer_id)
         await db.execute("INSERT INTO marriages (user1_id, user2_id, married_at) VALUES (?, ?, ?)",
                          (proposer_id, target_id, datetime.now(timezone.utc).isoformat()))
         await db.commit()
@@ -559,25 +639,106 @@ async def do_change_hidden_id_handler(update: Update, ctx: ContextTypes.DEFAULT_
 
 # ==================== طلاق ====================
 async def cmd_divorce(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V195: با چند-همسری، طلاقِ هر همسر جدا انتخاب می‌شود"""
     try:
         user = update.effective_user
         db = await get_db()
         u = await ensure_user(db, user.id, user.username, user.first_name)
         await touch_user(db, user.id)
+        sp_ids = await active_spouse_ids(db, user.id)
         await db.close()
-        if not u.get("is_married"):
+        if not sp_ids:
             await respond(update, ctx, DIVORCE_NOT_MARRIED_MSG, back_button("social_menu"))
             return
         if u["gold"] < 3000 or u["wheat"] < 5000:  # V113
-            await respond(update, ctx, "💸 <b>منابع کافی نیست!</b> طلاق نیاز به 3000 طلا + 5000 گندم دارد.", back_button("social_menu"))
+            await respond(update, ctx, "💸 <b>منابع کافی نیست!</b> طلاق نیاز به 3K طلا + 5K گندم دارد.", back_button("social_menu"))
             return
-        kb = KB([
-            [IKB("💔 بله، طلاق بگیر", "divorce_confirm", COLOR_RED),
-             IKB("❌ خیر", "main_menu", COLOR_GREEN)],
-        ])
-        await respond(update, ctx, DIVORCE_CONFIRM_MSG, kb, is_important=True)
+        db = await get_db()
+        rows = []
+        for sid in list(sp_ids)[:8]:
+            s = await get_user(db, sid)
+            rows.append((sid, (s or {}).get("first_name") or "ناشناس"))
+        await db.close()
+        kb = KB([[IKB(f"💔 {nm}", f"divorce_with_{sid}", COLOR_RED)] for sid, nm in rows]
+                + [[IKB("❌ انصراف", "main_menu", COLOR_GREEN)]])
+        await respond(update, ctx,
+                      "💔 <b>طلاق — انتخاب کن:</b>\n\nهزینه: 3K طلا + 5K گندم + ۱٪ اموال\n"
+                      "کدام همسر/شوهر؟", kb, is_important=True)
     except Exception as e:
         logger.error(f"cmd_divorce error: {e}", exc_info=True)
+
+
+async def divorce_with_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE, spouse_id: int):
+    """V195: طلاقِ فقط یک همسرِ مشخص (بقیهٔ ازدواج‌ها پابرجا)"""
+    try:
+        q = update.callback_query
+        user = update.effective_user
+        await q.answer()
+        db = await get_db()
+        u = await get_user(db, user.id)
+        if not u or user.id not in await active_spouse_ids(db, user.id) or spouse_id not in await active_spouse_ids(db, user.id):
+            await db.close()
+            await q.answer("این ازدواج دیگر فعال نیست!", show_alert=True)
+            return
+        if u["gold"] < 3000 or u["wheat"] < 5000:
+            await db.close()
+            await q.answer("منابع کافی نیست!", show_alert=True)
+            return
+        spouse = await get_user(db, spouse_id)
+        new_gold = u["gold"] - 3000
+        new_wheat = u["wheat"] - 5000
+        gold_loss = int(new_gold * 0.01)
+        wheat_loss = int(new_wheat * 0.01)
+        await update_user(db, user.id,
+                          gold=new_gold - gold_loss,
+                          wheat=new_wheat - wheat_loss,
+                          stone=u["stone"] - int(u["stone"] * 0.01),
+                          wood=u["wood"] - int(u["wood"] * 0.01))
+        # فقط همین پیوند طلاق می‌شود
+        await db.execute(
+            "UPDATE marriages SET divorced=1, divorced_at=? WHERE divorced=0 AND "
+            "((user1_id=? AND user2_id=?) OR (user1_id=? AND user2_id=?))",
+            (datetime.now(timezone.utc).isoformat(), user.id, spouse_id,
+             spouse_id, user.id))
+        # وضعیتِ هر دو پس از طلاق
+        rest_me = await active_spouse_ids(db, user.id)
+        rest_sp = await active_spouse_ids(db, spouse_id)
+        for uid, rest in ((user.id, rest_me), (spouse_id, rest_sp)):
+            if rest:
+                await update_user(db, uid, is_married=1, spouse_id=list(rest)[0])
+            else:
+                await update_user(db, uid, is_married=0, spouse_id=None)
+        await db.commit()
+        # تقسیم بین 5 کاربر تصادفی (سنتِ طلاق)
+        async with db.execute(
+                "SELECT user_id FROM users WHERE user_id != ? AND is_blocked = 0 "
+                "ORDER BY RANDOM() LIMIT 5", (user.id,)) as cur:
+            random_users = [r[0] for r in await cur.fetchall()]
+        if random_users and gold_loss > 0:
+            share = gold_loss // len(random_users)
+            for ruid in random_users:
+                ru = await get_user(db, ruid)
+                if ru:
+                    await update_user(db, ruid, gold=ru["gold"] + share)
+        await db.commit()
+        await db.close()
+        try:
+            await ctx.bot.send_message(user.id,
+                f"💔 <b>طلاق از {(spouse or {}).get('first_name') or 'همسر'} ثبت شد!</b>\n"
+                "💸 3K طلا + 5K گندم + ۱٪ اموال", parse_mode="HTML")
+        except Exception:
+            pass
+        try:
+            await ctx.bot.send_message(spouse_id,
+                f"💔 <b>{esc(u.get('first_name'))} از شما طلاق گرفت!</b>", parse_mode="HTML")
+        except Exception:
+            pass
+        from handlers.common import respond as _resp
+        from utils.keyboards import back_button as _bb
+        note = f"بقیهٔ ازدواج‌هایت پابرجاست ({en_num(len(rest_me))} همسر دیگر)." if rest_me else "هم‌اکنون مجردی."
+        await _resp(update, ctx, f"💔 طلاق ثبت شد — {note}", _bb("social_menu"))
+    except Exception as e:
+        logger.error(f"divorce_with error: {e}", exc_info=True)
 
 
 async def divorce_confirm_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
