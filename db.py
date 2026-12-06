@@ -211,6 +211,10 @@ CREATE TABLE IF NOT EXISTS battles (
     chat_id INTEGER, status TEXT DEFAULT 'pending', message_id INTEGER,
     started_at TEXT, ended_at TEXT, winner_id INTEGER, gold_looted INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, referrer_id INTEGER NOT NULL,
+    invited_id INTEGER UNIQUE NOT NULL, at TEXT
+);
 CREATE TABLE IF NOT EXISTS marriages (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user1_id INTEGER, user2_id INTEGER,
     married_at TEXT, divorced INTEGER DEFAULT 0, divorced_at TEXT
@@ -3080,3 +3084,35 @@ def ensure_miniapp_claims():
     _c = _s3.connect(_os.environ.get("PHARAOH_DB", "pharaoh_empire.db"))
     _c.execute('CREATE TABLE IF NOT EXISTS miniapp_claims (user_id INTEGER PRIMARY KEY, last_ts INTEGER)')
     _c.commit(); _c.close()
+
+
+# ═══════════ V197 — سیستمِ معرفی ═══════════
+async def add_referral(db, referrer_id, invited_id):
+    """ثبتِ معرفی — فقط برای کاربرِ تازه‌وارد و فقط بارِ اول؛ False اگر قبلاً ثبت شده"""
+    from datetime import datetime, timezone
+    if referrer_id == invited_id:
+        return False
+    try:
+        await db.execute(
+            "INSERT INTO referrals (referrer_id, invited_id, at) VALUES (?, ?, ?)",
+            (referrer_id, invited_id, datetime.now(timezone.utc).isoformat()))
+        await db.commit()
+        return True
+    except Exception:  # UNIQUE — قبلاً با لینکِ دیگری آمده
+        return False
+
+
+async def referral_count(db, uid):
+    async with db.execute("SELECT COUNT(*) FROM referrals WHERE referrer_id=?", (uid,)) as cur:
+        return (await cur.fetchone())[0]
+
+
+async def referral_recent(db, uid, limit=5):
+    rows = []
+    async with db.execute(
+        "SELECT r.invited_id, r.at, u.first_name FROM referrals r "
+        "LEFT JOIN users u ON u.user_id = r.invited_id "
+        "WHERE r.referrer_id=? ORDER BY r.id DESC LIMIT ?", (uid, limit)) as cur:
+        async for row in cur:
+            rows.append(row)
+    return rows
