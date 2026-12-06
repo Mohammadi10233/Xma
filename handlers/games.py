@@ -437,6 +437,13 @@ async def cmd_daily_reward(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 entity_note = (f"\n🏹 خالکوبی‌ات <code>+2%</code> بزرگتر شد — اکنون: <code>{to_persian_num(int(tattoo))}%</code> (پاداشِ موجودیت!)")
                 if evo:
                     entity_note += "\n🧬 <b>تکاملِ شکارچی انجام شد!</b> جوایز کامل در پنلِ موجودیت..."
+            elif race_d == "traveler":
+                # V195: مسافر — مُهرِ جادهٔ تصادفی
+                import random as _rnd
+                seal = _rnd.randint(1_000, 5_000)
+                await update_user(db, user.id, gold=u["gold"] + seal)
+                entity_note = (f"\n🐫 مُهرِ جاده: <code>+{to_persian_num(seal)}</code> طلا پیدا کردی "
+                               "(پاداشِ موجودیتِ مسافر!)")
         except Exception as ent_e:
             logger.warning(f"daily entity hook: {ent_e}")
         text = (
