@@ -92,8 +92,14 @@ async def hunt_luck_bonus(db, user_id):
 
 
 def hunt_rewards(level, race):
-    """جوایز شکار — V181: ارز فانی (سنگ ×۱۴ هم‌ارز قبلی؛ درخت/هوا → گندم/طلا هم‌ارز ارزشی)"""
-    scale = 1 + (level - 1) * 0.10  # V188: رشد ملایم‌تر (V187: ۰٫۱۲)
+    """جوایز شکار — V181: ارز فانی (سنگ ×۱۴ هم‌ارز قبلی؛ درخت/هوا → گندم/طلا هم‌ارز ارزشی)
+    V195 (فرمان مالک): غنیمت ×۰٫۳۰ — حفظِ توازنِ اقتصاد"""
+    scale = (1 + (level - 1) * 0.10)  # V188: رشد ملایم‌تر (V187: ۰٫۱۲)
+    try:
+        from config import ECONOMY_LOOT_MULT
+        scale *= ECONOMY_LOOT_MULT
+    except Exception:
+        pass
     rw = {}
     if race == RACE_WEREWOLF:
         rw["stone"] = int(290_000 * scale * random.uniform(0.8, 1.4))   # V188: نرف دوم (~۳۵٪ دیگر)
