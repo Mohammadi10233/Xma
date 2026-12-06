@@ -26,10 +26,52 @@ async def assets_menu_callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         db = await get_db()
         u = await ensure_user(db, user.id, user.username, user.first_name)
         await touch_user(db, user.id)
+        # V195 (فرمان مالک): داراییِ پیشرفته — نمایِ کامل و دقیقِ ثروت با k/m
+        from utils.helpers import format_big as _fb
+        async with db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(amount),0) FROM bank_deposits "
+                "WHERE user_id=? AND status='active'", (user.id,)) as cur:
+            dep_n, dep_sum = await cur.fetchone()
+        machine_lines = ""
+        try:
+            async with db.execute(
+                    "SELECT machine_type, level FROM machines WHERE user_id=?", (user.id,)) as cur:
+                mrows = await cur.fetchall()
+            names = {"gold": "💎 دستگاه فرعونی", "wheat": "🌾 دستگاه گندمی"}
+            machine_lines = " | ".join(
+                f"{names.get(mt, mt)} ل{to_persian_num(lv)}" for mt, lv in mrows)
+        except Exception:
+            machine_lines = ""
+        house_n, stars, food_sum, pet_n = 0, 0, 0, 0
+        try:
+            async with db.execute("SELECT COUNT(*) FROM houses WHERE owner_id=?", (user.id,)) as cur:
+                house_n = (await cur.fetchone())[0]
+            async with db.execute(
+                    "SELECT COALESCE(SUM(stars),0) FROM pyramids_stars WHERE user_id=?", (user.id,)) as cur:
+                stars = (await cur.fetchone())[0]
+            async with db.execute(
+                    "SELECT COALESCE(SUM(count),0) FROM army_food WHERE user_id=?", (user.id,)) as cur:
+                food_sum = (await cur.fetchone())[0]
+            async with db.execute("SELECT COUNT(*) FROM pets WHERE user_id=?", (user.id,)) as cur:
+                pet_n = (await cur.fetchone())[0]
+        except Exception:
+            pass
         await db.close()
         text = (
             "💰 <b>دارایی و تبدیل</b> 💰\n\n"
-            "🏛️ ای فرعون! مدیریت منابع و سرمایه خود:\n\n"
+            "═══ 🏛 نمایِ کاملِ دارایی ═══\n\n"
+            f"🪙 طلا: <code>{_fb(u['gold'])}</code>\n"
+            f"🌾 گندم: <code>{_fb(u['wheat'])}</code>\n"
+            f"🪨 سنگ: <code>{_fb(u['stone'])}</code>\n"
+            f"🪵 چوب: <code>{_fb(u['wood'])}</code>\n"
+            f"💎 اعتبار: <code>{_fb(u['credit'])}</code>\n\n"
+            f"🏦 سپرده‌های بانکی: <code>{to_persian_num(dep_n)}</code> قلم = <code>{_fb(dep_sum)}</code> طلا\n"
+            + (f"⚙️ دستگاه‌ها: {machine_lines}\n" if machine_lines else "")
+            + f"🏠 خانه‌های فرعونی: <code>{to_persian_num(house_n)}</code> | "
+              f"⭐ ستاره‌های اهرام: <code>{to_persian_num(stars)}/10</code>\n"
+            f"🐾 حیوانات: <code>{to_persian_num(pet_n)}</code> | "
+              f"🍖🍲 آذوقهٔ لشکر (کل): <code>{_fb(food_sum)}</code>\n\n"
+            "══════════════════\n"
             "💰 <b>منابع</b> - مشاهده منابع فعلی\n"
             "🏦 <b>بانک</b> - سپرده‌گذاری طلا با سود\n"
             "💱 <b>صرافی</b> - تبدیل منابع به یکدیگر\n"
@@ -115,10 +157,12 @@ async def bank_deposit_amount_received(update: Update, ctx: ContextTypes.DEFAULT
         if not op or op.get("action") != "bank_deposit":
             return False
         text = (update.message.text or "").strip()
-        try:
-            amount = int(text)
-        except ValueError:
-            await update.message.reply_text("❌ مقدار باید عدد صحیح باشد!")
+        from utils.helpers import parse_amount
+        amount = parse_amount(text)
+        if amount is None:
+            await update.message.reply_text(
+                "❌ مقدار معتبر نیست! مثلاً: <code>250k</code> یا <code>2m</code> یا <code>1000000</code>",
+                parse_mode="HTML")
             return True
         if amount <= 0:
             await update.message.reply_text("❌ مقدار باید بیشتر از صفر باشد!")
@@ -146,14 +190,14 @@ async def bank_deposit_amount_received(update: Update, ctx: ContextTypes.DEFAULT
         payout = total - fee
         text = (
             f"✅ <b>سپرده‌گذاری موفق!</b>\n\n"
-            f"💰 مقدار: <code>{to_persian_num(amount)}</code> طلا\n"
+            f"💰 مقدار: <code>{format_big(amount)}</code> طلا\n"
             f"⏱ مدت: <b>{to_persian_num(duration_days)} روز</b>\n"
             f"📈 نرخ سود: <b>{to_persian_num(int(rate * 1000) / 10)}٪ روزانه</b>\n\n"
             f"📊 <b>پیش‌بینی در پایان مدت:</b>\n"
-            f"   💵 سود: +{to_persian_num(predicted_interest)} طلا\n"
-            f"   💰 کل: {to_persian_num(total)} طلا\n"
-            f"   💸 کارمزد برداشت ({to_persian_num(int(BANK_WITHDRAW_FEE * 1000) / 10)}٪): -{to_persian_num(fee)} طلا\n"
-            f"   ✅ دریافتی نهایی: <b>{to_persian_num(payout)} طلا</b>\n\n"
+            f"   💵 سود: +{format_big(predicted_interest)} طلا\n"
+            f"   💰 کل: {format_big(total)} طلا\n"
+            f"   💸 کارمزد برداشت ({to_persian_num(int(BANK_WITHDRAW_FEE * 1000) / 10)}٪): -{format_big(fee)} طلا\n"
+            f"   ✅ دریافتی نهایی: <b>{format_big(payout)} طلا</b>\n\n"
             f"🆔 شناسه سپرده: <code>{to_persian_num(deposit_id)}</code>"
         )
         await update.message.reply_text(text, parse_mode="HTML",
@@ -336,10 +380,12 @@ async def exchange_amount_received(update: Update, ctx: ContextTypes.DEFAULT_TYP
         if not op or op.get("action") != "exchange":
             return False
         text = (update.message.text or "").strip()
-        try:
-            amount = int(text)
-        except ValueError:
-            await update.message.reply_text("❌ مقدار باید عدد صحیح باشد!")
+        from utils.helpers import parse_amount
+        amount = parse_amount(text)
+        if amount is None:
+            await update.message.reply_text(
+                "❌ مقدار معتبر نیست! مثلاً: <code>250k</code> یا <code>2m</code> یا <code>1000000</code>",
+                parse_mode="HTML")
             return True
         from_res = op["from_res"]
         to_res = op["to_res"]
@@ -351,9 +397,9 @@ async def exchange_amount_received(update: Update, ctx: ContextTypes.DEFAULT_TYP
             text = (
                 f"✅ <b>تبدیل موفق!</b>\n\n"
                 f"📊 <b>جزئیات:</b>\n"
-                f"   🔸 از: {to_persian_num(amount)} {RES_NAMES[from_res]}\n"
-                f"   🔹 به: <b>{to_persian_num(received)} {RES_NAMES[to_res]}</b>\n"
-                f"   💸 کارمزد (5٪): {to_persian_num(fee)} طلا (به بیت‌المال)"
+                f"   🔸 از: {format_big(amount)} {RES_NAMES[from_res]}\n"
+                f"   🔹 به: <b>{format_big(received)} {RES_NAMES[to_res]}</b>\n"
+                f"   💸 کارمزد (5٪): {format_big(fee)} طلا (به بیت‌المال)"
             )
             await update.message.reply_text(text, parse_mode="HTML",
                                              reply_markup=back_button("exchange_menu"))
