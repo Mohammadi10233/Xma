@@ -69,8 +69,10 @@ try:
     with _u.urlopen(_u.Request(
             f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
             method="PUT", headers=_hdr, data=_json.dumps(_body).encode()), timeout=30) as r:
-        print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد")
+        print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد",
+              file=sys.stderr)
 except Exception as _e:
-    print(f"⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد): {_e}")
+    print(f"⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد): {_e}",
+          file=sys.stderr)
 
 print(url)
