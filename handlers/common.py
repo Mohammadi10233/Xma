@@ -1,14 +1,15 @@
 """
 هندلرهای اصلی با تابع respond جهانی
 """
-import logging, asyncio, aiosqlite
+import logging
+import re, asyncio, aiosqlite
 from telegram import Update
 from telegram.ext import ContextTypes
 from config import ADMIN_ID, AUTO_DELETE_SECONDS
 from db import get_user, ensure_user, get_political_rank, get_military_rank, get_db
 from utils.keyboards import main_menu_pm, main_menu_group, back_button
 from utils.messages import (WELCOME, WELCOME_GROUP, HELP_TEXT, RULES_TEXT, COMMANDS_TEXT,
-                             PROFILE_TEMPLATE, RESOURCES_TEMPLATE, RANK_TEMPLATE)
+                             PROFILE_TEMPLATE, RESOURCES_TEMPLATE, RANK_TEMPLATE, REF_TEXT)
 from utils.helpers import format_big, touch_user, get_marital_status, to_persian_num, esc, \
     get_political_progress, get_military_progress
 
@@ -292,8 +293,43 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await send_typing_action(update, ctx)
             sticker_msg = await send_command_sticker(update, "start")
         db = await get_db()
+        # V197: سیستمِ معرفی — تشخیصِ تازه‌وارد قبل از ثبت
+        pre_user = await get_user(db, user.id)
         u = await ensure_user(db, user.id, user.username, user.first_name)
         await touch_user(db, user.id)
+
+        # V197: لینکِ دعوت — /start ref_<id> (فقط پیوی، فقط کاربرِ جدیدِ واقعی)
+        ref_bonus_msg = ""
+        args = getattr(ctx, "args", None) or []
+        if is_pm(update) and args:
+            m = re.fullmatch(r"ref_(\d+)", str(args[0]).strip())
+            if m:
+                rid = int(m.group(1))
+                if pre_user is None and rid != user.id:
+                    from db import add_referral, update_user
+                    from config import (REF_REWARD_GOLD_REFERRER, REF_REWARD_GOLD_INVITED,
+                                        REF_REWARD_XP_REFERRER)
+                    if await add_referral(db, rid, user.id):
+                        await update_user(db, user.id,
+                                          gold=(u["gold"] or 0) + REF_REWARD_GOLD_INVITED)
+                        u = await get_user(db, user.id)
+                        ref_bonus_msg = ("\n\n🎁 شما با لینکِ دعوت وارد شدید — "
+                                         f"<b>{REF_REWARD_GOLD_INVITED:,} طلا</b> هدیهٔ ورود گرفتید!")
+                        try:
+                            ru = await get_user(db, rid)
+                            if ru:
+                                await update_user(db, rid,
+                                                  gold=(ru["gold"] or 0) + REF_REWARD_GOLD_REFERRER,
+                                                  level_xp=(ru["level_xp"] or 0) + REF_REWARD_XP_REFERRER)
+                        except Exception:
+                            pass
+                        try:
+                            await ctx.bot.send_message(
+                                rid, f"👥 یک دوست با لینکِ تو واردِ امپراطوری شد!\n"
+                                     f"🎁 جایزهٔ معرفی: {REF_REWARD_GOLD_REFERRER:,} طلا + "
+                                     f"{REF_REWARD_XP_REFERRER} XP")
+                        except Exception:
+                            pass
 
         name = esc(user.first_name)
         is_admin = (user.id == ADMIN_ID) or (u and u.get("is_admin"))
@@ -302,7 +338,7 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         player_level = get_player_level_safe(u, user.id)
 
         if is_pm(update):
-            text = WELCOME
+            text = WELCOME + ref_bonus_msg
             kb = main_menu_pm(is_admin, player_level)
         else:
             text = WELCOME_GROUP
@@ -323,6 +359,40 @@ async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await send_typing_action(update, ctx)
         await send_command_sticker(update, "help")
     await respond(update, ctx, HELP_TEXT, back_button("main_menu"), is_important=True)
+
+
+async def cmd_ref(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V197: دعوتِ دوستان — لینکِ شخصی و آمارِ معرفی"""
+    try:
+        user = update.effective_user
+        db = await get_db()
+        u = await ensure_user(db, user.id, user.username, user.first_name)
+        await touch_user(db, user.id)
+        from db import referral_count, referral_recent
+        from config import (BOT_USERNAME, REF_REWARD_GOLD_REFERRER,
+                            REF_REWARD_GOLD_INVITED, REF_REWARD_XP_REFERRER)
+        cnt = await referral_count(db, user.id)
+        rows = await referral_recent(db, user.id)
+        await db.close()
+        from utils.helpers import fa_datetime
+        link = f"https://t.me/{BOT_USERNAME}?start=ref_{user.id}"
+        if rows:
+            recent = "\n🗒 آخرینِ معرفی‌ها:\n" + "\n".join(
+                f"  • {esc(r[2] or 'فرعونِ ناشناس')} — {fa_datetime(r[1])}" for r in rows)
+        else:
+            recent = "\nهنوز کسی را معرفی نکرده‌ای — لینک را برای دوستات بفرست و طلا بگیر!"
+        text = (REF_TEXT.format(link=link, count=cnt, recent=recent)
+                .replace("5,000", f"{REF_REWARD_GOLD_REFERRER:,}")
+                .replace("2,000", f"{REF_REWARD_GOLD_INVITED:,}")
+                .replace("100 XP", f"{REF_REWARD_XP_REFERRER} XP"))
+        await respond(update, ctx, text, back_button("more_menu"), is_important=True)
+    except Exception as e:
+        logger.error(f"cmd_ref error: {e}", exc_info=True)
+
+
+async def ref_menu_callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V197: دکمهٔ دعوتِ دوستان در منوی «دیگر»"""
+    await cmd_ref(update, ctx)
 
 
 async def cmd_rules(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
