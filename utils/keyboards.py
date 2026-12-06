@@ -325,6 +325,8 @@ def more_menu_kb(player_level=1):
     """V117: زیرمنوی «دیگر» - V187 (فرمان مالک): چیدمان شبکهٔ 2×2 + دکمهٔ «خزانه بیت‌المال» —
     جز «چگونه پیشرفت کنیم؟» و «برگشت» همه در شبکهٔ 2×2"""
     return KB([
+        # V197: دعوتِ دوستان (سیستمِ معرفی)
+        [IKB("👥 دعوتِ دوستان — جایزه بگیر!", "ref_menu", COLOR_GREEN)],
         [IKB("📢 شعار", "slogan_info", COLOR_YELLOW),
          IKB("📜 راهنما", "help_menu", COLOR_BLUE)],
         [IKB("📢 کانال بات", "channel_join", COLOR_BLUE),
