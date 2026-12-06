@@ -1191,7 +1191,8 @@ async def admin_discount_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if discounts:
             lines.append("📋 <b>تخفیف‌های فعال:</b>")
             for d in discounts:
-                ends = d["ends_at"][:16].replace("T", " ") if d["ends_at"] else ""
+                from utils.helpers import fa_datetime as _fadt
+                ends = _fadt(d["ends_at"]) if d["ends_at"] else ""  # V196: شمسی
                 lines.append(f"   • {d['item_name']}: {to_persian_num(d['percent'])}٪ تا {ends}")
                 kb_rows.append([IKB(
                     f"🗑️ حذف {d['item_name']} ({to_persian_num(d['percent'])}٪)",
@@ -1644,9 +1645,7 @@ async def admin_commands_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     text = (
         "📜 <b>دفترچهٔ دستورات فرعون اعظم</b> 📜\n"
-        "╔══════════════════════════╗\n"
-        "║  👑 صفر تا صد، بدون استثنا  ║\n"
-        "╚══════════════════════════╝\n\n"
+        "═══ 👑 صفر تا صد، بدون استثنا ═══\n\n"
         "مجموعاً ۵ دسته است — یکی را باز کن:\n\n"
         "👥 <b>کاربران</b> — ریست، زندان، فریز، مسدودی، حذف\n"
         "💰 <b>اقتصاد</b> — طلا/منابع/هدیه/تورم/تخفیف\n"
