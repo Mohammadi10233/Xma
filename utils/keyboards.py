@@ -297,13 +297,13 @@ def _miniapp_row():
 
 
 def main_menu_pm(is_admin=False, player_level=1):
-    """V110: منوی اصلی با ساختمان — V147: لیدربورد ۳۰ روزهٔ فانی این‌جاست (فرمان مالک)"""
+    """V110: منوی اصلی با ساختمان — V147: لیدربورد 30 روزهٔ فانی این‌جاست (فرمان مالک)"""
     rows = [
         [IKB("👤 پروفایل", "profile", COLOR_BLUE),
          IKB("🏆 لیدربورد فراعنه", "mortal_lb", COLOR_GREEN)],
         [IKB("⚔️ نبرد", "battle_menu", COLOR_RED),
          IKB("🏗️ ساختمان", "build_menu", COLOR_YELLOW)],
-        # V181 (فرمان مالک): شکار انفرادی — صفحهٔ اصلی، از سطح ۳۰
+        # V181 (فرمان مالک): شکار انفرادی — صفحهٔ اصلی، از سطح 30
         [IKB("🏹 شکار" if player_level >= 30 else "🔒", "hunt_menu",
              COLOR_GREEN if player_level >= 30 else COLOR_RED)],
         [IKB("🛒 فروشگاه", "shop_menu", COLOR_GREEN),
@@ -322,8 +322,8 @@ def main_menu_pm(is_admin=False, player_level=1):
 
 
 def more_menu_kb(player_level=1):
-    """V117: زیرمنوی «دیگر» - V187 (فرمان مالک): چیدمان شبکهٔ ۲×۲ + دکمهٔ «خزانه بیت‌المال» —
-    جز «چگونه پیشرفت کنیم؟» و «برگشت» همه در شبکهٔ ۲×۲"""
+    """V117: زیرمنوی «دیگر» - V187 (فرمان مالک): چیدمان شبکهٔ 2×2 + دکمهٔ «خزانه بیت‌المال» —
+    جز «چگونه پیشرفت کنیم؟» و «برگشت» همه در شبکهٔ 2×2"""
     return KB([
         [IKB("📢 شعار", "slogan_info", COLOR_YELLOW),
          IKB("📜 راهنما", "help_menu", COLOR_BLUE)],
@@ -333,14 +333,14 @@ def more_menu_kb(player_level=1):
              COLOR_BLUE if player_level >= 2 else COLOR_RED),
          IKB("🏰 لشکر" if player_level >= 2 else "🔒", "army_menu",
              COLOR_YELLOW if player_level >= 2 else COLOR_RED)],
-        # V180: خانهٔ فرعونی (سطح ۲+) | V126: قبیله (سطح ۶+)
+        # V180: خانهٔ فرعونی (سطح 2+) | V126: قبیله (سطح 6+)
         [IKB("🏠 خانهٔ فرعونی" if player_level >= 2 else "🔒", "house_menu",
              COLOR_GREEN if player_level >= 2 else COLOR_RED),
          IKB("🏰 قبیله" if player_level >= 6 else "🔒", "clan_menu",
              COLOR_YELLOW if player_level >= 6 else COLOR_RED)],
         [IKB("👼 فرشته‌ها", "angels_menu", COLOR_YELLOW),
          IKB("🎭 سایه‌های نیل", "shadow_info", COLOR_RED)],
-        # V181: باغ فرعون (سطح ۱۰+) | V187 (فرمان مالک): خزانهٔ بیت‌المال — عدالت فرعونی
+        # V181: باغ فرعون (سطح 10+) | V187 (فرمان مالک): خزانهٔ بیت‌المال — عدالت فرعونی
         [IKB("🌱 باغ فرعون" if player_level >= 10 else "🔒", "eg_menu",
              COLOR_GREEN if player_level >= 10 else COLOR_RED),
          IKB("🏛 خزانه بیت‌المال", "beyt_menu", COLOR_GREEN)],
@@ -353,7 +353,7 @@ def more_menu_kb(player_level=1):
 
 
 # ==================== V126: قبیله ====================
-CLAN_CREATE_COST_TXT = "۵۰٬۰۰۰ 🪙 + ۹۰٬۰۰۰ 🌾 + ۱۰٬۰۰۰ 🪨 + ۵٬۰۰۰ 🪵 + ۲۰ 🌟"
+CLAN_CREATE_COST_TXT = "50٬000 🪙 + 90٬000 🌾 + 10٬000 🪨 + 5٬000 🪵 + 20 🌟"
 
 
 def clan_menu_kb(has_clan=False, is_officer=False):
@@ -439,7 +439,7 @@ def advanced_menu_kb(player_level=1):
     # ردیف 5: اهرام (19)
     rows.append([IKB("🔺 اهرام" if player_level >= 19 else "🔒", "pyramids_start",
                      COLOR_YELLOW if player_level >= 19 else COLOR_RED)])
-    # V181 (فرمان مالک): موجودیت — «پیشرفته»، از سطح ۳۰ فانی
+    # V181 (فرمان مالک): موجودیت — «پیشرفته»، از سطح 30 فانی
     rows.append([IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "entity_race_menu",
                      COLOR_YELLOW if player_level >= 30 else COLOR_RED)])
     rows.append([IKB("🔙", "main_menu", COLOR_BLUE)])
@@ -643,7 +643,7 @@ def pharaoh_box_kb(box_id):
 
 
 def admin_root_kb():
-    """V181: پنل ادمین تک‌دنیایی شد (فرمان مالک — موج ۳۰)"""
+    """V181: پنل ادمین تک‌دنیایی شد (فرمان مالک — موج 30)"""
     return KB([
         [IKB("🏺 پنل ادمین امپراطوری", "admin_mortal", COLOR_YELLOW)],
         [IKB("❌", "main_menu", COLOR_RED)],
@@ -651,8 +651,8 @@ def admin_root_kb():
 
 
 def admin_panel_kb():
-    # V138: دکمهٔ «قبیله‌ها» — دسترسی ۱۰۰٪ فرعون اعظم به همهٔ قبایل
-    # (نظارت، ۴ اقدام: تذکر/عزل/منصوب‌کردن/انحلال + گزارش مردمی + لغو انتخابات)
+    # V138: دکمهٔ «قبیله‌ها» — دسترسی 100٪ فرعون اعظم به همهٔ قبایل
+    # (نظارت، 4 اقدام: تذکر/عزل/منصوب‌کردن/انحلال + گزارش مردمی + لغو انتخابات)
     # V143: «🎭 سایه‌ها» (همان /shadow_admin با دکمه) + «📜 دستورات ادمین» (صفر تا صد)
     # V147: این پنل حالا بخش «🏺 دنیای فانی» است + دکمهٔ برگشت به ریشهٔ ادمین
     return KB([
@@ -918,7 +918,7 @@ def _fmt_price_compact(n):
 
 def medical_certificate_levels_kb(user_gold=0):
     """V124-FIX: قیمت‌های لیبل از ثابت‌های واقعی میاد؛ قبلاً دکمه‌های 1 و 2 قیمت
-    قدیمی ۵۰K/۱۵۰K نشان میدادند ولی سیستم ۸K/۳۱K شارژ می‌کرد (کاربر گیج می‌شد)!"""
+    قدیمی 50K/150K نشان میدادند ولی سیستم 8K/31K شارژ می‌کرد (کاربر گیج می‌شد)!"""
     from handlers.medical_db import MEDICAL_CERTIFICATE_LEVELS
     rows = []
     for lvl in sorted(MEDICAL_CERTIFICATE_LEVELS.keys()):
