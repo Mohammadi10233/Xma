@@ -40,7 +40,7 @@ with open(os.path.join(miniapp_dir, "public_url.txt"), "w", encoding="utf-8") as
 with open(os.path.join(miniapp_dir, "api_base.js"), "w", encoding="utf-8") as f:
     f.write("// V195: نسخهٔ تونل — هم‌مبدأ\nwindow.API_BASE='';\n")
 # ۲) آدرسِ ثابتِ Pages برای دکمهٔ web_app (همیشه بالاست حتی وسطِ ری‌استارت)
-pages_url = "https://mohammadi10233.github.io/Xma/miniapp/"
+pages_url = "https://mohammadi10233.github.io/Xma/"  # ریشهٔ Pages (artifact = محتوای miniapp)
 with open(os.path.join(miniapp_dir, "pages_url.txt"), "w", encoding="utf-8") as f:
     f.write(pages_url + "\n")
 # ۳) نسخهٔ Pages: آدرسِ تونلِ زندهٔ همین لحظه داخل api_base.js کامیت می‌شود
