@@ -70,16 +70,21 @@ async def marriage_conditions(db, uid, other_id):
         if n_dis > 0:
             return False, f"🩺 {who} {en_num(n_dis)} بیماریِ فعال داری! اول درمان کن."
     ok_build = False
+    best = ""
     for pid in (uid, other_id):
         async with db.execute(
-                "SELECT COUNT(*), MIN(level) FROM buildings WHERE user_id=?", (pid,)) as cur:
-            nb, minlv = await cur.fetchone()
-        if (nb or 0) >= 4 and (minlv or 0) >= 6:
+                "SELECT type, level FROM buildings WHERE user_id=?", (pid,)) as cur:
+            brows = await cur.fetchall()
+        nb, minlv = len(brows), min((b[1] or 0) for b in brows) if brows else 0
+        if (nb or 0) >= 4 and minlv >= 6:
             ok_build = True
             break
+        lows = [t for t, lv in brows if (lv or 0) < 6]
+        if lows:
+            best = f"🏗 ساختمان‌هایِ زیرِ سطحِ ۶: {en_num(len(lows))} عدد ({'، '.join(lows[:4])})"
     if not ok_build:
         return False, ("🏗 ساختمان‌ها: همهٔ ساختمان‌هایِ یکی از دو طرف باید سطحِ ۶+ باشد "
-                       "(حداقل ۴ ساختمان: مزرعه/معدن/کارگاه چوب/کارخانه طلا).")
+                       "(حداقل ۴ ساختمان). " + (best or "هنوز ساختمانِ کافی نساخته‌ای!"))
     return True, ""
 
 
@@ -228,7 +233,10 @@ async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
             mine = await active_spouse_ids(db, uid)
             if len(mine) >= spouse_limit(lvl):
                 await db.close()
-                await q.answer("سقفِ همسرِ یکی از شما پر است!", show_alert=True)
+                if lvl < 5:
+                    await q.answer(f"سطحِ {'پیشنهاددهنده' if uid == proposer_id else 'پیشنهادگیرنده'} کم است — اولین ازدواج از سطح ۵ باز می‌شود!", show_alert=True)
+                else:
+                    await q.answer(f"سقفِ همسرِ یکی از شما پر است (سطحِ {lvl} ← حداکثر {spouse_limit(lvl)})!", show_alert=True)
                 return
         if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
             await db.close()
