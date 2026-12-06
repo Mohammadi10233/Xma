@@ -160,7 +160,7 @@
   .lbrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lbrow .sc{color:var(--gold2);font-weight:700;font-size:12.5px}
   .lbrow.me{background:rgba(232,193,90,.07);border-radius:10px;border-bottom-color:transparent}
-  /* ───── آکاردئون راهنما (فاز ۴) ───── */
+  /* ───── آکاردئون راهنما (فاز 4) ───── */
   .faqsearch{width:100%;background:var(--panel2);border:1px solid var(--gold3);border-radius:14px;
     color:var(--txt);font-family:inherit;font-size:13.5px;padding:11px 14px;margin:8px 0 4px;outline:none}
   .faqsearch::placeholder{color:var(--dim)}
@@ -196,7 +196,7 @@
   .astat .v{font-size:17px;font-weight:700;color:var(--gold2)}
   .astat .k{font-size:11px;color:var(--dim)}
   .astat.wide{grid-column:1/-1}
-  /* ───── انیمیشن‌های فاز ۴ ───── */
+  /* ───── انیمیشن‌های فاز 4 ───── */
   @media (prefers-reduced-motion: reduce){
     *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   }
@@ -514,7 +514,7 @@ body{padding-top:26px}
     <div class="uchip"><span class="av" id="uav">ف</span><span id="uname">مهمان</span></div>
   </div>
 
-  <!-- خانه (دروازه‌ها با جاوااسکریپت بر اساس دنیا ساخته می‌شوند — فاز ۴) -->
+  <!-- خانه (دروازه‌ها با جاوااسکریپت بر اساس دنیا ساخته می‌شوند — فاز 4) -->
   <section class="page on" id="pg-home">
     <div class="ticker" id="ticker" style="display:none"><div class="tk-in" id="ticker-in"></div></div>
     <div class="hero">
@@ -580,7 +580,7 @@ body{padding-top:26px}
         <div class="bn"><b>🛡️ بیمهٔ نبرد</b><small id="ins-sub">حق بیمه: —</small></div>
         <button class="buy" id="ins-btn">فعال کن</button>
       </div>
-      <button class="bigbtn" id="b-attack">⚔️ حمله به حریف تصادفی — ۱ شمشیر</button>
+      <button class="bigbtn" id="b-attack">⚔️ حمله به حریف تصادفی — 1 شمشیر</button>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
@@ -610,7 +610,7 @@ body{padding-top:26px}
   <section class="page" id="pg-lb">
     <div class="panel">
       <video class="pimg vst" src="img/st_rank.webm" autoplay loop muted playsinline preload="metadata" alt="تالار افتخار"></video>
-      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700" id="lb-title">🏆 لیدربورد ۳۰ روزه</div>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700" id="lb-title">🏆 لیدربورد 30 روزه</div>
       <div id="lb-rewards"></div>
       <div id="lb-me"></div>
       <div id="lb-rows"><div class="hint">در حال خواندن کتیبهٔ افتخارات…</div></div>
@@ -635,13 +635,13 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: صرافی ═══ -->
+  <!-- ═══ V160 فاز 5: صرافی ═══ -->
   <section class="page" id="pg-exchange">
     <div class="panel">
       <video class="pimg vst" src="img/st_exchange.webm" autoplay loop muted playsinline preload="metadata" alt="صرافی فرعون"></video>
       <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">💱 صرافی فرعون — تبدیل منابع</div>
-      <div class="kv"><span class="lb">🌾 گندم ۱۰ = 🪙 ۱</span><b>🪨 سنگ ۵ = 🪙 ۱</b></div>
-      <div class="kv"><span class="lb">🪵 چوب ~۶٫۶۷ = 🪙 ۱</span><b>💸 کارمزد ۵٪</b></div>
+      <div class="kv"><span class="lb">🌾 گندم 10 = 🪙 1</span><b>🪨 سنگ 5 = 🪙 1</b></div>
+      <div class="kv"><span class="lb">🪵 چوب ~6٫67 = 🪙 1</span><b>💸 کارمزد 5٪</b></div>
       <div class="kv"><span class="lb">🪙 طلا</span><b id="ex-gold">—</b></div>
       <div class="kv"><span class="lb">🌾 گندم</span><b id="ex-wheat">—</b></div>
       <div class="kv"><span class="lb">🪨 سنگ</span><b id="ex-stone">—</b></div>
@@ -656,7 +656,7 @@ body{padding-top:26px}
       <div class="acts"><button class="bigbtn" id="ex-go">💱 تبدیل کن</button></div>
       <div id="ex-result"></div>
       <button class="bigbtn dark" id="ex-refresh">🔄 تازه‌سازی</button>
-      <div class="wt"><span>📈 نمودار قیمت طلا — ۳۰ روز</span><span class="fl"></span></div>
+      <div class="wt"><span>📈 نمودار قیمت طلا — 30 روز</span><span class="fl"></span></div>
       <div id="fx-advice"></div>
       <canvas id="fx-chart" width="640" height="200" style="width:100%;height:auto;background:var(--panel2);border:1px solid var(--line);border-radius:12px;margin-top:6px"></canvas>
       <div id="fx-trades"></div>
@@ -670,8 +670,8 @@ body{padding-top:26px}
   <section class="page" id="pg-card">
     <div class="panel">
       <video class="pimg vst" src="img/st_bank.webm" autoplay loop muted playsinline preload="metadata" alt="کارت بانکی فرعون"></video>
-      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">💳 کارت بانکی امپراتوری — ۱۰ کارت افسانه‌ای</div>
-      <div class="hint">۱۰ کارت افسانه‌ای: ۲B تا ۵۰۰B 💰 طلا + ۵۰M تا ۲۵B 🪨 سنگ — کارتِ انتخابیِ تو بالای پروفایلت در چت نمایش داده می‌شود!</div>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">💳 کارت بانکی امپراتوری — 10 کارت افسانه‌ای</div>
+      <div class="hint">10 کارت افسانه‌ای: 2B تا 500B 💰 طلا + 50M تا 25B 🪨 سنگ — کارتِ انتخابیِ تو بالای پروفایلت در چت نمایش داده می‌شود!</div>
       <div class="cats" id="cd-worlds">
         <button id="cd-w-fa" class="on">🏺 فرعونی</button>
       </div>
@@ -694,7 +694,7 @@ body{padding-top:26px}
       <div class="stats" id="mp-stats"></div>
       <div class="xpw"><div class="xpf" id="mp-xp" style="width:0%"></div></div>
     </div>
-    <div class="wt"><span>📊 پیشخوان آمار من — ۳۰ روز</span><span class="fl"></span></div>
+    <div class="wt"><span>📊 پیشخوان آمار من — 30 روز</span><span class="fl"></span></div>
     <div class="sparkrow">
       <div class="spark"><canvas id="sp-gold" width="160" height="44"></canvas><b id="sp-gold-d">—</b><small>طلا</small></div>
       <div class="spark"><canvas id="sp-xp" width="160" height="44"></canvas><b id="sp-xp-d">—</b><small>XP</small></div>
@@ -715,7 +715,7 @@ body{padding-top:26px}
     <section class="page" id="pg-daily">
     <div class="panel">
       <video class="pimg vst" src="img/st_daily.webm" autoplay loop muted playsinline preload="metadata" alt="جایزهٔ روزانه"></video>
-      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🎁 جایزهٔ روزانه — هر ۲۰ ساعت</div>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🎁 جایزهٔ روزانه — هر 20 ساعت</div>
       <button class="gift" id="gift" style="display:none">
         <span class="gi"><video class="vst" src="img/st_daily.webm" autoplay loop muted playsinline preload="metadata" style="width:46px;height:46px;border-radius:12px;object-fit:cover;display:block;border:1px solid var(--gold3)"></video></span>
         <span class="gt"><b>هدیهٔ روزانهٔ معبد</b><small class="fa" id="gift-t">در حال بررسی…</small></span>
@@ -743,7 +743,7 @@ body{padding-top:26px}
       <video class="pimg vst" src="img/st_duel_win.webm" autoplay loop muted playsinline preload="metadata" alt="بازی‌های فرعون"></video>
       <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🎮 بازی‌های امپراتوری</div>
       <div class="bitem">
-        <div class="bn"><b>🏜️ شن‌های فرعون</b><small>دنیای سه‌بعدی صحرا — معدن‌کاوی، قلعه‌سازی، ۱۰ دودمان سلطنتی! آیتم‌های انبارت ثبت می‌شود.</small></div>
+        <div class="bn"><b>🏜️ شن‌های فرعون</b><small>دنیای سه‌بعدی صحرا — معدن‌کاوی، قلعه‌سازی، 10 دودمان سلطنتی! آیتم‌های انبارت ثبت می‌شود.</small></div>
         <button class="buy" id="gm-sands">بازی! ▶</button>
       </div>
       <div class="bitem">
@@ -793,13 +793,13 @@ body{padding-top:26px}
         <div class="zoombar"><button id="mzIn">＋</button><button id="mzOut">−</button><button id="mzReset">⟲</button><button id="mzHome" title="قصر من">🏠</button></div>
         <div class="maphud" id="mapHud">🏛 در حال نقشه‌خوانی…</div>
       </div>
-      <div class="hint" id="mapInfo">📍 روی قصرِ حریف بزن → سه صفحهٔ اطلاعات → تأیید → لشکر با هولوگرام روی مسیرِ منحنیِ فرعونی حرکت می‌کند! 🤏 پینچ/چرخ برای زوم قوی (تا ۴٫۵×) · ✋ بکش برای گشتن · 🏠 همیشه برمی‌گردد به قصرِ خودت 😌</div>
+      <div class="hint" id="mapInfo">📍 روی قصرِ حریف بزن → سه صفحهٔ اطلاعات → تأیید → لشکر با هولوگرام روی مسیرِ منحنیِ فرعونی حرکت می‌کند! 🤏 پینچ/چرخ برای زوم قوی (تا 4٫5×) · ✋ بکش برای گشتن · 🏠 همیشه برمی‌گردد به قصرِ خودت 😌</div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
   </section>
   <div id="mapPrep"><div class="mp"><div id="mpBody"></div><div id="mpBtns" style="display:flex;gap:8px;margin-top:10px"></div></div></div>
   <div id="mapCine"></div>
 
-  <!-- ═══ V160 فاز ۵: قرض ═══ -->
+  <!-- ═══ V160 فاز 5: قرض ═══ -->
   <section class="page" id="pg-loan">
     <div class="panel">
       <video class="pimg vst" src="img/st_bank.webm" autoplay loop muted playsinline preload="metadata" alt="قرض فرعونی"></video>
@@ -810,7 +810,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: پیمان ═══ -->
+  <!-- ═══ V160 فاز 5: پیمان ═══ -->
   <section class="page" id="pg-pact">
     <div class="panel">
       <video class="pimg vst" src="img/st_exchange.webm" autoplay loop muted playsinline preload="metadata" alt="پیمان عدم حمله"></video>
@@ -821,17 +821,17 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: دزدی ═══ -->
+  <!-- ═══ V160 فاز 5: دزدی ═══ -->
   <section class="page" id="pg-steal">
     <div class="panel">
       <video class="pimg vst" src="img/st_steal.webm" autoplay loop muted playsinline preload="metadata" alt="دزدی فرعونی"></video>
       <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🕵️ دزدی فرعونی</div>
       <div class="kv"><span class="lb">🤫 آیدی مخفی تو</span><b id="st-hid">—</b></div>
-      <div class="kv"><span class="lb">📊 شانس موفقیت</span><b id="st-ch">۵۰٪</b></div>
-      <div class="kv"><span class="lb">💰 غنیمت موفقیت</span><b id="st-lt">۱۰-۳۰٪ طلا</b></div>
-      <div class="kv"><span class="lb">💔 جریمهٔ شکست</span><b id="st-pn">۱۰۰ طلا + ۱۰ اعتبار</b></div>
+      <div class="kv"><span class="lb">📊 شانس موفقیت</span><b id="st-ch">50٪</b></div>
+      <div class="kv"><span class="lb">💰 غنیمت موفقیت</span><b id="st-lt">10-30٪ طلا</b></div>
+      <div class="kv"><span class="lb">💔 جریمهٔ شکست</span><b id="st-pn">100 طلا + 10 اعتبار</b></div>
       <div id="st-cd"></div>
-      <input class="inp" id="st-id" type="number" inputmode="numeric" maxlength="12" placeholder="آیدی مخفی ۱۲ رقمی قربانی…">
+      <input class="inp" id="st-id" type="number" inputmode="numeric" maxlength="12" placeholder="آیدی مخفی 12 رقمی قربانی…">
       <div class="acts"><button class="bigbtn" id="st-go">🕵️ دزدی کن!</button></div>
       <div id="st-result"></div>
       <button class="bigbtn dark" id="st-refresh">🔄 تازه‌سازی</button>
@@ -839,7 +839,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: قبیله ═══ -->
+  <!-- ═══ V160 فاز 5: قبیله ═══ -->
   <section class="page" id="pg-clan">
     <div class="panel">
       <video class="pimg vst" src="img/st_battle.webm" autoplay loop muted playsinline preload="metadata" alt="قبیله فرعونی"></video>
@@ -857,7 +857,7 @@ body{padding-top:26px}
         <input class="inp" id="cl-board-in" maxlength="300" placeholder="اعلامیهٔ رهبر…">
         <button class="buy" id="cl-board-go" style="padding:8px 14px">درج</button>
       </div>
-      <div class="wt"><span>💬 پیام‌رسان قبیله — آخرین ۵۰ پیام</span><span class="fl"></span></div>
+      <div class="wt"><span>💬 پیام‌رسان قبیله — آخرین 50 پیام</span><span class="fl"></span></div>
       <div class="chatbox" id="cl-chat"><div class="hint">در حال باز کردن پیل قبیله…</div></div>
       <div class="chatrow">
         <input class="inp" id="cl-msg-in" maxlength="300" placeholder="پیام به اعضای قبیله…">
@@ -867,7 +867,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: لشکر ═══ -->
+  <!-- ═══ V160 فاز 5: لشکر ═══ -->
   <section class="page" id="pg-army">
     <div class="panel">
       <video class="pimg vst" src="img/st_attack.webm" autoplay loop muted playsinline preload="metadata" alt="لشکر فرعون"></video>
@@ -878,7 +878,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: فرشته‌ها ═══ -->
+  <!-- ═══ V160 فاز 5: فرشته‌ها ═══ -->
   <section class="page" id="pg-angels">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="فرشته‌ها"></video>
@@ -893,7 +893,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: پزشکی ═══ -->
+  <!-- ═══ V160 فاز 5: پزشکی ═══ -->
   <section class="page" id="pg-med">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="پزشکی معبد"></video>
@@ -904,7 +904,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: وصیت‌نامه ═══ -->
+  <!-- ═══ V160 فاز 5: وصیت‌نامه ═══ -->
   <section class="page" id="pg-will">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="وصیت‌نامه"></video>
@@ -915,7 +915,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ V160 فاز ۵: سایه‌های نیل ═══ -->
+  <!-- ═══ V160 فاز 5: سایه‌های نیل ═══ -->
   <section class="page" id="pg-shadow">
     <div class="panel">
       <video class="pimg vst" src="img/st_steal.webm" autoplay loop muted playsinline preload="metadata" alt="سایه‌های نیل"></video>
@@ -935,7 +935,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ راهنمای پیشرفته (فاز ۴) — آکاردئونی دسته‌بندی‌شده ═══ -->
+  <!-- ═══ راهنمای پیشرفته (فاز 4) — آکاردئونی دسته‌بندی‌شده ═══ -->
   <section class="page" id="pg-guide">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="راهنمای معبد"></video>
@@ -946,7 +946,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═══ پنل ادمین (فاز ۴ — فقط فرعون اعظم) ═══ -->
+  <!-- ═══ پنل ادمین (فاز 4 — فقط فرعون اعظم) ═══ -->
   <section class="page" id="pg-admin">
     <div class="panel">
       <video class="pimg vst" src="img/st_admin.webm" autoplay loop muted playsinline preload="metadata" alt="پنل ادمین"></video>
@@ -957,7 +957,7 @@ body{padding-top:26px}
     </div>
   </section>
 
-  <!-- ═════════ V183: تنظیمات — فرمان مالک (بند ۳) ═════════ -->
+  <!-- ═════════ V183: تنظیمات — فرمان مالک (بند 3) ═════════ -->
   <section class="page" id="pg-settings">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="تنظیمات"></video>
@@ -989,7 +989,7 @@ body{padding-top:26px}
 <nav id="nav"></nav>
 <div id="toast"></div>
 
-<!-- صحنهٔ انیمیشن نبرد/دوئل (فاز ۴) -->
+<!-- صحنهٔ انیمیشن نبرد/دوئل (فاز 4) -->
 <div id="fx">
   <div class="fx-arena">
     <img class="bgimg" id="fx-bg" src="img/duel.webp" alt="">
@@ -1060,7 +1060,7 @@ body{padding-top:26px}
   function cdText(s){ s=Math.max(0,s|0); var h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return (h?h+' ساعت و ':'')+m+' دقیقه'; }
   function openBot(){ try{ if(tg&&tg.openTelegramLink) tg.openTelegramLink('https://t.me/Pharaohs5bot'); else window.open('https://t.me/Pharaohs5bot','_blank'); }catch(e){} }
 
-  // ═════════ انیمیشن‌های فاز ۴ + استیکرهای واقعی ربات (V161) ═════════
+  // ═════════ انیمیشن‌های فاز 4 + استیکرهای واقعی ربات (V161) ═════════
   // استیکرهای رسمی بات (همان‌هایی که برای هر دستور در چت می‌آیند) به‌صورت فایل
   // در img/st_<name>.<ext> بسته شده‌اند — مانیفست STK پسوند هر کدام را می‌داند؛
   // webp = <img>، webm = <video> (استیکر متحرک) — اگر نبود هیچی نشان نمی‌دهد.
@@ -1305,7 +1305,7 @@ body{padding-top:26px}
     $('conn-t').textContent = t;
   }
 
-  // ═════════ تشخیص دنیا + سوییچر (فاز ۵) + ساخت خانه ═════════
+  // ═════════ تشخیص دنیا + سوییچر (فاز 5) + ساخت خانه ═════════
   var WORLD = 'mortal', ADMIN = false;
   
   var STK={
@@ -1341,18 +1341,18 @@ body{padding-top:26px}
   var GATES = {
     mortal: [
       {act:'mprofile', img:'img/profile.webp', t:'پروفایل',      s:'فوق‌العاده خفن — آمار، حیوانات، کارت', tag:'باز ✅'},
-      {act:'card',     img:'img/card.webp',    t:'کارت بانکی',   s:'۱۰ کارت افسانه‌ای — خرید و انتخاب', tag:'باز ✅'},
+      {act:'card',     img:'img/card.webp',    t:'کارت بانکی',   s:'10 کارت افسانه‌ای — خرید و انتخاب', tag:'باز ✅'},
       {act:'shop',     img:'img/shop.webp',    t:'فروشگاه',      s:'خرید واقعی با عکس هر آیتم', tag:'باز ✅'},
       {act:'garden',   img:'img/garden.webp',  t:'ساختمان',      s:'تولید و برداشت واقعی', tag:'باز ✅'},
-      {act:'daily',    img:'img/gift.webp',    t:'جایزه روزانه', s:'هدیهٔ ۲۰ ساعتهٔ معبد', tag:'باز ✅'},
-      {act:'lb_m',     img:'img/lb.webp',      t:'لیدر برد فرعونی', s:'تالار افتخار ۳۰ روزه', tag:'باز ✅'},
-      {act:'craft',    img:'img/craft.webp',   t:'ساخت',         s:'کارگاه آهنگری (سطح ۱۲+)', tag:'سطح ۱۲'},
+      {act:'daily',    img:'img/gift.webp',    t:'جایزه روزانه', s:'هدیهٔ 20 ساعتهٔ معبد', tag:'باز ✅'},
+      {act:'lb_m',     img:'img/lb.webp',      t:'لیدر برد فرعونی', s:'تالار افتخار 30 روزه', tag:'باز ✅'},
+      {act:'craft',    img:'img/craft.webp',   t:'ساخت',         s:'کارگاه آهنگری (سطح 12+)', tag:'سطح 12'},
       {act:'bank',     img:'img/bank.webp',    t:'بانک',         s:'سود روزانهٔ سپرده', tag:'باز ✅'},
       {act:'exchange', img:'img/exch.webp',    t:'صرافی',        s:'تبدیل منابع + نمودار طلا', tag:'باز ✅'},
-      {act:'steal',    img:'img/steal.webp',   t:'دزدی',         s:'غارت ۱۰-۳۰٪ طلا', tag:'سطح ۱۱'},
+      {act:'steal',    img:'img/steal.webp',   t:'دزدی',         s:'غارت 10-30٪ طلا', tag:'سطح 11'},
       {act:'med',      img:'img/medical.webp', t:'پزشکی',        s:'درمان بیماری‌ها', tag:'باز ✅'},
-      {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح ۶'},
-      {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح ۲'}
+      {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح 6'},
+      {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'}
     ],
   };
   var WALLET_CHIPS = {
@@ -1365,7 +1365,7 @@ body{padding-top:26px}
     badge.className='wbadge mortal';
     badge.innerHTML = '🏺 فرعونی';
     $('hero-art').src = 'img/hero.webp';
-    $('hero-sub').textContent = 'امپراتوری ۷۰ سطحی تو — از کشاورز تا فرعون اعظم!';
+    $('hero-sub').textContent = 'امپراتوری 70 سطحی تو — از کشاورز تا فرعون اعظم!';
     $('gates-title').textContent = 'دروازه‌های معبد';
     // کیف پول فشرده
     var w=$('wallet'); w.innerHTML='';
@@ -1398,7 +1398,7 @@ body{padding-top:26px}
     } else {
       var rows2=[['i-gold','طلا ابدی','e-gold'],['i-dcredit','اعتبار الهی','e-dcredit'],['i-dstone','سنگ الهی','e-dstone'],
                  ['i-gem','سیاه‌نما','e-obs'],['i-water','آب','e-water'],['i-air','هوا','e-air'],
-                 ['i-fire','آتش','e-fire'],['i-tree','درخت','e-tree'],['i-star','سطح از ۵۰','e-level']];
+                 ['i-fire','آتش','e-fire'],['i-tree','درخت','e-tree'],['i-star','سطح از 50','e-level']];
       rows2.forEach(function(r){ html+='<div class="row"><svg><use href="#'+r[0]+'"/></svg><div class="rn">'+r[1]+'</div><code id="'+r[2]+'">—</code></div>'; });
     }
     wb.innerHTML=html;
@@ -1493,8 +1493,8 @@ body{padding-top:26px}
         +'<div class="sn"><b>'+esc(it.name)+'</b>'+priceHtml+'</div>'
         +'<div class="sd">'+esc(it.desc)+'</div>'
         +'<div class="sp">'
-        +'<button class="buy" data-k="'+it.key+'" data-q="1">خرید ۱</button>'
-        +'<button class="buy" data-k="'+it.key+'" data-q="10">خرید ۱۰ — '+fmt(it.price*10)+'</button>'
+        +'<button class="buy" data-k="'+it.key+'" data-q="1">خرید 1</button>'
+        +'<button class="buy" data-k="'+it.key+'" data-q="10">خرید 10 — '+fmt(it.price*10)+'</button>'
         +'</div></div></div>';
       list.appendChild(d);
     });
@@ -1540,7 +1540,7 @@ body{padding-top:26px}
     });
   }
 
-  // ───── میدان نبرد (با انیمیشن آشوب — فاز ۴) ─────
+  // ───── میدان نبرد (با انیمیشن آشوب — فاز 4) ─────
   var MYREC = {wins: null, losses: null};
   function renderBattleTop(){
     $('b-swords').textContent = fmt(BAL.sword_count);
@@ -1548,21 +1548,21 @@ body{padding-top:26px}
     var btn=$('b-attack');
     if(BAL.sword_count!==undefined && Number(BAL.sword_count)<1){
       btn.disabled=true; btn.textContent='🗡 شمشیر نداری — از فروشگاه بخر';
-    } else { btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — ۱ شمشیر'; }
+    } else { btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — 1 شمشیر'; }
   }
   var INSURED = false;
   function refreshInsurance(){
     api('/api/insurance_quote', function(j){
       if(!j||!j.ok) return;
       $('ins-row').style.display='flex';
-      $('ins-sub').textContent='حق بیمه: '+fmt(j.premium)+' طلا · غرامت باخت: ۵۰٪ ('+fmt(j.payout)+' طلا)';
+      $('ins-sub').textContent='حق بیمه: '+fmt(j.premium)+' طلا · غرامت باخت: 50٪ ('+fmt(j.payout)+' طلا)';
       $('ins-btn').textContent = INSURED ? '✅ فعال' : 'فعال کن';
     });
   }
   $('ins-btn').addEventListener('click', function(){
     INSURED=!INSURED;
     $('ins-btn').textContent = INSURED ? '✅ فعال' : 'فعال کن';
-    haptic('light'); toast(INSURED?'🛡 بیمه فعال شد — اگر باختی ۵۰٪ برمی‌گردد':'بیمه خاموش شد');
+    haptic('light'); toast(INSURED?'🛡 بیمه فعال شد — اگر باختی 50٪ برمی‌گردد':'بیمه خاموش شد');
   });
   function doBattle(){
     var btn=$('b-attack');
@@ -1587,22 +1587,22 @@ body{padding-top:26px}
           var l=j.loot||{};
           box.innerHTML='<div class="result"><span class="ok">🏆 پیروز شدی!</span> برابر <b>'+esc(j.foe)+'</b>'
             +'<div class="resline">🪙 پول نبرد: '+fmt(j.win_gold)+' · غنیمت: 🌾 '+fmt(l.wheat)+' · 🪨 '+fmt(l.stone)+' · 🪵 '+fmt(l.wood)+' · 🪙 '+fmt(l.gold)+'</div>'
-            +'<div class="resline">✨ ۲۰ XP گرفتی · 🗡 ۱ شمشیر مصرف شد</div></div>';
+            +'<div class="resline">✨ 20 XP گرفتی · 🗡 1 شمشیر مصرف شد</div></div>';
           flyCoins($('b-result'),'🪙',6);
           showSticker(box,'battle_win');
         } else {
           var ins='';
           if(j.insurance && j.insurance.paid) ins='<div class="resline">🛡 بیمه: '+fmt(j.insurance.premium)+' حق بیمه پرداخت شد و '+fmt(j.insurance.compensation)+' طلا غرامت گرفتی — ضرر واقعی: '+fmt(20-j.insurance.compensation)+' طلا</div>';
           box.innerHTML='<div class="result bad"><span class="no">💔 باختی!</span> برابر <b>'+esc(j.foe)+'</b>'
-            +'<div class="resline">🪙 ۲۰ طلا و ✨ ۲ XP از دست رفت · 🗡 ۱ شمشیر مصرف شد — دفعهٔ بعد می‌بری!</div>'+ins+'</div>';
+            +'<div class="resline">🪙 20 طلا و ✨ 2 XP از دست رفت · 🗡 1 شمشیر مصرف شد — دفعهٔ بعد می‌بری!</div>'+ins+'</div>';
           showSticker(box,'battle_lose');
         }
         renderBattleTop();
-        btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — ۱ شمشیر';
+        btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — 1 شمشیر';
       });
     }, {insured: INSURED}, function(j){
       renderBattleTop();
-      btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — ۱ شمشیر';
+      btn.disabled=false; btn.textContent='⚔️ حمله به حریف تصادفی — 1 شمشیر';
       if(j&&j.error==='no_sword') toast('🗡 شمشیر نداری — از فروشگاه معبد بخر!');
       else if(j&&j.error==='no_gold_ins') toast('🪙 برای حق بیمهٔ '+((j&&j.premium)||0)+' طلا پول نداری!');
       else if(j&&j.error==='no_target') toast('🏜 فعلاً حریف شایسته‌ای نیست — بعداً امتحان کن');
@@ -1754,7 +1754,7 @@ body{padding-top:26px}
   $('bk-dep').addEventListener('click', function(){ doBankDeposit(this); });
   $('bk-refresh').addEventListener('click', loadBank);
 
-  // ═════════ فاز ۵: صرافی ═════════
+  // ═════════ فاز 5: صرافی ═════════
   var EX_PAIRS=[['gold','wheat','🪙→🌾'],['gold','stone','🪙→🪨'],['gold','wood','🪙→🪵'],
                 ['wheat','gold','🌾→🪙'],['stone','gold','🪨→🪙'],['wood','gold','🪵→🪙']];
   var EX_PAIR='gold|wheat';
@@ -1899,7 +1899,7 @@ body{padding-top:26px}
     });
   })();
 
-  // ═════════ فاز ۵: قرض / پیمان / دزدی / قبیله / فرشته / پزشکی / وصیت / سایه / لشکر ═════════
+  // ═════════ فاز 5: قرض / پیمان / دزدی / قبیله / فرشته / پزشکی / وصیت / سایه / لشکر ═════════
   function loadLoan(){
     api('/api/loan', function(j){
       var l=j.loan||{}; var html='';
@@ -1949,7 +1949,7 @@ body{padding-top:26px}
   $('st-go').addEventListener('click', function(){
     var btn=this;
     var hid=($('st-id').value||'').trim();
-    if(!hid){ toast('🤫 آیدی مخفی ۱۲ رقمی قربانی را وارد کن'); return; }
+    if(!hid){ toast('🤫 آیدی مخفی 12 رقمی قربانی را وارد کن'); return; }
     var orig=btn.textContent; btn.disabled=true; btn.textContent='🕵️ در حال دزدی…';
     api('/api/steal_do', function(j){
       var box=$('st-result');
@@ -1972,7 +1972,7 @@ body{padding-top:26px}
       loadSteal();
     }, {hidden_id:hid}, function(j){
       btn.disabled=false; btn.textContent=orig;
-      if(j&&j.error==='bad_id') toast('آیدی مخفی باید ۱۲ رقم باشد!');
+      if(j&&j.error==='bad_id') toast('آیدی مخفی باید 12 رقم باشد!');
       else if(j&&j.error==='cooldown') toast('⏳ '+cdText((j||{}).next_in||0)+' دیگر!');
       else if(j&&j.error==='no_victim') toast('🔍 قربانی با این آیدی مخفی پیدا نشد!');
       else if(j&&j.error==='self') toast('🤔 از خودت دزدی نمی‌توانی بکنی!');
@@ -1988,7 +1988,7 @@ body{padding-top:26px}
       var c=j.clan||{};
       var box=$('cl-box');
       if(!c.has){
-        box.innerHTML='<div class="metatext">🏰 قبیله نداری — از ربات (منوی قبیله، سطح ۶+) بساز یا عضو شو!</div>';
+        box.innerHTML='<div class="metatext">🏰 قبیله نداری — از ربات (منوی قبیله، سطح 6+) بساز یا عضو شو!</div>';
         $('cl-go').disabled=true; return;
       }
       $('cl-go').disabled=false;
@@ -2083,7 +2083,7 @@ body{padding-top:26px}
   function loadWill(){
     api('/api/will', function(j){
       var w=j.will||{};
-      if(!w.has){ $('wl-box').innerHTML='<div class="metatext">📜 هنوز وصیت‌نامه‌ای ننوشته‌ای — از ربات (منوی وصیت‌نامه، سطح ۲+) بنویس</div>'; return; }
+      if(!w.has){ $('wl-box').innerHTML='<div class="metatext">📜 هنوز وصیت‌نامه‌ای ننوشته‌ای — از ربات (منوی وصیت‌نامه، سطح 2+) بنویس</div>'; return; }
       $('wl-box').innerHTML='<div class="metatext">📜 <b>وصیت‌نامهٔ تو</b> '+(w.is_public?'(عمومی 🌍)':'(خصوصی 🔒)')+'<br><br>'+esc(w.content||'')+'</div>';
     }, null, function(){ $('wl-box').innerHTML='<div class="hint">بارگذاری نشد</div>'; });
   }
@@ -2131,41 +2131,41 @@ body{padding-top:26px}
 var FAQ = [
     {id:'start', title:'🚪 شروع و امنیت', items:[
       {q:'معبد فرعون چیست و از کجا وارد شوم؟', ic:'🏛', a:'<p><b>معبد فرعون</b> مینی‌اپ رسمی امپراتوری فراعنه است — یک وب‌اپلیکیشن کامل داخل خود تلگرام که همه‌چیزِ بازی را بدون نوشتن حتی یک دستور در اختیارت می‌گذارد. فروشگاه با عکس اختصاصی هر آیتم، ساختمان تولید، میدان نبرد، شکار، دوئل، لیدربورد زنده و راهنما — همه از یک جا.</p><ul><li>دکمهٔ <b>«PHARAOH»</b> کنار ورودیِ متنِ چت (منوی چت) را بزن — همیشه آنجاست.</li><li>یا در منوی دموهای تلگرام، دکمهٔ وب‌اپ بات را پیدا کن.</li></ul><p>همه‌چیز یک‌جا و فرعونی است — هیچ شلوغی و هیچ دکمهٔ بی‌ربطی وجود ندارد.</p>'},
-      {q:'هویتم چطور تأیید می‌شود؟ امن است؟', ic:'🔐', a:'<p>صددرصد امن و بدون رمز. اپ از سازوکار رسمی <b>امضای HMAC-SHA256 تلگرام</b> استفاده می‌کند: تلگرام خودش یک امضای ریاضی غیرقابل جعل می‌سازد و سرور آن را با توکن مخفی بات بررسی می‌کند.</p><ul><li>هیچ پسوردی وارد نمی‌کنی و هیچ داده‌ای تایپ نمی‌کنی.</li><li>امضا فقط برای اکانت تلگرام تو معتبر است — جعل هویت ریاضی‌شده غیرممکن است.</li><li>امضای قدیمی‌تر از ۷۲ ساعت به‌طور خودکار رد می‌شود.</li><li>هر اقدام خرید/نبرد/برداشت مستقیم روی همان حساب ربات تو انجام می‌شود.</li></ul><div class="fbox">💡 اگه پیام «امضای امن رد شد» دیدی، اپ را ببند و دوباره باز کن — initData تازه می‌شود.</div>'},
+      {q:'هویتم چطور تأیید می‌شود؟ امن است؟', ic:'🔐', a:'<p>صددرصد امن و بدون رمز. اپ از سازوکار رسمی <b>امضای HMAC-SHA256 تلگرام</b> استفاده می‌کند: تلگرام خودش یک امضای ریاضی غیرقابل جعل می‌سازد و سرور آن را با توکن مخفی بات بررسی می‌کند.</p><ul><li>هیچ پسوردی وارد نمی‌کنی و هیچ داده‌ای تایپ نمی‌کنی.</li><li>امضا فقط برای اکانت تلگرام تو معتبر است — جعل هویت ریاضی‌شده غیرممکن است.</li><li>امضای قدیمی‌تر از 72 ساعت به‌طور خودکار رد می‌شود.</li><li>هر اقدام خرید/نبرد/برداشت مستقیم روی همان حساب ربات تو انجام می‌شود.</li></ul><div class="fbox">💡 اگه پیام «امضای امن رد شد» دیدی، اپ را ببند و دوباره باز کن — initData تازه می‌شود.</div>'},
       {q:'دکمهٔ معبد را ندارم / اپ باز نمی‌شود!', ic:'🛠', a:'<p>دکمهٔ <b>«PHARAOH»</b> چند ثانیه بعد از استارت بات تنظیم می‌شود. اگر ندیدی:</p><ul><li>یک بار <b>/start</b> بزن و چند ثانیه صبر کن، بعد چت را ببند و باز کن.</li><li>تلگرام را به آخرین نسخه آپدیت کن — دکمهٔ وب‌اپ در نسخه‌های قدیمی نیست.</li></ul><p>اگر اپ باز می‌شود ولی صفحه سفید است یا «اتصال برقرار نشد» می‌بینی، یعنی تونل اینترنت در لحظه قطع بوده — چند لحظه بعد دوباره امتحان کن. بات هر بار استارت شود تونل تازه بالا می‌آید و دکمه خودکار به آدرس جدید به‌روزرسانی می‌شود.</p>'}
     ]},
     {id:'mortal', title:'🏺 امپراتوری فراعنه', items:[
       {q:'ارزها و منابع فرعونی چه کاربردی دارند؟', ic:'💰', a:'<p>پنج منبع اصلی امپراتوری فراعنه:</p><table class="ftable"><tr><th>منبع</th><th>کاربرد</th></tr><tr><td>🪙 طلا</td><td>خرید همه‌چیز از فروشگاه، ارتقای ساختمان، قربانی</td></tr><tr><td>🌾 گندم</td><td>غذای لشکر، خرید ارتشی، پاداش‌ها</td></tr><tr><td>🪨 سنگ</td><td>ساخت لشکر و ساختمان‌ها</td></tr><tr><td>🪵 چوب</td><td>ساخت ساختمان‌ها و تجهیزات</td></tr><tr><td>⭐ اعتبار</td><td>ارز کمیاب پیشرفته — آیتم‌های ویژه</td></tr></table><p>هر یک را در کیف پول لمس کنی، عدد کپی می‌شود. همهٔ منابع از برداشت ساختمان‌ها، نبردها، هدیهٔ روزانه و فعالیت‌های ربات به دست می‌آیند.</p>'},
-      {q:'ساختمان (تولید و برداشت) چطور کار می‌کند؟', ic:'🏗️', a:'<p>چهار ساختمانِ <b>مزرعه، معدن، کارگاه چوببری و کارخانهٔ طلا</b> هر دقیقه تولید می‌کنند و در انبارشان ذخیره می‌شود:</p><ul><li>مزرعه سطح ۱: ۲۰ گندم در دقیقه — معدن: ۱۸ سنگ — کارگاه: ۱۸ چوب — کارخانهٔ طلا: ۲ طلا</li><li>انبار هر ساختمان سقف دارد (سطح × ۲۰۰، حداکثر ۱۰٬۰۰۰) — پر شود دیگر ذخیره نمی‌شود و هدر می‌رود!</li><li>دکمهٔ <b>«برداشت همه»</b> یک ضرب همهٔ انبارها را خالی می‌کند.</li><li>ارتقا تا سطح ۵۰ — هزینهٔ هر سطح ۱٫۵ برابر سطح قبل و تولید هر سطح ۲۰ واحد بیشتر.</li></ul><p>دقیقاً همان اعداد و هزینه‌های دکمهٔ «ساختوساز» ربات است — برداشت در اپ = برداشت در ربات.</p>'},
-      {q:'میدان نبرد: قانون غنیمت و شمشیر', ic:'⚔️', a:'<p>هر حمله <b>۱ شمشیر</b> مصرف می‌کند و با حریفی تصادفی (غیرادمین، سالم، سپردار نه) می‌جنگی:</p><ul><li>شانس پایهٔ برد <b>۵۵٪</b> است.</li><li>برد: پول نبرد ۲۰-۵۰ طلا + غنیمت واقعی (طلا/گندم/سنگ/چوب به اندازهٔ دارایی حریف) + ۲۰ XP + ۱۰ امتیاز لیدربورد.</li><li>باخت: ۲۰ طلا و ۲ XP از دست می‌رود و رکورد باختت بالا می‌رود.</li><li>حریفِ برنده هم جایزه می‌گیرد — مبارزه دوطرفه است!</li></ul><div class="fbox">⚔️ انیمیشن نبرد در اپ دقیقاً نتیجهٔ واقعی را بازی می‌کند — نمایشی نیست، همان ضربه‌ای که در دیتابیس ثبت شده!</div>'},
-      {q:'فروشگاه معبد: تخفیف‌ها و خرید واقعی', ic:'🛒', a:'<p>فروشگاه اپ آینهٔ کامل فروشگاه ربات است با <b>عکس اختصاصی هر آیتم</b>:</p><ul><li>قیمت‌ها با تورم و تخفیف‌های فعالِ ربات همگام‌اند — درصد تخفیف زنده نمایش داده می‌شود.</li><li>خرید ۱ یا ۱۰ — پول مستقیم از کیف فرعونی کم می‌شود و آیتم فوراً تحویل می‌شود.</li><li>شمشیرها به شمارش شمشیر اضافه می‌شوند (سوخت نبرد)، حیوانات به حیوانات مقدس، آیتم‌های ارتشی به لشکر.</li><li>سپرها فقط از ربات به‌فروش می‌رسند چون منطق وضعیت فعال دارند.</li></ul><p>وقتی شمشیر می‌خری، انیمیشن آهنگری با جرقه می‌بینی — آهن تازه آبدیدگی شد! 🔥</p>'},
-      {q:'هدیهٔ روزانهٔ معبد چیست؟', ic:'🎁', a:'<p>هر <b>۲۰ ساعت</b> می‌توانی از بنر هدیه در خانهٔ معبد یک بستهٔ کامل بگیری: <b>۵٬۰۰۰ طلا + ۵۰۰ گندم + ۲۰۰ سنگ + ۵۰ اعتبار</b>.</p><ul><li>وقتی آماده باشد، بنر با درخشش طلایی می‌درخشد و شمارش معکوس تا هدیهٔ بعدی زنده‌است.</li><li>هدیه در سراسر امپراتوری فراعنه معنا دارد — بنر فقط وقتی می‌درخشد که آماده باشد.</li><li>کول‌داون از دیتابیس مشترک خوانده می‌شود — از ربات بگیری، در اپ هم همان تایمر را می‌بینی.</li></ul>'},
-      {q:'لیدربورد ۳۰ روزه چطور امتیاز می‌دهد؟', ic:'🏆', a:'<p>دورهٔ لیدربورد <b>۳۰ روزه</b> است و امتیاز فرعونی این‌طور جمع می‌شود:</p><ul><li>ارتقای هر سطح فرعونی: <b>۵۰</b> امتیاز</li><li>هر نبرد برده: <b>۱۰</b> امتیاز</li><li>هر ساعت فعالیت: <b>۲</b> امتیاز</li><li>هر برداشت ساختمان (ساعتی): <b>۱</b> امتیاز</li></ul><p>نفرات ۱ تا ۳ پایان دوره جایزهٔ نقدی بزرگ + لقب می‌گیرند (جزییات جایزه در خود صفحهٔ لیدربورد نوشته شده). رتبهٔ خودت با پس‌زمینهٔ طلایی مشخص است و روزهای باقی‌مانده دوره همیشه نمایش داده می‌شود.</p>'},
+      {q:'ساختمان (تولید و برداشت) چطور کار می‌کند؟', ic:'🏗️', a:'<p>چهار ساختمانِ <b>مزرعه، معدن، کارگاه چوببری و کارخانهٔ طلا</b> هر دقیقه تولید می‌کنند و در انبارشان ذخیره می‌شود:</p><ul><li>مزرعه سطح 1: 20 گندم در دقیقه — معدن: 18 سنگ — کارگاه: 18 چوب — کارخانهٔ طلا: 2 طلا</li><li>انبار هر ساختمان سقف دارد (سطح × 200، حداکثر 10٬000) — پر شود دیگر ذخیره نمی‌شود و هدر می‌رود!</li><li>دکمهٔ <b>«برداشت همه»</b> یک ضرب همهٔ انبارها را خالی می‌کند.</li><li>ارتقا تا سطح 50 — هزینهٔ هر سطح 1٫5 برابر سطح قبل و تولید هر سطح 20 واحد بیشتر.</li></ul><p>دقیقاً همان اعداد و هزینه‌های دکمهٔ «ساختوساز» ربات است — برداشت در اپ = برداشت در ربات.</p>'},
+      {q:'میدان نبرد: قانون غنیمت و شمشیر', ic:'⚔️', a:'<p>هر حمله <b>1 شمشیر</b> مصرف می‌کند و با حریفی تصادفی (غیرادمین، سالم، سپردار نه) می‌جنگی:</p><ul><li>شانس پایهٔ برد <b>55٪</b> است.</li><li>برد: پول نبرد 20-50 طلا + غنیمت واقعی (طلا/گندم/سنگ/چوب به اندازهٔ دارایی حریف) + 20 XP + 10 امتیاز لیدربورد.</li><li>باخت: 20 طلا و 2 XP از دست می‌رود و رکورد باختت بالا می‌رود.</li><li>حریفِ برنده هم جایزه می‌گیرد — مبارزه دوطرفه است!</li></ul><div class="fbox">⚔️ انیمیشن نبرد در اپ دقیقاً نتیجهٔ واقعی را بازی می‌کند — نمایشی نیست، همان ضربه‌ای که در دیتابیس ثبت شده!</div>'},
+      {q:'فروشگاه معبد: تخفیف‌ها و خرید واقعی', ic:'🛒', a:'<p>فروشگاه اپ آینهٔ کامل فروشگاه ربات است با <b>عکس اختصاصی هر آیتم</b>:</p><ul><li>قیمت‌ها با تورم و تخفیف‌های فعالِ ربات همگام‌اند — درصد تخفیف زنده نمایش داده می‌شود.</li><li>خرید 1 یا 10 — پول مستقیم از کیف فرعونی کم می‌شود و آیتم فوراً تحویل می‌شود.</li><li>شمشیرها به شمارش شمشیر اضافه می‌شوند (سوخت نبرد)، حیوانات به حیوانات مقدس، آیتم‌های ارتشی به لشکر.</li><li>سپرها فقط از ربات به‌فروش می‌رسند چون منطق وضعیت فعال دارند.</li></ul><p>وقتی شمشیر می‌خری، انیمیشن آهنگری با جرقه می‌بینی — آهن تازه آبدیدگی شد! 🔥</p>'},
+      {q:'هدیهٔ روزانهٔ معبد چیست؟', ic:'🎁', a:'<p>هر <b>20 ساعت</b> می‌توانی از بنر هدیه در خانهٔ معبد یک بستهٔ کامل بگیری: <b>5٬000 طلا + 500 گندم + 200 سنگ + 50 اعتبار</b>.</p><ul><li>وقتی آماده باشد، بنر با درخشش طلایی می‌درخشد و شمارش معکوس تا هدیهٔ بعدی زنده‌است.</li><li>هدیه در سراسر امپراتوری فراعنه معنا دارد — بنر فقط وقتی می‌درخشد که آماده باشد.</li><li>کول‌داون از دیتابیس مشترک خوانده می‌شود — از ربات بگیری، در اپ هم همان تایمر را می‌بینی.</li></ul>'},
+      {q:'لیدربورد 30 روزه چطور امتیاز می‌دهد؟', ic:'🏆', a:'<p>دورهٔ لیدربورد <b>30 روزه</b> است و امتیاز فرعونی این‌طور جمع می‌شود:</p><ul><li>ارتقای هر سطح فرعونی: <b>50</b> امتیاز</li><li>هر نبرد برده: <b>10</b> امتیاز</li><li>هر ساعت فعالیت: <b>2</b> امتیاز</li><li>هر برداشت ساختمان (ساعتی): <b>1</b> امتیاز</li></ul><p>نفرات 1 تا 3 پایان دوره جایزهٔ نقدی بزرگ + لقب می‌گیرند (جزییات جایزه در خود صفحهٔ لیدربورد نوشته شده). رتبهٔ خودت با پس‌زمینهٔ طلایی مشخص است و روزهای باقی‌مانده دوره همیشه نمایش داده می‌شود.</p>'},
       {q:'دیگر بخش‌ها (قبیله، فرشته‌ها، سایه‌ها و…) از کجا؟', ic:'📂', a:'<p>بخش‌های مکالمه‌ای — قبیله، حکومت، جنگ قبیله‌ای، فرشته‌ها، سایه‌های نیل، پزشکی، وصیت‌نامه، پیمان، بانک و صرافی — جریان چت می‌خواهند (تایپ اسم، ریپلای، تأیید) و در خود ربات عالی اجرا می‌شوند.</p><p>در صفحهٔ <b>«دیگر بخش‌ها»</b> معبد، هر بخش توضیح کوتاه دارد و دکمهٔ «رفتن به ربات» تو را مستقیم به چت @Pharaohsofegbot می‌برد.</p>'}
     ]},
     {id:'entities', title:'🧬 موجودیت‌ها و آیین‌های فراعنه', items:[
-      {q:'چطور موجودیت شوم؟ — گرگینه، خون‌آشام یا جادوگر', ic:'🧬', a:'<p>موجودیت‌ها فرماندهانِ مرگبار امپراتوری فراعنه‌اند — قدرت، شکار و اقتصادِ مخصوص خودشان را دارند.</p><ul><li>از سطح ۳۰ در ربات، منوی موجودیت را باز کن و نژادت را <b>دائمی</b> انتخاب کن: <b>🐺 گرگینه</b> (نبرد و شکار قوی‌تر)، <b>🦇 خون‌آشام</b> (اقتصاد +۲۰٪، شب‌ها مرگبار) یا از سطح ۱۵ <b>🧙 جادوگر</b> (انرژی و قدرت تا ۲۰۰٪).</li><li>انتخابِ موجودیت برمی‌گردد؟ هرگز — دائمی است، مثل تاج! 🗿</li></ul>'},
-      {q:'سازه‌های تولید و معدن سیاه‌نما', ic:'🏛️', a:'<p>سازه‌های تولید هر ساعت کار می‌کنند: معدن طلا، تالار اعتبار، معدن سنگ الهی، باغ درخت، محراب‌های هوا/آب/آتش و <b>معدن سیاه‌نما</b>:</p><ul><li>ضریب تولید تو = نژاد + ماعت (مبارک ×۱٫۲ / ملعون ×۰٫۸) + تولید اضافهٔ Mystery + تاج (×۲) + برکت معبد (+۲٪ هر سطح).</li><li><b>سیاه‌نما نایاب‌ترین گنج امپراتوری است</b> — هر ۴۸ ساعت یکی در انبار می‌افتد (سقف ۱۰) و تاج‌های موجودیت، شمشیر سیاه‌نما و آیتم‌های افسانه‌ای با آن خریده می‌شود. قابل ارتقا نیست — راز کیمیاگری!</li><li>ارتقای بقیه تا سطح ۱۵: هزینه طلا + سنگ هر سطح ×۲.</li><li>برداشت کامل = +۲ امتیاز لیدربورد + ۵ XP.</li></ul>'},
-      {q:'دوئل فراعنه: قدرت، شمشیر، طلسم، غنیمت', ic:'⚔️', a:'<p>دوئل کلاسیک <b>۱۰ راندی</b> با حریف انتخابی — کول‌داون ندارد!</p><ul><li>قدرت پایه = ۱۰۰ + سطح × ۲۵، سپس ضریب نژاد (گرگینه ×۱٫۷ / خون‌آشام ×۱٫۵۲)، شب/روز (شب برای گرگینه +۳۰٪!)، ماعت، تاج (×۱٫۵) و سطح ۵۰ (×۲).</li><li>قبل از نبرد <b>شمشیر زرادخانه</b> (×۲ تا ×۱۵) و <b>حداکثر یک طلسم</b> انتخاب کن: قدرت ×۱٫۵، مرگ (+۲۵٪ کریتیکال)، پوست‌سنگی (دفاع حریف)، روح (نصف غنیمت نجات).</li><li>هر راند شانس کریتیکال ۱۰٪ (×۲٫۲) — انیمیشن راند به راند با جرقه و لرزش صفحه پخش می‌شود!</li><li>برنده: <b>۳۰٪ خزانهٔ بازنده</b> (طلا + سنگ) + ۵ امتیاز + ۵۰ XP. بازنده ۱۰ XP تجربه.</li><li>حریفِ سپر ابدیت‌دار کل غنیمت را نجات می‌دهد (سپر یک‌بارمصرف می‌سوزد).</li></ul><div class="fbox">💀 دوئل روسی مرگبار و شرط‌بندی، چالش زندهٔ دو نفره می‌خواهند — از داخل ربات با ریپلای «دوئل».</div>'},
-      {q:'جادوگر: موجودیت سوم', ic:'🧙', a:'<p><b>جادوگر</b> از سطح ۱۵ در کنار گرگینه و خون‌آشام قابل انتخاب است — انرژی و قدرت هر دو تا <b>۲۰۰٪</b>:</p><ul><li>فرمان «جادو» با ریپلای روی کاربر — عین آیین گاز گرفتن، ۶ اتفاق می‌سازد.</li><li>مصرف بر حسب موجودیتِ هدف: فرعونی ۰٫۲/۰٫۶ — خون‌آشام ۳۶٫۷/۵۹٫۸ — گرگینه ۳۳٫۹/۵۵٫۸ (+پلهٔ هر سطح).</li><li>قدرت هر دقیقه +۰٫۵٪ خودکار؛ انرژی فقط از فروشگاه ربات — دستهٔ «🧬 موجودیت» (پک انرژی ۵۰٪/۱۰۰٪).</li><li>غارت فرعونی: ۴٪ طلا + ۷٪ گندم + ۴٪ سنگ + ۵٪ چوب + جوایز الهی (طلا 2M-7M و...) — روی خون‌آشام/گرگینه هر سطح بالاتر = ۱٪ جایزهٔ بیشتر.</li></ul>'},
+      {q:'چطور موجودیت شوم؟ — گرگینه، خون‌آشام یا جادوگر', ic:'🧬', a:'<p>موجودیت‌ها فرماندهانِ مرگبار امپراتوری فراعنه‌اند — قدرت، شکار و اقتصادِ مخصوص خودشان را دارند.</p><ul><li>از سطح 30 در ربات، منوی موجودیت را باز کن و نژادت را <b>دائمی</b> انتخاب کن: <b>🐺 گرگینه</b> (نبرد و شکار قوی‌تر)، <b>🦇 خون‌آشام</b> (اقتصاد +20٪، شب‌ها مرگبار) یا از سطح 15 <b>🧙 جادوگر</b> (انرژی و قدرت تا 200٪).</li><li>انتخابِ موجودیت برمی‌گردد؟ هرگز — دائمی است، مثل تاج! 🗿</li></ul>'},
+      {q:'سازه‌های تولید و معدن سیاه‌نما', ic:'🏛️', a:'<p>سازه‌های تولید هر ساعت کار می‌کنند: معدن طلا، تالار اعتبار، معدن سنگ الهی، باغ درخت، محراب‌های هوا/آب/آتش و <b>معدن سیاه‌نما</b>:</p><ul><li>ضریب تولید تو = نژاد + ماعت (مبارک ×1٫2 / ملعون ×0٫8) + تولید اضافهٔ Mystery + تاج (×2) + برکت معبد (+2٪ هر سطح).</li><li><b>سیاه‌نما نایاب‌ترین گنج امپراتوری است</b> — هر 48 ساعت یکی در انبار می‌افتد (سقف 10) و تاج‌های موجودیت، شمشیر سیاه‌نما و آیتم‌های افسانه‌ای با آن خریده می‌شود. قابل ارتقا نیست — راز کیمیاگری!</li><li>ارتقای بقیه تا سطح 15: هزینه طلا + سنگ هر سطح ×2.</li><li>برداشت کامل = +2 امتیاز لیدربورد + 5 XP.</li></ul>'},
+      {q:'دوئل فراعنه: قدرت، شمشیر، طلسم، غنیمت', ic:'⚔️', a:'<p>دوئل کلاسیک <b>10 راندی</b> با حریف انتخابی — کول‌داون ندارد!</p><ul><li>قدرت پایه = 100 + سطح × 25، سپس ضریب نژاد (گرگینه ×1٫7 / خون‌آشام ×1٫52)، شب/روز (شب برای گرگینه +30٪!)، ماعت، تاج (×1٫5) و سطح 50 (×2).</li><li>قبل از نبرد <b>شمشیر زرادخانه</b> (×2 تا ×15) و <b>حداکثر یک طلسم</b> انتخاب کن: قدرت ×1٫5، مرگ (+25٪ کریتیکال)، پوست‌سنگی (دفاع حریف)، روح (نصف غنیمت نجات).</li><li>هر راند شانس کریتیکال 10٪ (×2٫2) — انیمیشن راند به راند با جرقه و لرزش صفحه پخش می‌شود!</li><li>برنده: <b>30٪ خزانهٔ بازنده</b> (طلا + سنگ) + 5 امتیاز + 50 XP. بازنده 10 XP تجربه.</li><li>حریفِ سپر ابدیت‌دار کل غنیمت را نجات می‌دهد (سپر یک‌بارمصرف می‌سوزد).</li></ul><div class="fbox">💀 دوئل روسی مرگبار و شرط‌بندی، چالش زندهٔ دو نفره می‌خواهند — از داخل ربات با ریپلای «دوئل».</div>'},
+      {q:'جادوگر: موجودیت سوم', ic:'🧙', a:'<p><b>جادوگر</b> از سطح 15 در کنار گرگینه و خون‌آشام قابل انتخاب است — انرژی و قدرت هر دو تا <b>200٪</b>:</p><ul><li>فرمان «جادو» با ریپلای روی کاربر — عین آیین گاز گرفتن، 6 اتفاق می‌سازد.</li><li>مصرف بر حسب موجودیتِ هدف: فرعونی 0٫2/0٫6 — خون‌آشام 36٫7/59٫8 — گرگینه 33٫9/55٫8 (+پلهٔ هر سطح).</li><li>قدرت هر دقیقه +0٫5٪ خودکار؛ انرژی فقط از فروشگاه ربات — دستهٔ «🧬 موجودیت» (پک انرژی 50٪/100٪).</li><li>غارت فرعونی: 4٪ طلا + 7٪ گندم + 4٪ سنگ + 5٪ چوب + جوایز الهی (طلا 2M-7M و...) — روی خون‌آشام/گرگینه هر سطح بالاتر = 1٪ جایزهٔ بیشتر.</li></ul>'},
       {q:'آیین پایان هفتهٔ سایه‌های نیل', ic:'🌙', a:'<p>پایان هر هفته (V178) آیین کامل برگزار می‌شود:</p><ul><li>اگر سایه‌ای تا آخر هفته لو نرفته باشد → <b>سایه‌ها پیروزند</b>: جایزهٔ بزرگ (طلا + سنگ الهی + اعتبار) + لقب ابدی «سایهٔ بی‌آلایش».</li><li>اگر همهٔ سایه‌ها شکار شوند → <b>امپراتوری پیروز است</b>: جشن + هدیه به همهٔ فراعنه.</li><li>اعلام رسمی هر دو حالت در گروه اصلی زده می‌شود — دیگر هیچ خلأئی نیست 🗿</li></ul>'},
-      {q:'آیین‌های معبد: دعا، قربانی و ماعت', ic:'🕯️', a:'<p>سه آیین روزانه:</p><ul><li><b>دعا</b> هر ۲۰ ساعت: پاداش تصادفی (تا ۸M طلا / ۵۰۰K سنگ / ۵K اعتبار) + ۲۰ XP.</li><li><b>قربانی</b>: ۱M طلا + ۲۰K سنگ = ۴۰ XP + شانس ۱۰٪ <b>مبارکی ماعت ۳ روزه</b>.</li><li><b>ترازوی ماعت</b> هر ۳۰ روز وزن‌کشی می‌شود: برد دوئل ۳+، شکار موفق ۲+، برد دادگاه ۸+؛ شکست‌ها و غیبت منفی. مبارک = تولید ×۱٫۲ و شکار خوش‌شانس‌تر؛ ملعون = ×۰٫۸ و شانس کمتر.</li></ul><p>اگر عضو معبد گروهی باشی، دعایت امتیاز لیدربورد هم می‌دهد.</p>'},
-      {q:'صعود، Mystery و تاج فراعنه', ic:'⬆️', a:'<p>صعود سه‌شرطی است: XP + طلا + سنگِ همان سطح را می‌سوزانی تا یک سطح بالا بروی (تا ۷۰).</p><ul><li>در <b>سطوح مرموز</b> جایزهٔ Mystery می‌گیری: قدرت تولید دائمی، شمشیر افسانه‌ای ۱۵ نبرده‌ای یا گنج سیاه‌نما/اعتبار.</li><li>سطح ۷۰ = <b>قدرت ×۲</b> دائمی و جعبهٔ تاج: تولید ×۲.</li><li>اولین فرعونی که به ۷۰ برسد (به‌جز خود فرعون اعظم) <b>تاج فراعنه</b> را بر سر می‌گذارد و XP بقیه ۱۰٪ می‌سوزد — رقابت باز است! 👑</li></ul>'},
-      {q:'شکار نژادها چطور است؟', ic:'🏹', a:'<p>شکار انفرادی هر ساعت یک بار (سه تا هفت دقیقه طول می‌کشد):</p><ul><li>شانس پایه ۵۵٪ + چشم آنوبیس +۱۵٪ + شب +۱۰٪ (روز −۱۰٪) + ماعت مبارک +۵٪.</li><li>خونِ شکار (از فروشگاه) موفقیت را قطعی می‌کند.</li><li>گرگینه: سنگ و درخت بیشتر — خون‌آشام: طلا و هوا بیشتر. پاداش‌ها با سطح بزرگ می‌شوند (×۰٫۲۵ هر سطح).</li></ul><p>وقتی در حال شکار هستی، نوار دویدن شبانه با خفاش و گرگ در صفحه اجرا می‌شود — شب یا روز بودن هم نشان داده می‌شود! 🌙</p>'}
+      {q:'آیین‌های معبد: دعا، قربانی و ماعت', ic:'🕯️', a:'<p>سه آیین روزانه:</p><ul><li><b>دعا</b> هر 20 ساعت: پاداش تصادفی (تا 8M طلا / 500K سنگ / 5K اعتبار) + 20 XP.</li><li><b>قربانی</b>: 1M طلا + 20K سنگ = 40 XP + شانس 10٪ <b>مبارکی ماعت 3 روزه</b>.</li><li><b>ترازوی ماعت</b> هر 30 روز وزن‌کشی می‌شود: برد دوئل 3+، شکار موفق 2+، برد دادگاه 8+؛ شکست‌ها و غیبت منفی. مبارک = تولید ×1٫2 و شکار خوش‌شانس‌تر؛ ملعون = ×0٫8 و شانس کمتر.</li></ul><p>اگر عضو معبد گروهی باشی، دعایت امتیاز لیدربورد هم می‌دهد.</p>'},
+      {q:'صعود، Mystery و تاج فراعنه', ic:'⬆️', a:'<p>صعود سه‌شرطی است: XP + طلا + سنگِ همان سطح را می‌سوزانی تا یک سطح بالا بروی (تا 70).</p><ul><li>در <b>سطوح مرموز</b> جایزهٔ Mystery می‌گیری: قدرت تولید دائمی، شمشیر افسانه‌ای 15 نبرده‌ای یا گنج سیاه‌نما/اعتبار.</li><li>سطح 70 = <b>قدرت ×2</b> دائمی و جعبهٔ تاج: تولید ×2.</li><li>اولین فرعونی که به 70 برسد (به‌جز خود فرعون اعظم) <b>تاج فراعنه</b> را بر سر می‌گذارد و XP بقیه 10٪ می‌سوزد — رقابت باز است! 👑</li></ul>'},
+      {q:'شکار نژادها چطور است؟', ic:'🏹', a:'<p>شکار انفرادی هر ساعت یک بار (سه تا هفت دقیقه طول می‌کشد):</p><ul><li>شانس پایه 55٪ + چشم آنوبیس +15٪ + شب +10٪ (روز −10٪) + ماعت مبارک +5٪.</li><li>خونِ شکار (از فروشگاه) موفقیت را قطعی می‌کند.</li><li>گرگینه: سنگ و درخت بیشتر — خون‌آشام: طلا و هوا بیشتر. پاداش‌ها با سطح بزرگ می‌شوند (×0٫25 هر سطح).</li></ul><p>وقتی در حال شکار هستی، نوار دویدن شبانه با خفاش و گرگ در صفحه اجرا می‌شود — شب یا روز بودن هم نشان داده می‌شود! 🌙</p>'}
     ]},
     {id:'wallet', title:'💼 کیف پول فراعنه', items:[
       {q:'ارزهای امپراتوری: طلا، سنگ، اعتبار، سیاه‌نما، درخت، هوا، آب، آتش', ic:'💎', a:'<p>اقتصاد امپراتوری هفت‌ارزه است:</p><table class="ftable"><tr><th>ارز</th><th>کاربرد</th></tr><tr><td>💰 طلا</td><td>ارتقای سازه‌ها، صعود، قربانی، فروشگاه</td></tr><tr><td>🪨 سنگ</td><td>ارتقا + صعود + قربانی</td></tr><tr><td>⭐ اعتبار</td><td>آیتم‌های کمیاب و رتبه‌بندی</td></tr><tr><td>💎 سیاه‌نما</td><td>نایاب‌ترین — تاج‌ها و شمشیر افسانه‌ای</td></tr><tr><td>🌳 درخت / 💨 هوا / 💧 آب / 🔥 آتش</td><td>منابع محراب‌ها برای پیشرفت‌های ویژه</td></tr></table><p>هر عدد را لمس کنی کپی می‌شود. همه‌چیزِ مالِ تو همین‌جاست، فرعون!</p>'}
     ]},
     {id:'trouble', title:'🛠 سؤالات و مشکلات رایج', items:[
-      {q:'نقشهٔ مصر — خانه‌ام را گم می‌کنم!', ic:'🗺️', a:'<p>نقشهٔ امپراتوری بزرگ است و قصرها فاصلهٔ واقعی دارند — هیچ‌وقت گم نمی‌شوی:</p><ul><li>دکمهٔ <b>🏠 زیر دکمه‌های زوم</b> — هر وقت بزنی، نقشه نرم برمی‌گردد به قصرِ خودت.</li><li>زوم با <b>پینچ، چرخ ماوس یا دکمه‌های ＋−</b> تا ۴٫۵ برابر؛ با کشیدنِ انگشت جابه‌جا شو.</li><li>حمله سه‌صفحه‌ای: اطلاعات دشمن ← ترتیب و تعداد لشکر (بنویس یا ± بزن) ← برنامهٔ کامل زمان‌ها و تأیید.</li><li>مارس، نبرد و بازگشت <b>بر اساس نوع و تعداد لشکرِ دو طرف</b> است: فیل کند و باشکوه، گرگ چون باد!</li><li>مسیرها <b>منحنی و فرعونی‌اند</b> و هیچ‌وقت از داخل قصرها رد نمی‌شوند.</li></ul>'},
+      {q:'نقشهٔ مصر — خانه‌ام را گم می‌کنم!', ic:'🗺️', a:'<p>نقشهٔ امپراتوری بزرگ است و قصرها فاصلهٔ واقعی دارند — هیچ‌وقت گم نمی‌شوی:</p><ul><li>دکمهٔ <b>🏠 زیر دکمه‌های زوم</b> — هر وقت بزنی، نقشه نرم برمی‌گردد به قصرِ خودت.</li><li>زوم با <b>پینچ، چرخ ماوس یا دکمه‌های ＋−</b> تا 4٫5 برابر؛ با کشیدنِ انگشت جابه‌جا شو.</li><li>حمله سه‌صفحه‌ای: اطلاعات دشمن ← ترتیب و تعداد لشکر (بنویس یا ± بزن) ← برنامهٔ کامل زمان‌ها و تأیید.</li><li>مارس، نبرد و بازگشت <b>بر اساس نوع و تعداد لشکرِ دو طرف</b> است: فیل کند و باشکوه، گرگ چون باد!</li><li>مسیرها <b>منحنی و فرعونی‌اند</b> و هیچ‌وقت از داخل قصرها رد نمی‌شوند.</li></ul>'},
       {q:'خرید نکرد / کم شد ولی چیزی نیامد!', ic:'💸', a:'<p>نگران نباش — همهٔ خریدها <b>تراکنش اتمی</b> هستند: یا هم پول کم می‌شود هم آیتم تحویل، یا هیچ‌کدام. اگر پیام خطا دیدی پول تو برنگشته چون اصلاً برداشته نشده.</p><ul><li>«طلا کافی نیست»: نیاز و موجودیت هر دو نوشته شده — برداشت کن یا بجنگ!</li><li>«آروم‌تر فرعون»: ضد اسپم چند ثانیه‌ای — کمی صبر کن.</li><li>خرید سپر: از خود ربات انجام بده (منطق وضعیت فعال).</li></ul>'},
-      {q:'کول‌داون‌ها و تایمرها', ic:'⏳', a:'<p>همهٔ کول‌داون‌ها از دیتابیس مشترک خوانده می‌شوند — از ربات انجام بدهی، در اپ همان تایمر را می‌بینی و برعکس:</p><table class="ftable"><tr><th>اقدام</th><th>کول‌داون</th></tr><tr><td>هدیهٔ معبد</td><td>۲۰ ساعت</td></tr><tr><td>دعای معبد</td><td>۲۰ ساعت</td></tr><tr><td>شکار نژاد</td><td>۱ ساعت</td></tr><tr><td>ضربه به باس جهانی</td><td>۳۰ دقیقه</td></tr><tr><td>حمله به باس شخصی</td><td>۶ ساعت (بعد از باخت)</td></tr><tr><td>دوئل</td><td>ندارد!</td></tr></table>'},
-      {q:'اپ بدون فیلترشکن باز نمی‌شود — چرا؟', ic:'🌐', a:'<p>معبد روی <b>تونل رایگان ابری</b> بالا می‌آید — بدون هیچ هزینه‌ای و دکمهٔ <b>PHARAOH</b> کنار ورودی متن چت همیشه مستقیم اپ را باز می‌کند. اگر لحظه‌ای لود نشد، چند ثانیه صبر کن یا اپ را ببند و باز کن — هر ری‌استارت بات، تونل تازه و دکمهٔ به‌روز می‌سازد. (اگر شبکهٔ شما کل تونل‌های ابری را محدود کرده باشد، یک بار با اینترنت موبایل امتحان کن.)</p>'},
+      {q:'کول‌داون‌ها و تایمرها', ic:'⏳', a:'<p>همهٔ کول‌داون‌ها از دیتابیس مشترک خوانده می‌شوند — از ربات انجام بدهی، در اپ همان تایمر را می‌بینی و برعکس:</p><table class="ftable"><tr><th>اقدام</th><th>کول‌داون</th></tr><tr><td>هدیهٔ معبد</td><td>20 ساعت</td></tr><tr><td>دعای معبد</td><td>20 ساعت</td></tr><tr><td>شکار نژاد</td><td>1 ساعت</td></tr><tr><td>ضربه به باس جهانی</td><td>30 دقیقه</td></tr><tr><td>حمله به باس شخصی</td><td>6 ساعت (بعد از باخت)</td></tr><tr><td>دوئل</td><td>ندارد!</td></tr></table>'},
+      {q:'اپ بدون فیلترشکن باز نمی‌شود — چرا؟', ic:'🌐', a:'<p>معبد روی <b>سرورهای امنِ بازی</b> بالا می‌آید و دکمهٔ <b>PHARAOH</b> کنار ورودی متنِ چت همیشه مستقیم اپ را باز می‌کند. اگر لحظه‌ای لود نشد، چند ثانیه صبر کن یا اپ را ببند و باز کن — گاهی ری‌استارتِ کوتاهِ سرور طبیعی است و دیتایِ تو محفوظ می‌ماند. (اگر شبکهٔ شما محدود کرده باشد، یک بار با اینترنت موبایل امتحان کن.)</p>'},
       {q:'استیکر و ویدئو هم در معبد هست؟', ic:'🎬', a:'<p>بله! زیرساخت استیکر از همین نسخه فعال است: اگر فایل استیکر <code>webp</code> با نام درست در پوشهٔ عکس‌های معبد بگذاریم، همان لحظه در نتیجهٔ نبردها، دوئل‌ها، شکارها، دزدی و خریدها نمایش داده می‌شود (مثل استیکرهای خود ربات).</p><p>ویدئو هم قابل پخش است — پلیر HTML5 داخل تلگرام کار می‌کند (کم‌صدا و inline). قرار است انیمیشن‌های نبردِ دست‌ساز مالک این‌جا پخش شوند! 🎬</p>'},
       {q:'عددها انگلیسی‌اند / قالب عجیب است', ic:'🔢', a:'<p>عددها برای خوانایی با پسوند K (هزار)، M (میلیون) و B (میلیارد) خلاصه می‌شوند — مثلاً 2.5M یعنی دو و نیم میلیون. این سبک بین همهٔ بازیکنان یکسان است تا مقایسه راحت باشد. عدد کامل را می‌خواهی؟ در کیف پول روی عدد بزن تا کپی شود.</p>'}
     ]},
     {id:'rules', title:'⚖️ قوانین امپراتوری', items:[
-      {q:'قوانین طلایی فراعنه', ic:'📜', a:'<ul><li><b>احترام متقابل</b> — توهین، فحش و تهدید = زندان معبد.</li><li><b>بدون کلاهبرداری</b> — اکانت دوم، سوءاستفاده از باگ یا ابزار خودکار = انجماد کامل دارایی‌ها.</li><li><b>دادگاه</b> — هر اختلافی ریپلای + کلمهٔ «دادگاه» حل می‌شود؛ محکوم جریمهٔ سنگین می‌دهد.</li><li><b>معاملهٔ بی‌ضمانت ممنوع</b> — طلا قرض بدهی؟ کاغذش در بانک است.</li></ul><p>قانون کامل در دکمهٔ «قوانین» ربات است. قضات از میان فراعنهٔ سطح ۲۰+ قرعه‌کشی می‌شوند و رأیِ ماعت بر همه حاکم است.</p>'},
+      {q:'قوانین طلایی فراعنه', ic:'📜', a:'<ul><li><b>احترام متقابل</b> — توهین، فحش و تهدید = زندان معبد.</li><li><b>بدون کلاهبرداری</b> — اکانت دوم، سوءاستفاده از باگ یا ابزار خودکار = انجماد کامل دارایی‌ها.</li><li><b>دادگاه</b> — هر اختلافی ریپلای + کلمهٔ «دادگاه» حل می‌شود؛ محکوم جریمهٔ سنگین می‌دهد.</li><li><b>معاملهٔ بی‌ضمانت ممنوع</b> — طلا قرض بدهی؟ کاغذش در بانک است.</li></ul><p>قانون کامل در دکمهٔ «قوانین» ربات است. قضات از میان فراعنهٔ سطح 20+ قرعه‌کشی می‌شوند و رأیِ ماعت بر همه حاکم است.</p>'},
       {q:'زندان، انجماد و آزادی', ic:'⛓', a:'<p>مجرمان در زندان معبد حبس می‌شوند: در زندان <b>نبرد و خرید نمی‌توانی</b> بکنی؛ انجماد کل حساب را فریز می‌کند. آزادی با پرداخت وثیقه (از پنل ربات) یا حکم دادگاه است. اگر در اپ پیام «تو در زندان/انجمادی» دیدی یعنی همین — به فرعون اعظم یا دادگاه مراجعه کن.</p>'}
     ]}
   ];
@@ -2237,7 +2237,7 @@ var FAQ = [
   // ═════════════════════ V162: پیشنهادهای مالک — ماژول کامل ═════════════════════
   var profGift = null;
 
-  // ───── پیشنهاد ۲۶: سه تم — روشن / تیره / شب آنوبیس ─────
+  // ───── پیشنهاد 26: سه تم — روشن / تیره / شب آنوبیس ─────
   var THEMES = [
     {k:'',            ic:'🌙', n:'شب مصر'},
     {k:'theme-day',   ic:'☀️', n:'روز مصر'},
@@ -2278,7 +2278,7 @@ var FAQ = [
     try{ stMark && stMark(); }catch(e){}
   }
 
-  // ───── V183: تنظیمات (بند ۳ — فرمان مالک) ─────
+  // ───── V183: تنظیمات (بند 3 — فرمان مالک) ─────
   function stMark(){
     try{
       var cur = document.body.className || '';
@@ -2328,7 +2328,7 @@ var FAQ = [
     if(stb) stb.addEventListener('click', openBot);
   })();
 
-  // ───── پیشنهاد ۳۰: انیمیشن ورود سینمایی (۱٫۵ ثانیه) ─────
+  // ───── پیشنهاد 30: انیمیشن ورود سینمایی (1٫5 ثانیه) ─────
   function startCinema(){
     var nm = $('uname') ? $('uname').textContent : 'فرعون';
     var c=document.createElement('div'); c.id='cinema';
@@ -2343,7 +2343,7 @@ var FAQ = [
     setTimeout(off, 1500);
   }
 
-  // ───── پیشنهاد ۳۲: کتیبهٔ رویدادها ─────
+  // ───── پیشنهاد 32: کتیبهٔ رویدادها ─────
   function loadTicker(){
     api('/api/ticker', function(j){
       var items=(j&&j.ticker&&j.ticker.items)||[];
@@ -2358,7 +2358,7 @@ var FAQ = [
     });
   }
 
-  // ───── ابزار اسپارک‌لاین (پیشنهاد ۲۹) ─────
+  // ───── ابزار اسپارک‌لاین (پیشنهاد 29) ─────
   function drawSpark(cv, vals, color){
     if(!cv) return;
     var ctx=cv.getContext('2d');
@@ -2411,7 +2411,7 @@ var FAQ = [
     var lx = m.level_xp||0;
     var need = Math.max(1000, (m.player_level||1)*5000);
     $('mp-xp').style.width = Math.min(100, Math.round(lx*100/need))+'%';
-    // پیشخوان آمار — پیشنهاد ۲۹
+    // پیشخوان آمار — پیشنهاد 29
     api('/api/stats', function(j){
       var st=(j&&j.stats)||{};
       var days=st.days||[];
@@ -2430,7 +2430,7 @@ var FAQ = [
     loadPetsView();
   }
 
-  // تکامل حیوان خانگی — پیشنهاد ۶ (از لیست اول: رشد و تغذیه)
+  // تکامل حیوان خانگی — پیشنهاد 6 (از لیست اول: رشد و تغذیه)
   function loadPetsView(){
     var box=$('mp-pets');
     api('/api/pets', function(j){
@@ -2468,13 +2468,13 @@ var FAQ = [
     });
   }
 
-  // ───── ساخت — آینهٔ ربات (سطح ۱۲+) ─────
+  // ───── ساخت — آینهٔ ربات (سطح 12+) ─────
   function loadCraft(){
     var box=$('cr-box');
     api('/api/craft', function(j){
       var c=(j&&j.craft)||{};
       if(c.level < (c.need_level||12)){
-        box.innerHTML='<div class="fbox">🔒 کارگاه فرعون در <b>سطح ۱۲</b> باز می‌شود — تو سطح '+fmt(c.level)+' هستی. '+fmt((c.need_level||12)-c.level)+' سطح مانده!</div>';
+        box.innerHTML='<div class="fbox">🔒 کارگاه فرعون در <b>سطح 12</b> باز می‌شود — تو سطح '+fmt(c.level)+' هستی. '+fmt((c.need_level||12)-c.level)+' سطح مانده!</div>';
         return;
       }
       var inv=c.inventory||{}; var bal=c.balance||{};
@@ -2497,7 +2497,7 @@ var FAQ = [
             loadCraft();
           }, {recipe:k}, function(e){
             if(e&&e.error==='no_resource') toast('❌ منابع کافی نیست');
-            else if(e&&e.error==='level') toast('🔒 سطح ۱۲ لازم است');
+            else if(e&&e.error==='level') toast('🔒 سطح 12 لازم است');
             else toast('❌ نشد');
           });
         });
@@ -2516,7 +2516,7 @@ var FAQ = [
   }
 
 
-  // ───── نقشهٔ تعاملی امپراتوری — پیشنهاد ۲۳ ─────
+  // ───── نقشهٔ تعاملی امپراتوری — پیشنهاد 23 ─────
   var MAP_PINS = {
     mortal: [
       {x:200,y:120,ic:'🏛',t:'معبد (خانه)',pg:'pg-home'},
@@ -2564,7 +2564,7 @@ var FAQ = [
     });
   }
 
-  // ───── پیام‌رسان قبیله + تابلوی اعلانات — پیشنهاد ۱۳ ─────
+  // ───── پیام‌رسان قبیله + تابلوی اعلانات — پیشنهاد 13 ─────
   var chatTimer=null;
   function loadClanChat(){
     clearInterval(chatTimer);
@@ -2598,7 +2598,7 @@ var FAQ = [
     var inp=$('cl-msg-in'); var v=(inp.value||'').trim();
     if(!v) return;
     api('/api/clan_chat_post', function(j){ haptic('light'); inp.value=''; renderClanChat(); }, {text:v},
-      function(e){ if(e&&e.error==='rate') toast('⏳ آروم‌تر — ۳ ثانیه بین پیام'); else if(e&&e.error==='no_clan') toast('🏰 قبیله نداری'); else toast('❌ نشد'); });
+      function(e){ if(e&&e.error==='rate') toast('⏳ آروم‌تر — 3 ثانیه بین پیام'); else if(e&&e.error==='no_clan') toast('🏰 قبیله نداری'); else toast('❌ نشد'); });
   });
   $('cl-board-go').addEventListener('click', function(){
     var inp=$('cl-board-in'); var v=(inp.value||'').trim();
@@ -2607,7 +2607,7 @@ var FAQ = [
       function(e){ if(e&&e.error==='not_leader') toast('👑 فقط رهبر قبیله'); else toast('❌ نشد'); });
   });
 
-  // ───── کارت بانکی فرعونی SVG — پیشنهاد ۱۳ ─────
+  // ───── کارت بانکی فرعونی SVG — پیشنهاد 13 ─────
   function bankCardSVG(name, uid, lvl, clanTag){
     var masked = 'PH-••••-'+String(uid).slice(-4);
     var tag = clanTag ? ('['+esc(clanTag)+']') : '';
@@ -2660,7 +2660,7 @@ var FAQ = [
     });
   }
 
-  // ───── دعوت‌نامهٔ دوئل با مهر فرعون — پیشنهاد ۶ ─────
+  // ───── دعوت‌نامهٔ دوئل با مهر فرعون — پیشنهاد 6 ─────
   function loadGoldChart(){
     api('/api/goldchart', function(j){
       var c=(j&&j.chart)||{};
@@ -2671,7 +2671,7 @@ var FAQ = [
       var days=c.days||[];
       adv.innerHTML='<div class="fbox">'+(amap[c.advice]||amap.calm)
         +((c.avg_inflation!==null&&c.avg_inflation!==undefined)?(' · تورم امروز بازار: <b>'+fmt(Math.round(c.avg_inflation))+'٪</b>'):'')
-        +(days.length<2?'<br>🕰 تاریخچهٔ واقعی ۳۰ روزه از امروز ثبت می‌شود — فردا اولین نقطهٔ نمودار را می‌بینی!':'')+'</div>';
+        +(days.length<2?'<br>🕰 تاریخچهٔ واقعی 30 روزه از امروز ثبت می‌شود — فردا اولین نقطهٔ نمودار را می‌بینی!':'')+'</div>';
       // چارت شاخص ارزش طلا = 100/(1+infl/100)
       var cv=$('fx-chart'); var ctx=cv.getContext('2d');
       var vals=days.map(function(d){ return 100/(1+((d.avg_inflation||0)/100)); });
@@ -2836,7 +2836,7 @@ var FAQ = [
     ctx.save(); ctx.globalAlpha=.10; ctx.strokeStyle='#ffd97a';
     var st=120*MAP3.zoom;
     if(st>26){
-      // V190 بهینه: همهٔ خطوط شبکه در یک مسیر (یک stroke به‌جای ~۶۰)
+      // V190 بهینه: همهٔ خطوط شبکه در یک مسیر (یک stroke به‌جای ~60)
       ctx.beginPath();
       for(var x=(MAP3.ox%st);x<W;x+=st){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
       for(var y=(MAP3.oy%st);y<H;y+=st){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
@@ -2963,7 +2963,7 @@ var FAQ = [
 
   function fmtShort(n){ n=+n||0; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return ''+n; }
 
-  // ═══ زوم قوی ۰٫۵ تا ۴٫۵ + پن + خانه ═══
+  // ═══ زوم قوی 0٫5 تا 4٫5 + پن + خانه ═══
   function clampView(){
     if(!MAPD) return;
     var cv=$('mapCv'), W=cv.width, H=cv.height, WW=MAPD.size[0], WH=MAPD.size[1];
@@ -3064,19 +3064,19 @@ var FAQ = [
       +'<div class="mp-row"><span>خزانهٔ او</span><b>'+fmt(c.gold||0)+' 🪙</b></div>'
       +'<div class="mp-row"><span>لشکرِ مدافع</span><b>'+(c.army?Object.keys(c.army).map(function(q){return WAR_EM[q]+'×'+c.army[q];}).join(' ')||'—':'—')+'</b></div>'
       +'<div class="mp-row"><span>مسافت</span><b>'+distM+' متر فرعونی</b></div>'
-      +'<div class="mp-hint">页 ۱ از ۳ — مارس با کندترین واحدِ لشکر می‌رود؛ گرگ‌ها شبحِ صحرا هستند!</div>';
+      +'<div class="mp-hint">页 1 از 3 — مارس با کندترین واحدِ لشکر می‌رود؛ گرگ‌ها شبحِ صحرا هستند!</div>';
     } else if(PREP.step===2){
       h='<div class="mp-t">🪖 ارتش مهاجم — بنویس یا +/- بزن</div>';
       ['soldier','priest','elephant','wolf'].forEach(function(q){
         var have=my[q]||0;
         h+='<div class="mp-row mp-unit"><span class="mp-lb">'+WAR_EM[q]+' '+WAR_FA[q]+' <i>(داری: '+have+')</i></span>'
-        +'<span class="mp-step"><button data-u="'+q+'" data-d="-25">−۲۵</button><button data-u="'+q+'" data-d="-5">−۵</button>'
+        +'<span class="mp-step"><button data-u="'+q+'" data-d="-25">−25</button><button data-u="'+q+'" data-d="-5">−5</button>'
         +'<input type="number" inputmode="numeric" min="0" max="'+have+'" value="'+(PREP.comp[q]||0)+'" data-in="'+q+'" class="mp-in">'
-        +'<button data-u="'+q+'" data-d="5">+۵</button><button data-u="'+q+'" data-d="25">+۲۵</button>'
+        +'<button data-u="'+q+'" data-d="5">+5</button><button data-u="'+q+'" data-d="25">+25</button>'
         +'<button data-u="'+q+'" data-all="1" class="mp-all">همه</button></span></div>';
       });
       h+='<div class="mp-row"><span>قدرت کل مهاجم</span><b>'+pw+' ⚡</b></div>'
-      +'<div class="mp-hint">页 ۲ از ۳ — تعداد را خودت تایپ کن یا +/- بزن؛ «همه» کل لشکرِ این نوع را می‌فرستد 🗿</div>';
+      +'<div class="mp-hint">页 2 از 3 — تعداد را خودت تایپ کن یا +/- بزن؛ «همه» کل لشکرِ این نوع را می‌فرستد 🗿</div>';
     } else {
       var T=warTimes(distPx, PREP.comp, c.army);
       h='<div class="mp-t">📋 برنامهٔ حمله — تأیید نهایی</div>'
@@ -3086,9 +3086,9 @@ var FAQ = [
       +'<div class="mp-row"><span>⏱ مارس</span><b>'+fmtDur(T.travel)+'</b></div>'
       +'<div class="mp-row"><span>⚔️ نبرد</span><b>'+fmtDur(T.battle)+' — تک‌تکِ واحدهای دو طرف!</b></div>'
       +'<div class="mp-row"><span>🏳️ بازگشت</span><b>'+fmtDur(T.ret)+'</b></div>'
-      +'<div class="mp-row"><span>غنیمت پیروزی (۹٪)</span><b>'+fmt(Math.round((c.gold||0)*0.09))+' 🪙 + منابع</b></div>'
-      +'<div class="mp-row"><span>در صورت شکست</span><b>۵٪ دارایی تو به مدافع می‌رسد!</b></div>'
-      +'<div class="mp-hint">页 ۳ از ۳ — لشکرِ اعزامی از قلعه خارج می‌شود؛ بازماندگان در همان مسیرِ منحنی برمی‌گردند 🗿</div>';
+      +'<div class="mp-row"><span>غنیمت پیروزی (9٪)</span><b>'+fmt(Math.round((c.gold||0)*0.09))+' 🪙 + منابع</b></div>'
+      +'<div class="mp-row"><span>در صورت شکست</span><b>5٪ دارایی تو به مدافع می‌رسد!</b></div>'
+      +'<div class="mp-hint">页 3 از 3 — لشکرِ اعزامی از قلعه خارج می‌شود؛ بازماندگان در همان مسیرِ منحنی برمی‌گردند 🗿</div>';
     }
     var btns = PREP.step<3 ? '<button class="bigbtn" id="mpNext">ادامه ›</button>'
       : '<button class="bigbtn" id="mpGo">⚔️ حمله! — تأیید نهایی</button>';
@@ -3144,7 +3144,7 @@ var FAQ = [
         if(!j.ok) return;
         (j.resolved||[]).forEach(function(r){
           if(r.won) toast('🏛 پیروزی! غنیمت: '+fmt((r.result&&r.result.loot&&r.result.loot.gold)||0)+' طلا — لشکر در بازگشت!');
-          else toast('💀 شکست! ۵٪ دارایی به مدافع رفت — بازماندگان برمی‌گردند…');
+          else toast('💀 شکست! 5٪ دارایی به مدافع رفت — بازماندگان برمی‌گردند…');
           renderWarCine(r);
         });
         MAP3.att=(j.attacks||[]);
@@ -3162,7 +3162,7 @@ var FAQ = [
     el.style.display='flex';
     el.innerHTML='<div class="cine '+(r.won?'win':'lose')+'">'
     +(r.won?'🏛 <b>پیروزی فرعونی!</b>':'💀 <b>شکست!</b>')
-    +'<div class="cine-loot">'+(r.won?'+۹٪ غنیمت مدافع':'−۵٪ دارایی تو به مدافع')+'</div>'
+    +'<div class="cine-loot">'+(r.won?'+9٪ غنیمت مدافع':'−5٪ دارایی تو به مدافع')+'</div>'
     +'<div class="cine-row">🪙 '+fmt((res.loot||{}).gold||0)+' · 🌾 '+fmt((res.loot||{}).wheat||0)+' · 🪨 '+fmt((res.loot||{}).stone||0)+' · 🪵 '+fmt((res.loot||{}).wood||0)+'</div>'
     +'<div class="cine-row">⚔️ قدرت: '+fmt(res.att_power||0)+' ضد '+fmt(res.def_power||0)+' — شانسِ واقعی: '+Math.round((res.win_chance||0)*100)+'٪</div>'
     +'<button class="bigbtn dark" onclick="this.closest(\'#mapCine\').style.display=\'none\'">🏛 آمادن!</button></div>';
@@ -3170,8 +3170,8 @@ var FAQ = [
   }
 
   (function(){
-    // V190 بهینه: فقط وقتی انیمیشن فعال است (کشیدن/جنگ روی نقشه) هر ۵۰ms رسم می‌کنیم؛
-    // نقشهٔ بیکار = صفر فریم (قبلاً ۶۰ فریم بی‌دلیل!) — رویدادها خودشان مستقیم رسم می‌کنند
+    // V190 بهینه: فقط وقتی انیمیشن فعال است (کشیدن/جنگ روی نقشه) هر 50ms رسم می‌کنیم؛
+    // نقشهٔ بیکار = صفر فریم (قبلاً 60 فریم بی‌دلیل!) — رویدادها خودشان مستقیم رسم می‌کنند
     var _lastDraw=0;
     function f(){ var pg=$('pg-map');
       if(pg && pg.classList.contains('on') && MAPD && !document.hidden){
