@@ -16,6 +16,12 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "pharaoh_empire.db")
 
 AUTO_DELETE_SECONDS = 120
 QUIZ_DELETE_SECONDS = 30
+# V197: سیستمِ معرفی (Referral)
+BOT_USERNAME = "Pharaohsofegbot"
+REF_REWARD_GOLD_REFERRER = 5000
+REF_REWARD_GOLD_INVITED = 2000
+REF_REWARD_XP_REFERRER = 100
+
 # V124-FIX: قبلاً ۶۰۰ بود ولی کامنت میگفت هر ۲۰ دقیقه؛ بیرون از این فایل هیچ‌کس
 # استفاده‌اش نمی‌کرد (زمان واقعی در bot.py هاردکد ۷۲۰۰ بود). الان با واقعیت هماهنگ شد.
 QUIZ_INTERVAL_SECONDS = 7200
