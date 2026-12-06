@@ -119,7 +119,7 @@ async def cmd_will_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
             # V106: شبکه 2×2
             pwd_btn = IKB("🔑 تغییر رمز", "will_change_pwd", COLOR_BLUE) if not will["is_public"] \
-                else IKB("🔒 تبدیل به خصوصی", "will_write", COLOR_BLUE)
+                else IKB("🔒 تبدیل به خصوصی", "will_convert_private", COLOR_BLUE)  # V195: بدونِ بازنویسی
             kb = KB([
                 [IKB("👁️ وصیت من", "will_view_own", COLOR_GREEN),
                  IKB("✏️ ویرایش وصیت", "will_write", COLOR_YELLOW)],
@@ -255,6 +255,38 @@ async def will_set_public(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         logger.error(f"will_set_public error: {e}", exc_info=True)
 
 
+async def will_convert_private(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V195: تبدیلِ وصیتِ عمومیِ موجود به خصوصی — بدونِ بازنویسیِ متن"""
+    q = update.callback_query
+    try:
+        user_id = q.from_user.id
+        db = await get_db()
+        will = await get_will(db, user_id)
+        await db.close()
+        if not will:
+            await q.answer("اول وصیتی بنویس!", show_alert=True)
+            return
+        from handlers.admin import ADMIN_OPS
+        ADMIN_OPS[user_id] = {
+            "action": "will_password",
+            "content": will["content"],
+            "time": datetime.now(timezone.utc).isoformat(),
+        }
+        await q.answer()
+        text = (
+            "🔑 <b>تبدیلِ وصیت به خصوصی</b>\n\n"
+            "متنِ فعلی حفظ می‌شود — فقط یک رمز بگذار:\n"
+            "🔒 لطفاً یک رمز 4 تا 20 کاراکتری بفرست:\n\n"
+            "⚠️ رمز رو فراموش نکن! قابل بازیابی نیست!\n"
+            "⏰ 10 دقیقه فرصت داری!"
+        )
+        kb = KB([[IKB("❌ انصراف", "will_menu", COLOR_RED)]])
+        await safe_edit_or_reply(q, text, kb)
+        _schedule_password_timeout(ctx, user_id, "will_password")
+    except Exception as e:
+        logger.error(f"will_convert_private error: {e}", exc_info=True)
+
+
 async def will_set_private(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """تنظیم وصیت به صورت خصوصی - درخواست رمز"""
     q = update.callback_query
@@ -270,7 +302,7 @@ async def will_set_private(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "🔑 <b>تنظیم رمز وصیت</b>\n\n"
             "🔒 لطفاً یک رمز 4 تا 20 کاراکتری بفرست:\n\n"
             "⚠️ <b>هشدار:</b> رمز رو فراموش نکن! قابل بازیابی نیست!\n"
-            "⏰ 1 دقیقه فرصت داری!"
+            "⏰ 10 دقیقه فرصت داری!"
         )
         kb = KB([
             [IKB("❌ انصراف", "will_menu", COLOR_RED)],
@@ -339,7 +371,7 @@ async def will_view_own(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             text = (
                 "🔒 <b>وصیت خصوصی</b>\n\n"
                 "🔑 لطفاً رمز وصیتت رو بفرست:\n"
-                "⏰ 1 دقیقه فرصت داری!"
+                "⏰ 10 دقیقه فرصت داری!"
             )
             kb = KB([
                 [IKB("❌ انصراف", "will_menu", COLOR_RED)],
@@ -415,7 +447,7 @@ async def will_view_other(update: Update, ctx: ContextTypes.DEFAULT_TYPE, target
             _prompt_msg = await update.message.reply_text(
                 f"🔒 <b>وصیت خصوصی {esc(target.get('first_name', 'کاربر'))}</b>\n\n"
                 f"🔑 لطفاً رمز وصیت رو همینجا بفرست:\n"
-                f"⏰ 1 دقیقه فرصت داری!\n"
+                f"⏰ 10 دقیقه فرصت داری!\n"
                 f"💡 اگه رمز درست باشه، وصیت همینجا نمایش داده می‌شه!",
                 parse_mode="HTML"
             )
@@ -507,7 +539,7 @@ async def will_change_pwd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         text = (
             "🔑 <b>تغییر رمز وصیت</b>\n\n"
             "🔐 لطفاً رمز فعلی رو بفرست:\n"
-            "⏰ 1 دقیقه فرصت داری!"
+            "⏰ 10 دقیقه فرصت داری!"
         )
         kb = KB([
             [IKB("❌ انصراف", "will_menu", COLOR_RED)],
@@ -546,7 +578,7 @@ async def will_change_pwd_old_received(update: Update, ctx: ContextTypes.DEFAULT
         await update.message.reply_text(
             "✅ رمز فعلی تأیید شد!\n\n"
             "🔑 حالا رمز جدید رو بفرست (4 تا 20 کاراکتر):\n"
-            "⏰ 1 دقیقه فرصت داری!",
+            "⏰ 10 دقیقه فرصت داری!",
             parse_mode="HTML"
         )
         _schedule_password_timeout(ctx, user.id, "will_change_pwd_new")
@@ -689,7 +721,7 @@ async def _show_will_message(update, will, owner_name="نامشخص"):
 # ==================== مدیریت تایم‌اوت رمز ====================
 
 def _schedule_password_timeout(ctx, user_id, prompt_type):
-    """زمان‌بندی تایم‌اوت 1 دقیقه برای وارد کردن رمز"""
+    """زمان‌بندی تایم‌اوت ۱۰ دقیقه‌ای برای وارد کردن رمز (V195)"""
     try:
         # لغو تایم‌اوت قبلی اگر وجود داشت
         _cancel_password_timeout(user_id)
@@ -703,7 +735,7 @@ def _schedule_password_timeout(ctx, user_id, prompt_type):
         if hasattr(ctx, 'job_queue') and ctx.job_queue:
             ctx.job_queue.run_once(
                 _password_timeout_job,
-                when=60,  # 1 دقیقه
+                when=600,  # V195: ۱۰ دقیقه — ۶۰ ثانیه خیلی کم بود و «خصوصی‌کردن» می‌شکست
                 data={"user_id": user_id},
                 name=job_name
             )
