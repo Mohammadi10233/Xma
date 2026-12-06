@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🏛 معبد فرعون — امپراتوری فراعنه</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="telegram-web-app.js"></script>
 <style>
   @font-face{font-family:'Vazirmatn';font-style:normal;font-weight:400;src:url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Regular.woff2') format('woff2');font-display:swap}
   @font-face{font-family:'Vazirmatn';font-style:normal;font-weight:700;src:url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Bold.woff2') format('woff2');font-display:swap}
@@ -1006,7 +1006,30 @@ body{padding-top:26px}
   var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) { try{ tg.ready(); tg.expand(); tg.setHeaderColor('#0c0a07'); tg.setBackgroundColor('#0c0a07'); }catch(e){} }
   var $ = function(id){ return document.getElementById(id); };
+  // V194.5 — تشخیصِ محیطِ تلگرام حتی وقتی SDK دیر می‌رسد یا کلاینت fork است:
+  // تلگرام داده‌های امضاشده را همیشه در location.hash می‌گذارد (tgWebAppData=...)
+  // پس بدونِ SDK هم می‌شود initData واقعی را خواند — همان امضای رسمیِ HMAC
+  function _hashParam(k){
+    try{
+      var h = location.hash.replace(/^#/,'');
+      var m = h.match(new RegExp('(^|&)'+k+'=([^&]*)'));
+      return m ? decodeURIComponent(m[2].replace(/\+/g,' ')) : null;
+    }catch(e){ return null; }
+  }
+  var _hashInitData = null;
+  try{ _hashInitData = _hashParam('tgWebAppData'); }catch(e){ _hashInitData = null; }
+  var INSIDE_TG = !!(_hashInitData
+                    || window.TelegramWebviewProxy
+                    || (tg && tg.platform && tg.platform !== 'unknown')
+                    || (window.Telegram && window.Telegram.WebApp)
+                    || (navigator.userAgent && /Telegram/i.test(navigator.userAgent)));
   var ud = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+  if(!ud && _hashInitData){
+    try{
+      var _um = _hashInitData.match(/(?:^|&)user=([^&]+)/);
+      if(_um){ ud = JSON.parse(decodeURIComponent(_um[1])); }
+    }catch(e){ ud = null; }
+  }
   var name = ud && (ud.first_name || ud.username) ? (ud.first_name || ud.username) : 'مهمان';
   $('uname').textContent = name; $('uname2').textContent = name;
   $('uav').textContent = (name || 'ف').trim().charAt(0);
@@ -1216,10 +1239,31 @@ body{padding-top:26px}
   // خالی = همان دامنهٔ فعلی (تونل). روی GitHub Pages مقدار را به URL تونل ست کن:
   // یعنی: یک خطِ کوچکِ جاوااسکریپت (window.API_BASE='https://آدرس-تونل') قبل از فایل اصلی
   var API_BASE = (window.API_BASE || '');
+  function getInitData(){
+    if(tg && tg.initData) return tg.initData;
+    if(_hashInitData) return _hashInitData;
+    var q=null; try{ q=(location.search.match(/[?&]initData=([^&]+)/)||[])[1]; if(q) q=decodeURIComponent(q); }catch(e){}
+    return q;
+  }
   function api(path, cb, extra, errcb){
-    var _qd=null; try{ _qd=(location.search.match(/[?&]initData=([^&]+)/)||[])[1]; if(_qd) _qd=decodeURIComponent(_qd); }catch(e){}
-    var _id=(tg&&tg.initData)||_qd;
-    if(!_id){ setConn(false,'خارج از تلگرام باز شده'); if(errcb) errcb({}); return; }
+    var _id = getInitData();
+    if(!_id){
+      // V194.5: اگر واقعاً داخل تلگرامیم ولی امضا هنوز نرسیده — صبورانه چند بار تلاش می‌کنیم
+      if(INSIDE_TG){
+        var _tries = (api._r = (api._r||0)+1);
+        if(_tries <= 8){
+          setConn(false,'در حال دریافتِ امضای امن از تلگرام… ('+_tries+')');
+          setTimeout(function(){ api(path, cb, extra, errcb); }, 900);
+          return;
+        }
+        setConn(false,'امضای امن از تلگرام نیامد ⚠️ — اپ را ببند و دوباره باز کن');
+      } else {
+        setConn(false,'خارج از تلگرام باز شده');
+      }
+      if(errcb) errcb({});
+      return;
+    }
+    api._r = 0;
     var body = {initData: _id};
     if(extra){ for(var k in extra){ body[k]=extra[k]; } }
     fetch(API_BASE+path, {method:'POST', headers:{'Content-Type':'application/json'},
@@ -1250,7 +1294,7 @@ body{padding-top:26px}
         .then(function(r){ return r.json(); })
         .then(function(j){
           if(j && j.ok){ clearInterval(_healthTimer); _healthTimer=null;
-            if(tg && tg.initData) setConn(true,'اتصال امن تأیید شد ✅'); }
+            if(getInitData()) setConn(true,'اتصال امن تأیید شد ✅'); }
         })
         .catch(function(){});
     }, 4000);
@@ -2096,7 +2140,7 @@ var FAQ = [
       {q:'فروشگاه معبد: تخفیف‌ها و خرید واقعی', ic:'🛒', a:'<p>فروشگاه اپ آینهٔ کامل فروشگاه ربات است با <b>عکس اختصاصی هر آیتم</b>:</p><ul><li>قیمت‌ها با تورم و تخفیف‌های فعالِ ربات همگام‌اند — درصد تخفیف زنده نمایش داده می‌شود.</li><li>خرید ۱ یا ۱۰ — پول مستقیم از کیف فرعونی کم می‌شود و آیتم فوراً تحویل می‌شود.</li><li>شمشیرها به شمارش شمشیر اضافه می‌شوند (سوخت نبرد)، حیوانات به حیوانات مقدس، آیتم‌های ارتشی به لشکر.</li><li>سپرها فقط از ربات به‌فروش می‌رسند چون منطق وضعیت فعال دارند.</li></ul><p>وقتی شمشیر می‌خری، انیمیشن آهنگری با جرقه می‌بینی — آهن تازه آبدیدگی شد! 🔥</p>'},
       {q:'هدیهٔ روزانهٔ معبد چیست؟', ic:'🎁', a:'<p>هر <b>۲۰ ساعت</b> می‌توانی از بنر هدیه در خانهٔ معبد یک بستهٔ کامل بگیری: <b>۵٬۰۰۰ طلا + ۵۰۰ گندم + ۲۰۰ سنگ + ۵۰ اعتبار</b>.</p><ul><li>وقتی آماده باشد، بنر با درخشش طلایی می‌درخشد و شمارش معکوس تا هدیهٔ بعدی زنده‌است.</li><li>هدیه در سراسر امپراتوری فراعنه معنا دارد — بنر فقط وقتی می‌درخشد که آماده باشد.</li><li>کول‌داون از دیتابیس مشترک خوانده می‌شود — از ربات بگیری، در اپ هم همان تایمر را می‌بینی.</li></ul>'},
       {q:'لیدربورد ۳۰ روزه چطور امتیاز می‌دهد؟', ic:'🏆', a:'<p>دورهٔ لیدربورد <b>۳۰ روزه</b> است و امتیاز فرعونی این‌طور جمع می‌شود:</p><ul><li>ارتقای هر سطح فرعونی: <b>۵۰</b> امتیاز</li><li>هر نبرد برده: <b>۱۰</b> امتیاز</li><li>هر ساعت فعالیت: <b>۲</b> امتیاز</li><li>هر برداشت ساختمان (ساعتی): <b>۱</b> امتیاز</li></ul><p>نفرات ۱ تا ۳ پایان دوره جایزهٔ نقدی بزرگ + لقب می‌گیرند (جزییات جایزه در خود صفحهٔ لیدربورد نوشته شده). رتبهٔ خودت با پس‌زمینهٔ طلایی مشخص است و روزهای باقی‌مانده دوره همیشه نمایش داده می‌شود.</p>'},
-      {q:'دیگر بخش‌ها (قبیله، فرشته‌ها، سایه‌ها و…) از کجا؟', ic:'📂', a:'<p>بخش‌های مکالمه‌ای — قبیله، حکومت، جنگ قبیله‌ای، فرشته‌ها، سایه‌های نیل، پزشکی، وصیت‌نامه، پیمان، بانک و صرافی — جریان چت می‌خواهند (تایپ اسم، ریپلای، تأیید) و در خود ربات عالی اجرا می‌شوند.</p><p>در صفحهٔ <b>«دیگر بخش‌ها»</b> معبد، هر بخش توضیح کوتاه دارد و دکمهٔ «رفتن به ربات» تو را مستقیم به چت @Pharaohs5bot می‌برد.</p>'}
+      {q:'دیگر بخش‌ها (قبیله، فرشته‌ها، سایه‌ها و…) از کجا؟', ic:'📂', a:'<p>بخش‌های مکالمه‌ای — قبیله، حکومت، جنگ قبیله‌ای، فرشته‌ها، سایه‌های نیل، پزشکی، وصیت‌نامه، پیمان، بانک و صرافی — جریان چت می‌خواهند (تایپ اسم، ریپلای، تأیید) و در خود ربات عالی اجرا می‌شوند.</p><p>در صفحهٔ <b>«دیگر بخش‌ها»</b> معبد، هر بخش توضیح کوتاه دارد و دکمهٔ «رفتن به ربات» تو را مستقیم به چت @Pharaohsofegbot می‌برد.</p>'}
     ]},
     {id:'entities', title:'🧬 موجودیت‌ها و آیین‌های فراعنه', items:[
       {q:'چطور موجودیت شوم؟ — گرگینه، خون‌آشام یا جادوگر', ic:'🧬', a:'<p>موجودیت‌ها فرماندهانِ مرگبار امپراتوری فراعنه‌اند — قدرت، شکار و اقتصادِ مخصوص خودشان را دارند.</p><ul><li>از سطح ۳۰ در ربات، منوی موجودیت را باز کن و نژادت را <b>دائمی</b> انتخاب کن: <b>🐺 گرگینه</b> (نبرد و شکار قوی‌تر)، <b>🦇 خون‌آشام</b> (اقتصاد +۲۰٪، شب‌ها مرگبار) یا از سطح ۱۵ <b>🧙 جادوگر</b> (انرژی و قدرت تا ۲۰۰٪).</li><li>انتخابِ موجودیت برمی‌گردد؟ هرگز — دائمی است، مثل تاج! 🗿</li></ul>'},
@@ -2254,7 +2298,7 @@ var FAQ = [
     if(el) el.innerHTML =
       '<div class="kv"><span class="lb">🌍 دنیای تو</span><b>🏺 فرعونی</b></div>'
       +'<div class="kv"><span class="lb">🏛 نسخهٔ معبد</span><b>V190 — جنگِ همیشه‌زنده + میوه و مهمانیِ درست + خانه‌های امپراتوری</b></div>'
-      +'<div class="kv"><span class="lb">💠 ربات</span><b>@Pharaohs5bot</b></div>';
+      +'<div class="kv"><span class="lb">💠 ربات</span><b>@Pharaohsofegbot</b></div>';
   }
   (function(){
     document.querySelectorAll('#st-themes button').forEach(function(b){
@@ -2577,7 +2621,7 @@ var FAQ = [
       +'<text x="40" y="185" font-size="30" font-family="monospace" fill="#f3ead6" letter-spacing="4">'+masked+'</text>'
       +'<text x="40" y="230" font-size="20" font-weight="700" fill="#fff">'+name+' '+tag+'</text>'
       +'<text x="40" y="262" font-size="15" fill="#e8c15a">⭐ سطح '+lvl+' — امپراتوری فراعنه</text>'
-      +'<text x="40" y="308" font-size="12" fill="#b3a486">@Pharaohs5bot · معبد فرعون</text>'
+      +'<text x="40" y="308" font-size="12" fill="#b3a486">@Pharaohsofegbot · معبد فرعون</text>'
       +'<path d="M420,250 l14,-28 8,14 10,-6 -6,26 z" fill="#f7dd8f"/>'
       +'</svg>';
   }
@@ -2709,7 +2753,7 @@ var FAQ = [
       try{ var z=parseFloat(localStorage.getItem('ph_zoom')||'1'); if(z && z!==1) document.body.style.zoom=z; }catch(e){}
       try{ if(localStorage.getItem('ph_fx')==='0') document.querySelectorAll('.particles').forEach(function(p){ p.style.display='none'; }); }catch(e){}
       if(!m.user_id && !e.user_id){
-        toast('👋 هنوز در ربات /start نزده‌ای — اول از @Pharaohs5bot شروع کن');
+        toast('👋 هنوز در ربات /start نزده‌ای — اول از @Pharaohsofegbot شروع کن');
         $('hero-sub').textContent='اول در ربات /start بزن، بعد به معبد برگرد 😌';
       }
       // لینک عمق — دعوت‌نامهٔ دوئل (?pg=duel&t=...) یا صفحهٔ مستقیم
