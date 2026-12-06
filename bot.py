@@ -97,6 +97,7 @@ from handlers.pets import (cmd_pets_menu, pet_feed_menu, pet_feed_do, pet_missio
                             pet_hp_tick)
 from handlers.will import (cmd_will_menu, will_write_start, will_content_received,
                             will_set_public, will_set_private, will_password_received,
+                            will_convert_private,
                             will_view_own, will_view_own_pwd_received,
                             will_view_other, will_view_other_pwd_received,
                             will_change_pwd_start, will_change_pwd_old_received,
@@ -476,6 +477,16 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await db.close()
             await respond(update, ctx, "📂 <b>منوی دیگر</b>\n\nیک گزینه رو انتخاب کن:", more_menu_kb(plevel), is_important=True)
             return
+        # V195: فرعون‌نشنال + خبررسانی/گیفتِ ادمین
+        if data == "pharaoh_national":
+            from handlers.news_gifts import cmd_national
+            await cmd_national(update, ctx); return
+        if data == "adm_news":
+            from handlers.news_gifts import news_admin_guide
+            await news_admin_guide(update, ctx); return
+        if data == "adm_gifts":
+            from handlers.news_gifts import gift_guide
+            await gift_guide(update, ctx); return
         # V187 (فرمان مالک): خزانهٔ بیت‌المال — مالیات، عدالت و درخواست کمک
         if data == "beyt_menu":
             from handlers.beyt import beyt_menu_cb
@@ -546,6 +557,14 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         # V99: reproduce_menu, steal_menu در LOCKED_FEATURES چک می‌شن
         if data == "divorce_menu": await cmd_divorce(update, ctx); return
         if data == "divorce_confirm": await divorce_confirm_handler(update, ctx); return
+        # V195: طلاقِ انتخابیِ هر همسر (چند-همسری)
+        if data.startswith("divorce_with_"):
+            from handlers.social import divorce_with_handler
+            try:
+                await divorce_with_handler(update, ctx, int(data.split("divorce_with_")[1]))
+            except Exception:
+                pass
+            return
 
         # بازی‌ها و حیوانات
         if data == "games_menu": await cmd_games(update, ctx); return
@@ -989,6 +1008,7 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "will_view_own": await will_view_own(update, ctx); return
         if data == "will_set_public": await will_set_public(update, ctx); return
         if data == "will_set_private": await will_set_private(update, ctx); return
+        if data == "will_convert_private": await will_convert_private(update, ctx); return  # V195
         if data == "will_change_pwd": await will_change_pwd_start(update, ctx); return
         if data == "will_delete_confirm": await will_delete_confirm(update, ctx); return
         if data == "will_delete_do": await will_delete_do(update, ctx); return
@@ -1841,6 +1861,19 @@ async def message_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         # ---- V193: تیزرِ مسافر (متنی) ----
         if user_msg_lower in ("مسافر", "مسافران"):
             await erace_traveler_teaser(update, ctx); return
+        # ---- V195: فرعون‌نشنال + خبررسانیِ ادمین + گیفت‌کد ----
+        if user_msg_lower in ("فرعون‌نشنال", "فرعون نشنال", "اخبار فرعون", "اخبار", "خبرها"):
+            from handlers.news_gifts import cmd_national
+            await cmd_national(update, ctx); return
+        if user_msg_lower.startswith("خبر فرعون"):
+            from handlers.news_gifts import news_add
+            await news_add(update, ctx, user_msg_lower); return
+        if user_msg_lower.startswith("کدساز فرعون"):
+            from handlers.news_gifts import gift_create
+            await gift_create(update, ctx, user_msg_lower); return
+        if user_msg_lower.startswith("کد فرعون"):
+            from handlers.news_gifts import gift_redeem
+            await gift_redeem(update, ctx, user_msg_lower); return
         # ---- V155: اجبار خون‌آشام — ریپلای روی کاربر (پیشنهاد 18، قدرت ذهنی) ----
         if user_msg_lower in ("اجبار", "اجبار!"):
             rtm = update.message.reply_to_message if update.message else None
