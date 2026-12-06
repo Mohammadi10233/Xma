@@ -1,0 +1,44 @@
+# ══════════════════════════════════════════════════════════════════════
+# V195 — میزبانیِ ترکیبیِ مینی‌اپ: فرانت‌اند روی GitHub Pages (آدرسِ ثابت و همیشگی)
+# پوشِ miniapp/** → دیپلوی خودکار روی Pages؛ API_BASE را بات در api_base.js
+# به‌روز نگه می‌دارد (آدرسِ تونلِ فعلی) — جزئیات: deploy/tunnel_url.py
+# ══════════════════════════════════════════════════════════════════════
+name: Deploy Miniapp Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["miniapp/**", ".github/workflows/pages.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 دریافت سورس
+        uses: actions/checkout@v4
+      - name: 🗄 آماده‌سازیِ صفحهٔ فرعی
+        run: |
+          mkdir -p _pages
+          cp -r miniapp/* _pages/
+      - name: ⚙️ تنظیم Pages
+        uses: actions/configure-pages@v5
+      - name: 📤 آپلودِ آرتیفکت
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_pages"
+      - name: 🚀 دیپلوی
+        id: deployment
+        uses: actions/deploy-pages@v4
