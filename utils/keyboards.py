@@ -269,16 +269,18 @@ MINIAPP_WAIT_TEXT = "🏛 ورود به مینی‌اپ (در حال ساخت…
 
 
 def _miniapp_url():
-    """آدرس زندهٔ مینی‌اپ از miniapp/public_url.txt — فقط https"""
+    """آدرس زندهٔ مینی‌اپ — V195: اول Pages (آدرسِ ثابت، همیشه بالا) بعد تونل — فقط https"""
     import os
-    try:
-        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                         "miniapp", "public_url.txt")
-        with open(p, "r", encoding="utf-8") as f:
-            u = (f.read() or "").strip()
-        return u if u.startswith("https://") else None
-    except Exception:
-        return None
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("pages_url.txt", "public_url.txt"):
+        try:
+            with open(os.path.join(base, "miniapp", name), "r", encoding="utf-8") as f:
+                u = (f.read() or "").strip()
+            if u.startswith("https://"):
+                return u
+        except Exception:
+            continue
+    return None
 
 
 def _miniapp_row():
