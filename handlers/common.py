@@ -476,7 +476,7 @@ async def cmd_profile(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f" |←🐘 فیل: <code>{to_persian_num(army_units.get('elephant', 0))}</code>\n"
             f" |←🐺 گرگ: <code>{to_persian_num(army_units.get('wolf', 0))}</code>\n"
             f" |←💪 قدرت کل: <code>{to_persian_num(army_power)}</code>\n"
-            f" |←🍖 گوشت: <code>{to_persian_num(army_food.get('meat', 0))}</code> | 📿 تسبیح: <code>{to_persian_num(army_food.get('rosary', 0))}</code> | 🐣 جوجه: <code>{to_persian_num(army_food.get('chick', 0))}</code>\n"
+            f" |←🍖 گوشت: <code>{format_big(army_food.get('meat', 0))}</code> | 📿 تسبیح: <code>{format_big(army_food.get('rosary', 0))}</code> | 🐣 جوجه: <code>{format_big(army_food.get('chick', 0))}</code>\n"
         )
         # خانواده - نیاز به سطح 15 (اجتماعی)
         if player_level >= 15:
@@ -528,9 +528,10 @@ async def cmd_profile(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             name=esc(u.get("first_name") or ""),
             political_rank=esc(p_name), military_rank=esc(m_name),
             is_admin=is_admin_text,
-            gold=to_persian_num(u.get("gold", 0)),
-            wheat=to_persian_num(u.get("wheat", 0)), stone=to_persian_num(u.get("stone", 0)),
-            wood=to_persian_num(u.get("wood", 0)), credit=to_persian_num(u.get("credit", 0)),
+            # V195: قاعدهٔ k/m بدون استثنا — ارزهای اصلی با format_big
+            gold=format_big(u.get("gold", 0)),
+            wheat=format_big(u.get("wheat", 0)), stone=format_big(u.get("stone", 0)),
+            wood=format_big(u.get("wood", 0)), credit=format_big(u.get("credit", 0)),
             sword_count=to_persian_num(u.get("sword_count", 0)),
             destroy_shield=destroy_shield_display, attack_shield=attack_shield_display,
             farm_level=to_persian_num(farm_level), mine_level=to_persian_num(mine_level),
