@@ -200,10 +200,11 @@ async def hunter_hunt_help(update, ctx):
         "🎯 <b>هدف‌ها:</b>\n"
         "• 🧍 کاربرِ عادی / 🧙 جادوگر — ۶۰٪ موفقیت — خالکوبی <code>+3%</code>\n"
         "• 🦇 خون‌آشام / 🐺 گرگینه — ۴۵٪ موفقیت — خالکوبی <code>+7%</code>؛ شکست: <code>-3%</code>\n\n"
-        "⏱ شکار <b>۱ دقیقه</b> طول می‌کشد؛ نوارِ پیشرفت می‌بینی:\n"
+        "⏱ شکار <b>۱ دقیقه</b> طول می‌کشد — همان‌جا در گروه، حلقهٔ پیشرفتِ خالکوبی تدریجی پر می‌شود:\n"
+        f"10%  {BAR_FULL}{BAR_EMPTY * 9}\n"
         f"50%  {BAR_FULL * 5}{BAR_EMPTY * 5}\n"
-        f"75%  {BAR_FULL * 7}{BAR_EMPTY * 3}\n"
-        f"100% {BAR_FULL * 10}\n\n"
+        f"90%  {BAR_FULL * 9}{BAR_EMPTY}\n"
+        f"100% {BAR_FULL * 10} ← نتیجه و غنیمت هم در همان پیام!\n\n"
         f"⏳ کول‌داون: <b>5 تا 12 دقیقه</b> — هر شکارِ پیروز کوتاه‌ترش می‌کند، هر ساعتِ بی‌شکاری طولانی‌تر!\n"
         f"🧬 خالکوبیِ <b>100%</b> = تکامل + جوایزِ افسانه‌ای؛ سقفِ نهایی <b>1000%</b>!\n"
         "⚠️ هر ساعتِ بی‌شکاری <code>1-2%</code> خالکوبی می‌سوزد (بی‌صدا — در پنلِ موجودیت می‌بینی)",
@@ -264,40 +265,55 @@ async def cmd_hunter_hunt(update, ctx, target_id):
                                  hunter_last_hunt_at=now.isoformat())
         await db.commit()
         p = int(chance * 100)
-        await update.message.reply_text(
+        sent = await update.message.reply_text(
             f"🏹 <b>شکار آغاز شد!</b>\n\n"
             f"🎯 هدف: <b>{esc(tgt.get('first_name') or 'ناشناس')}</b>"
             f" {'🦇 خون‌آشام' if tr == 'vampire' else ('🐺 گرگینه' if tr == 'werewolf' else ('🧙 جادوگر' if tr == 'wizard' else '🧍 فانی'))}\n"
             f"⏱ طول شکار: <code>01:00</code>   🎲 شانس: <code>{p}%</code>\n"
             f"🧬 خالکوبیِ فعلی: <code>{en_num(int(eu.get('tattoo_pct') or 0))}%</code>\n\n"
-            f"50%  {tattoo_bar(50, 100)}",
+            f"{tattoo_bar(0, 100)}",
             parse_mode="HTML")
-        # نوارِ پیشرفت + نتیجه — جاب‌های یک‌باره
-        ctx.job_queue.run_once(_progress_job, 30, data={"uid": user.id, "pct": 75, "tid": target_id},
-                               name=f"hp75_{user.id}")
-        ctx.job_queue.run_once(_resolve_job, HUNT_SECONDS, data={"uid": user.id, "tid": target_id},
+        # V194.5 — همه‌چیز در همان گروه: حلقهٔ پیشرفتِ ۱۰٪→۱۰۰٪ روی همین پیام
+        # ویرایش می‌شود و نتیجهٔ شکار هم در همان پیامِ گروه می‌نشیند
+        jd = {"chat_id": update.effective_chat.id, "mid": sent.message_id,
+              "uid": user.id, "pct": 0, "tid": target_id}
+        ctx.job_queue.run_repeating(_progress_job, first=6, interval=6,
+                                    data=jd, name=f"hp_{user.id}")
+        ctx.job_queue.run_once(_resolve_job, HUNT_SECONDS,
+                               data={"chat_id": update.effective_chat.id, "mid": sent.message_id,
+                                     "uid": user.id, "tid": target_id},
                                name=f"hres_{user.id}")
-        logger.info(f"HUNTER HUNT START: {user.id} -> {target_id} entity={entity_target}")
+        logger.info(f"HUNTER HUNT START: {user.id} -> {target_id} entity={entity_target} chat={update.effective_chat.id}")
     finally:
         await db.close()
 
 
 async def _progress_job(context):
-    """نوارِ ۷۵٪ وسطِ شکار"""
+    """V194.5 — حلقهٔ پیشرفتِ شکار: هر ۶ ثانیه +۱۰٪ تا ۹۰٪؛ همان پیامِ گروه ویرایش می‌شود"""
     d = context.job.data
     try:
-        await context.bot.send_message(
-            d["uid"],
-            f"🏹 شکار در جریان است...\n75%  {tattoo_bar(75, 100)}",
-            parse_mode="HTML")
-    except Exception:
-        pass
+        pct = int(d.get("pct") or 0) + 10
+        d["pct"] = pct
+        left = max(0, HUNT_SECONDS - (pct * HUNT_SECONDS // 100))
+        text = (f"🏹 <b>شکار در جریان…</b>  ⏱ <code>{left:02d}s</code>\n\n"
+                f"{pct}%  {tattoo_bar(pct, 100)}")
+        try:
+            await context.bot.edit_message_text(
+                chat_id=d["chat_id"], message_id=d["mid"], text=text, parse_mode="HTML")
+        except Exception as e:
+            # «متغیر نیست» و ترتیبِ ویرایش‌ها مهم نیست — ادامه بده
+            logger.debug(f"hunter progress edit: {e}")
+        if pct >= 90:
+            context.job.schedule_removal()
+    except Exception as e:
+        logger.error(f"hunter progress: {e}")
 
 
 async def _resolve_job(context):
-    """نتیجهٔ شکار — ۱ دقیقه بعد از شروع"""
+    """نتیجهٔ شکار — ۶۰ ثانیه بعد؛ V194.5: در همان پیامِ گروهِ شکار می‌نشیند (نه پیوی!)"""
     d = context.job.data
     uid, tid = d["uid"], d["tid"]
+    chat_id, mid = d.get("chat_id"), d.get("mid")
     db = await get_db()
     try:
         eu = await get_entity_user(db, uid)
@@ -349,7 +365,7 @@ async def _resolve_job(context):
                 f"✨ XP: <code>+{en_num(rw.get('xp', 0))}</code>"
                 + (f"\n🏆 امتیاز لیدربورد: <code>+{en_num(granted)}</code>" if granted else ""))
             if evo == "evo1":
-                rw1, pet_line = await _grant_evolution(db, ctx, uid, "evo1")
+                rw1, pet_line = await _grant_evolution(db, context, uid, "evo1")
                 await db.commit()
                 msg += (
                     "\n\n🧬━━━━━━━━━━━━━━━🧬\n"
@@ -363,9 +379,9 @@ async def _resolve_job(context):
                     f"  💰 طلا: <code>{format_big(rw1['gold'])}</code> | 🌾 گندم: <code>{format_big(rw1['wheat'])}</code> | ✨ XP: <code>+{en_num(rw1['xp'])}</code>"
                     + pet_line)
                 await entity_announce(
-                    ctx, f"🏹 <b>{name}</b> به خالکوبیِ ۱۰۰٪ رسید و تکامل یافت! بوق‌های شکارچی در مصر پیچید! 🗿", "minor")
+                    context, f"🏹 <b>{name}</b> به خالکوبیِ ۱۰۰٪ رسید و تکامل یافت! بوق‌های شکارچی در مصر پیچید! 🗿", "minor")
             elif evo == "evo2":
-                rw2, pet_line = await _grant_evolution(db, ctx, uid, "evo2")
+                rw2, pet_line = await _grant_evolution(db, context, uid, "evo2")
                 await db.commit()
                 msg += (
                     "\n\n🧬━━━━━━━━━━━━━━━🧬\n"
@@ -378,7 +394,7 @@ async def _resolve_job(context):
                     f"  💰 طلا: <code>{format_big(rw2['gold'])}</code> | 🌾 گندم: <code>{format_big(rw2['wheat'])}</code> | ✨ XP: <code>+{en_num(rw2['xp'])}</code>"
                     + pet_line)
                 await entity_announce(
-                    ctx, f"🏹 <b>{name}</b> به خالکوبیِ اسطوره‌ایِ <b>۱۰۰۰٪</b> رسید! نامش در سنگِ تاریخِ مصر حک شد! 🗿", "major")
+                    context, f"🏹 <b>{name}</b> به خالکوبیِ اسطوره‌ایِ <b>۱۰۰۰٪</b> رسید! نامش در سنگِ تاریخِ مصر حک شد! 🗿", "major")
             # برکتِ گروهِ کامل
             if await squad_complete(db):
                 msg += ("\n\n🔥 <b>گروهِ شکارچی‌ها کامل و تکامل‌یافته است!</b>\n"
@@ -406,10 +422,19 @@ async def _resolve_job(context):
                 "═══════════════════\n\n"
                 f"💀 <b>شکار نافرجام!</b>\n" + random.choice(fails) + lost_note +
                 "\n\n✨ +15 XP تجربهٔ تلخ")
+        # V194.5 — نتیجه در همان پیامِ گروهِ شکار (ویرایشِ همان پیام)؛ اگر نشد، پیامِ گروه
         try:
-            await ctx.bot.send_message(uid, msg, parse_mode="HTML")
+            if chat_id and mid:
+                await context.bot.edit_message_text(chat_id=chat_id, message_id=mid,
+                                                    text=msg, parse_mode="HTML")
+            else:
+                raise ValueError("no group anchor")
         except Exception:
-            pass
+            try:
+                if chat_id:
+                    await context.bot.send_message(chat_id, msg, parse_mode="HTML")
+            except Exception as e:
+                logger.warning(f"hunter resolve group delivery: {e}")
     finally:
         await db.close()
 
@@ -427,6 +452,15 @@ async def hunter_hourly_tick(context):
             eu = await get_entity_user(db, uid)
             if not eu:
                 continue
+            # V194.5: پاکسازیِ شکارِ سرگردان — ری‌استارتِ بات جاب‌ها را می‌بُرد؛ قفلِ شکار نباید ابدی شود
+            if (eu.get("hunt_status") or "none") == "active" and eu.get("hunt_ends_at"):
+                try:
+                    if (now - datetime.fromisoformat(eu["hunt_ends_at"])).total_seconds() > 120:
+                        await update_entity_user(db, uid, hunt_status="none",
+                                                 hunt_ends_at=None, hunt_target_id=None)
+                        eu.update({"hunt_status": "none"})
+                except Exception:
+                    pass
             last = eu.get("hunter_last_hunt_at")
             idle = True
             if last:
