@@ -346,6 +346,8 @@ def more_menu_kb(player_level=1):
          IKB("🏛 خزانه بیت‌المال", "beyt_menu", COLOR_GREEN)],
         # V176 (فرمان مالک): راهنمای پیشرفت — مستقل، تک‌ردیفی
         [IKB("🧭 چگونه پیشرفت کنیم؟", "progress_guide", COLOR_GREEN)],
+        # V195: فرعون‌نشنال — تابلوی اخبارِ رسمیِ امپراتوری
+        [IKB("📰 فرعون‌نشنال", "pharaoh_national", COLOR_YELLOW)],
         [IKB("🔙", "main_menu", COLOR_BLUE)],
     ])
 
@@ -665,6 +667,9 @@ def admin_panel_kb():
          IKB("📊 آمار", "admin_stats", COLOR_BLUE)],
         [IKB("🎭 سایه‌ها", "admin_shadow_panel", COLOR_RED),
          IKB("📜 دستورات ادمین", "admin_commands_help", COLOR_BLUE)],
+        # V195: خبررسانیِ فرعون‌نشنال + گیفت‌کدِ حرفه‌ای
+        [IKB("📰 خبررسانی", "adm_news", COLOR_GREEN),
+         IKB("🎁 گیفت‌کد", "adm_gifts", COLOR_YELLOW)],
         [IKB("👑 ریشهٔ ادمین", "admin_root", COLOR_GREEN)],
         [IKB("❌", "main_menu", COLOR_RED)],
     ])
