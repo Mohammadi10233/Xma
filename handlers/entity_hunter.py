@@ -522,8 +522,8 @@ async def hunter_panel_lines(db, user_id, eu):
         lines += "\n🗒 <b>آخرین رویدادهای خالکوبی:</b>\n"
         for e in reversed(log[-5:]):
             try:
-                ts = datetime.fromisoformat(e["ts"])
-                hh = ts.strftime("%m-%d %H:%M")
+                from utils.helpers import fa_datetime
+                hh = fa_datetime(e["ts"])  # V196: شمسیِ تهران
             except Exception:
                 hh = ""
             lines += f"  • [{hh}] {e['t']}\n"
