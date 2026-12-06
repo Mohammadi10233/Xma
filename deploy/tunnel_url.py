@@ -35,4 +35,42 @@ os.makedirs(miniapp_dir, exist_ok=True)
 with open(os.path.join(miniapp_dir, "public_url.txt"), "w", encoding="utf-8") as f:
     f.write(url.rstrip("/") + "/miniapp/\n")
 
+# V195 — میزبانیِ ترکیبی: فرانت‌اند روی GitHub Pages، بک‌اند روی تونل
+# ۱) نسخهٔ محلی (سرو از تونل): هم‌مبدأ — API_BASE خالی تا stale-commit دکّه نزند
+with open(os.path.join(miniapp_dir, "api_base.js"), "w", encoding="utf-8") as f:
+    f.write("// V195: نسخهٔ تونل — هم‌مبدأ\nwindow.API_BASE='';\n")
+# ۲) آدرسِ ثابتِ Pages برای دکمهٔ web_app (همیشه بالاست حتی وسطِ ری‌استارت)
+pages_url = "https://mohammadi10233.github.io/Xma/miniapp/"
+with open(os.path.join(miniapp_dir, "pages_url.txt"), "w", encoding="utf-8") as f:
+    f.write(pages_url + "\n")
+# ۳) نسخهٔ Pages: آدرسِ تونلِ زندهٔ همین لحظه داخل api_base.js کامیت می‌شود
+#    (GITHUB_TOKEN با contents:write در ورک‌فلو موجود است؛ شکست = فال‌بکِ امن به نسخهٔ قبلی)
+_repo = os.environ.get("GITHUB_REPOSITORY") or "Mohammadi10233/Xma"
+_tok = os.environ.get("GITHUB_TOKEN") or ""
+_js = ("// V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند\n"
+       f"window.API_BASE='{url.rstrip('/')}';\n")
+try:
+    import json as _json
+    import base64 as _b64
+    import urllib.request as _u
+    _hdr = {"Authorization": f"Bearer {_tok}", "Accept": "application/vnd.github+json"}
+    _sha = None
+    try:
+        with _u.urlopen(_u.Request(
+                f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
+                headers=_hdr), timeout=20) as r:
+            _sha = (_json.load(r) or {}).get("sha")
+    except Exception:
+        _sha = None  # فایل هنوز نیست — ساختِ تازه
+    _body = {"message": "V195⚡ آدرسِ تونلِ زندهٔ بک‌اند برای مینی‌اپِ Pages",
+             "content": _b64.b64encode(_js.encode()).decode()}
+    if _sha:
+        _body["sha"] = _sha
+    with _u.urlopen(_u.Request(
+            f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
+            method="PUT", headers=_hdr, data=_json.dumps(_body).encode()), timeout=30) as r:
+        print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد")
+except Exception as _e:
+    print(f"⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد): {_e}")
+
 print(url)
