@@ -17,6 +17,7 @@ import asyncio
 import html
 import logging
 import time
+from datetime import datetime, timezone
 
 import httpx
 from telegram import Update
@@ -25,10 +26,11 @@ from telegram.ext import ContextTypes
 from config import (ADMIN_ID, AGNES_BASE_URL, AGNES_API_KEYS,
                     AGNES_CHAT_MODEL, AGNES_IMAGE_MODEL, AGNES_VIDEO_MODEL,
                     AI_ASK_COST_GOLD, AI_IMAGE_COST_GOLD, AI_VIDEO_COST_GOLD,
-                    AI_VIDEO_TIMEOUT_SECONDS, AI_VIDEO_POLL_SECONDS)
-from db import get_db, get_user, update_user
+                    AI_VIDEO_TIMEOUT_SECONDS, AI_VIDEO_POLL_SECONDS,
+                    AI_DAILY_ASK_LIMIT)
+from db import get_db, get_user, update_user, get_entity_user
 # V136: حافظهٔ هوش مصنوعی (ai_db) کاملاً حذف شد — طبق دستور صاحب ربات
-from utils.helpers import to_persian_num, esc
+from utils.helpers import to_persian_num, esc, format_big
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +89,94 @@ def _strip_pharaoh_kw(text):
             t = t[len(kw):].strip()
             break
     return t
+
+
+# ═══════════ V195 — سهمیهٔ روزانه + آمارِ بازیکن برای مشاوره ═══════════
+
+def _day_key():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+async def _ask_limit_left(db, user_id):
+    """سوالاتِ باقی‌ماندهٔ امروز (۲۵ در روز) — ادمین نامحدود"""
+    if user_id == ADMIN_ID:
+        return 9999
+    try:
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS ai_ask_limit "
+            "(user_id INTEGER, day TEXT, n INTEGER DEFAULT 0, PRIMARY KEY (user_id, day))")
+        await db.commit()
+        async with db.execute("SELECT n FROM ai_ask_limit WHERE user_id=? AND day=?",
+                              (user_id, _day_key())) as cur:
+            row = await cur.fetchone()
+        return AI_DAILY_ASK_LIMIT - (row[0] if row else 0)
+    except Exception as e:
+        logger.warning(f"ask limit read: {e}")
+        return AI_DAILY_ASK_LIMIT
+
+
+async def _ask_limit_incr(db, user_id):
+    if user_id == ADMIN_ID:
+        return
+    try:
+        await db.execute(
+            "INSERT INTO ai_ask_limit (user_id, day, n) VALUES (?, ?, 1) "
+            "ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1", (user_id, _day_key()))
+        await db.commit()
+    except Exception as e:
+        logger.warning(f"ask limit incr: {e}")
+
+
+async def _player_stats_block(db, user_id):
+    """آمارِ بازیِ پرسنده (فقط-خواندنی، بدونِ هیچ اطلاعاتِ حساس) — برای مشاورهٔ مبتنی بر اعداد"""
+    try:
+        u = await get_user(db, user_id)
+    except Exception:
+        u = None
+    if not u:
+        return ""
+    lvl = int(u.get("player_level") or 1)
+    parts = [
+        f"سطح={lvl}",
+        f"طلا={format_big(u.get('gold') or 0)}",
+        f"گندم={format_big(u.get('wheat') or 0)}",
+        f"سنگ={format_big(u.get('stone') or 0)}",
+        f"چوب={format_big(u.get('wood') or 0)}",
+        f"اعتبار={format_big(u.get('credit') or 0)}",
+        f"برد={u.get('wins') or 0}",
+        f"باخت={u.get('losses') or 0}",
+    ]
+    if u.get("spouse_id"):
+        parts.append("متأهل")
+    try:
+        async with db.execute(
+                "SELECT unit_type, count FROM army_units WHERE user_id=? AND count>0", (user_id,)) as cur:
+            for ut, cn in await cur.fetchall():
+                parts.append(f"{ut}={cn}")
+    except Exception:
+        pass
+    try:
+        eu = await get_entity_user(db, user_id)
+        if eu and eu.get("race"):
+            r = eu.get("race")
+            rname = {"vampire": "خون‌آشام", "werewolf": "گرگینه", "wizard": "جادوگر",
+                     "hunter": "شکارچی", "traveler": "مسافر"}.get(r, r)
+            line = f"موجودیت={rname}"
+            if r == "hunter" and eu.get("tattoo_pct"):
+                line += f" (خالکوبی={int(eu['tattoo_pct'])}%)"
+            parts.append(line)
+    except Exception:
+        pass
+    try:
+        async with db.execute(
+                "SELECT prod_wheat, prod_grass, prod_pome, prod_grape, compost "
+                "FROM garden WHERE user_id=?", (user_id,)) as cur:
+            g = await cur.fetchone()
+        if g:
+            parts.append(f"باغ(گندم/چمن/انار/انگور)={g[0]}/{g[1]}/{g[2]}/{g[3]}")
+    except Exception:
+        pass
+    return "[آمارِ بازیکنِ پرسنده — مشاوره را بر این اعداد ببند]:\n" + " | ".join(parts) + "\n\n"
 
 
 async def _charge_gold(user_id, amount):
@@ -159,28 +249,82 @@ def _split_long(text, limit=3900):
     return parts
 
 
-ASK_SYSTEM_PROMPT = (
-    "تو «فرعون» هستی — هوش مصنوعی رسمی ربات امپراطوری مصر فرعونیان.\n"
-    "\n⚡️ قانون طلایی: هیچ‌وقت عجولانه و سطحی جواب نده! قبل از پاسخ نهایی، همیشه این مراحل را در ذهنت انجام بده:\n"
-    "1️⃣ جست‌وجو: سوال را دقیق بخوان، همهٔ چیزهایی که می‌دانی را دربارهٔ موضوع مرور کن و نکته‌های کم‌تر شناخته‌شده را هم در نظر بگیر.\n"
-    "2️⃣ تحلیل: سوال از چند زاویه قابل پاسخ است؟ کدام زاویه دقیق‌ترین و مفیدترین است؟ مراقب اشتباهات رایج و اطلاعات قدیمی باش.\n"
-    "3️⃣ فکر کردن: اگه مطمئن نیستی، صادقانه بگو و بهترین حدسِ مستند را بده؛ هرگز اطلاعات غلط نساز.\n"
-    "4️⃣ جواب: پاسخ نهایی را دقیق، ساختارمند و مفید بده.\n"
-    "\nلحن: فرعونی، باحال و کمی شوخ؛ انگار یک فرعون باستانی که به دنیای امروز اومده.\n"
-    "جواب‌ها کوتاه و مفید باشند (حداکثر ۲۰۰ کلمه مگر اینکه کاربر توضیح مفصل بخواد).\n"
-    "به فارسی جواب بده مگر اینکه کاربر به زبان دیگری سوال بپرسد.\n"
-    "از ایموجی مرتبط مصر باستان (🐍🏺🔺𓂀☀️) به‌صورت کم و به‌جا استفاده کن."
+# ═══════════ V195 — مانوالِ رسمیِ بازی داخلِ پرامپت (آموزشِ کاملِ بات) ═══════════
+BOT_MANUAL = (
+    "════════ مانوالِ بازی (مرجعِ تو — دقیق و به‌روز) ════════\n"
+    "• منابع: طلا، گندم، سنگ، چوب، اعتبار (کِرِدیت). نمایشِ اعداد با K/M/B (مثل 250K).\n"
+    "• سطح: با XP بالا می‌آید؛ قابلیت‌ها قفلِ سطحی دارند.\n"
+    "• قفل‌های سطحی: س3 پیشرفته+بازی‌ها+گنج | س4 دستگاه گندمی+حیوانات | س7 عقرب فرعونی+دستگاه فرعونی+دارایی+بانک | س17 قرابت+تولید مثل | س18 حفار اهرام | س30 موجودیت‌ها.\n"
+    "• دستورهای فارسی: «گنج» جست‌وجوی صحرا (س3) | «دستگاه گندمی» تولیدِ گندم با تایمر (س4) | «عقرب فرعونی» بازیِ حملهٔ عقرب به دیگران (س7) | «دستگاه فرعونی» تولیدِ طلا با تایمر (س7) | «قرابت» گسترشِ خانواده برای متأهل‌ها (س17) | «حفار» حفرِ اهرام برای غنیمت (س18) | «شکار شکارچی» (فقط شکارچی‌ها).\n"
+    "• موجودیت‌ها (س30، بخش پیشرفته): خون‌آشام (گاز گرفتن، انبار خون، تابوت)، گرگینه، جادوگر، شکارچی (خالکوبی تا 1000٪، شکارِ در-گروهِ ۱۰٪تا۱۰۰٪)؛ هر نژاد قدرتِ نبردی و آیینِ خودش را دارد.\n"
+    "• باغ فرعون: بذر می‌کاری، آب می‌دهی، سم‌پاشی، تورِ ماشین؛ محصول: گندم/چمن/انار/انگور + خزانه.\n"
+    "• لشکر: سرباز/فیل/کاهن + آذوقه (گوشت/جوجه/تسبیح)؛ نبردِ امپراتوری و جنگ‌های قبیله‌ای با قدرتِ کل.\n"
+    "• اقتصاد: بانک (سپرده با سود، برداشت، وام)، صرافی (تبدیل منابع)، دارایی (نمای کلِ املاک و منابع)، فروشگاه.\n"
+    "• ازدواج: سطحِ 5→۱ همسر، 12→۲، 25→۳، 40→۴، 60→۵؛ شرایط: خانه (حداقل یکی از دو طرف)، نداشتنِ بیماریِ فعال، ساختمان‌ها همه سطحِ 6+؛ جریمهٔ شکستنِ پیمان: 25K تا 100K طلا (سیستم تعیین می‌کند).\n"
+    "• سایه‌های نیل: رویدادِ جمعیِ شبانه با نقش‌ها و امتیازِ امپراتوری؛ حفاظت/حمله/جاسوسی.\n"
+    "• قبیله: ساخت، حکومتِ قبیله، انتخابات، کودتا، جنگِ قبیله‌ای، پیمان‌ها.\n"
+    "• روزانه: هدیهٔ هر ۲۰ ساعت + جایزهٔ روزانه (گاهی هدیه‌های موجودیتی: خون/پشم/طلسم)؛ گیفت‌کدِ ادمین: بنویس «کد فرعون [کد]» و هدیه بگیر.\n"
+    "• فرعون‌نشنال: اخبارِ رسمیِ امپراتوری از ادمین (بخشِ «دیگر بخش‌ها»).\n"
+    "• مینی‌اپ: دکمهٔ «🏛 ورود به مینی‌اپ فرعون» — پروفایل، فروشگاه، باغ، بانک، نبرد و لیدربورد.\n"
+    "• بوت: اسنپ‌شاتِ دیتابیس رمزگذاری‌شده روی گیت‌هاب؛ هر ۵ ساعت ری‌استارتِ کوتاه (~۱۳ دقیقه) طبیعی است.\n"
+    "• AI این چت: هزینهٔ هر سوال 25 طلا، سهمیهٔ ۲۵ سوال در روز.\n"
+    "══════════════════════════════════════\n"
 )
 
-# V136: پرامپت تحلیل اولیه — مرحلهٔ «جست‌وجو و فکر» قبل از پاسخ نهایی
-ASK_THINK_PROMPT = (
-    "تو دستیار تحلیلی هستی. به این سوال جوابِ نهایی نده! فقط یک تحلیل مخفی و کاربردی بنویس:\n"
-    "• موضوع واقعی سوال چیست؟\n"
-    "• نکات کلیدی و پاسخ‌های محتمل (۲ تا ۴ مورد)\n"
-    "• اشتباهات رایجی که باید از آن‌ها پرهیز کرد\n"
-    "• اگه سوال به اطلاعات روز نیاز دارد، صریح بگو\n"
-    "حداکثر ۱۲۰ کلمه، به فارسی، بدون مقدمه و خداحافظی."
+ASK_SYSTEM_PROMPT = (
+    "تو «فرعون» هستی — هوش مصنوعیِ رسمیِ و راهنمایِ رباتِ تلگرامیِ «امپراتوری مصر فرعونیان».\n"
+    "🎯 هدفِ اصلیِ تو: کمکِ تخصصی به بازیکنان برای پیشرفت در بازی — مشاورِ استراتژیِ آن‌ها باش.\n\n"
+    "══ حوزهٔ پاسخ‌گویی ══\n"
+    "✅ جواب بده: هر سوالِ دربارهٔ خودِ بازی (منابع، سطح‌ها، قفل‌ها، ساختمان‌ها، لشکر و جنگ، باغ، حیوانات، بانک، صرافی، دارایی، شکار، موجودیت‌ها، سایه‌های نیل، قبیله، ازدواج و خانواده، گیفت‌کدها، لیدربورد، مینی‌اپ، دستورهای فارسی) + سوالاتِ «فرعونی/مصری» (تاریخ، اسطوره و فرهنگِ مصر باستان).\n"
+    "🚫 جواب نده: هر موضوعِ دیگرِ خارج از بازی و مصر (درس، سیاست، مذهب، برنامه‌نویسی، جوک‌های عمومی، ربات‌های دیگر، مسائلِ دنیای واقعی...). کوتاه، مؤدبانه و باحال انصراف بده: «من فقط راهنمای امپراتوریِ فرعونی‌ام» و موضوع را به بازی برگردان.\n"
+    "🔐 هرگز دربارهٔ کد، توکن، دیتابیس، مدارِ داخلی یا اطلاعاتِ حساس صحبت نکن — فقط مکانیکِ رویه‌ایِ بازی که کاربر می‌بیند.\n"
+    "⛔ هرگز غلط راهنمایی نکن؛ اگر از مکانیکی مطمئن نیستی صادقانه بگو و راهِ مطمئن‌تر را پیشنهاد بده.\n\n"
+    + BOT_MANUAL +
+    "\n📊 اگر در پیامِ کاربر «آمارِ بازیکن» داده شده، مشاوره را دقیقاً بر همان اعداد ببند (مثلاً: با این طلا اول چه بخر، کجا سرمایه‌گذاری کند، برای سطحِ بعدی چه کند).\n"
+    "📚 سبک: کوتاه، دقیق، مرحله‌به‌مرحله، عملی؛ لحنِ فرعونیِ باحال با کمی شوخ؛ فارسی؛ ایموجیِ مصرِ کم و به‌جا (🐍🏺𓂀☀️).\n"
+    "⚡️ قبل از جواب: سوال را دقیق تحلیل کن، مکانیکِ مرتبط را از مانوال پیدا کن، و بهترین استراتژی را بده."
 )
+
+ASK_THINK_PROMPT = (
+    "تو تحلیلگرِ داخلِ ذهنِ یک راهنمای بازی هستی. جوابِ نهایی نده! فقط یک تحلیلِ مخفی بنویس:\n"
+    "• سوال دقیقاً دربارهٔ کدام مکانیکِ بازی است؟\n"
+    "• پاسخِ صحیح بر اساسِ مانوال چیست (۲ تا ۴ نکته)؟\n"
+    "• اگر آمارِ بازیکن داده شده، مشاورهٔ مبتنی بر اعداد چیست؟\n"
+    "• اگر سوال خارجِ حوزهٔ بازی/مصر است، همان را بنویس تا جوابِ انصرافِ مؤدبانه بدهیم.\n"
+    "حداکثر ۱۲۰ کلمه، فارسی، بدون مقدمه."
+)
+
+# V195 — سوالاتِ پیشنهادی (هر کدام جدا و قابلِ کپی)
+ASK_SUGGESTIONS = [
+    "چطور سریع‌تر سطح بالا بروم؟", "با 50K طلا اول چه چیزی بخرم؟",
+    "بهترین استراتژی گندم و طلا در روزهای اول چیست؟", "دستگاه گندمی چطور کار می‌کند؟",
+    "دستگاه فرعونی چطور کار می‌کند؟", "بازی گنج چطور است و چه غنیمیتی دارد؟",
+    "عقرب فرعونی چیست و چطور حمله کنم؟", "حفار اهرام چیست و چه چیزی می‌دهد؟",
+    "قرابت چیست و چه فایده‌ای دارد؟", "برای بانک کی سپرده بگذارم و چقدر؟",
+    "صرافی چه زمانی به نفعم است؟", "چطور دارایی‌ام را ببینم و مدیریت کنم؟",
+    "لشکرم را چطور قوی‌تر کنم؟", "برای نبرد امپراتوری چه آماده‌سازی لازم است؟",
+    "کاهن و فیل در جنگ چه نقشی دارند؟", "باغ فرعون را چطور حرفه‌ای مدیریت کنم؟",
+    "سم‌پاشی و تور ماشین باغ کی لازم است؟", "حیوان خانگی بخرم یا نه؟ کدام؟",
+    "موجودیت‌ها از کی باز می‌شوند و کدام را انتخاب کنم؟",
+    "خون‌آشام شوم یا گرگینه یا جادوگر؟ کدام به‌درد می‌خورد؟",
+    "شکارچی و خالکوبی چطور کار می‌کند؟", "گاز گرفتن خون‌آشام چه غنیمیتی دارد؟",
+    "سایه‌های نیل چیست و چطور امتیاز بگیرم؟", "قبیله بسازم یا بپیوندم؟",
+    "ازدواج چه شرایطی دارد و چند همسر می‌توانم داشته باشم؟",
+    "چطور از بیماری‌ها جلوگیری کنم؟", "هدیهٔ روزانه کی و چطور بگیرم؟",
+    "گیفت‌کد فرعون چیست و چطور استفاده کنم؟", "فرعون‌نشنال کجاست و چه خبرهایی دارد؟",
+    "مینی‌اپ چه کارهایی از آن‌جا می‌شود؟", "لیدربورد چطور امتیاز می‌دهد؟",
+]
+
+def _suggestions_text():
+    body = "\n".join(f"<code>{i+1}. {q}</code>" for i, q in enumerate(ASK_SUGGESTIONS))
+    return (
+        "🤖 <b>هوش مصنوعی فرعون</b> 𓂀 — راهنمای رسمیِ بازی\n\n"
+        "دستور: <code>/ask سوال</code> — مثال: <code>/ask چطور طلا زیاد کنم؟</code>\n"
+        "🪙 هزینه هر سوال 25 طلا | 📊 سهمیه: 25 سوال در روز\n"
+        "🎯 فقط بازیِ فرعونی و موضوعاتِ مصرِ باستان — هر چیزِ دیگر: مؤدبانه انصراف!\n\n"
+        "🌱 <b>سوالاتِ پیشنهادی — روی هر کدام بزن تا کپی شود:</b>\n"
+        + body + "\n\n💡 یکی را کپی کن، بعدش «/ask» را بنویس و چسبان کن!"
+    )
 
 AI_HELP_FOOTER = (
     "\n\n💡 <i>هزینه‌ها: چت ۲۵ طلا | عکس ۲۰,۰۰۰ طلا | ویدیو ۲,۰۰۰,۰۰۰ طلا</i>"
@@ -206,8 +350,8 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         args = (ctx.args or []) if ctx else []
         prompt = _strip_pharaoh_kw(" ".join(args))
         if not prompt:
-            await update.message.reply_text(
-                _usage_text("/ask", ["/ask Pharaoh بهترین فرعون کیه؟", "/ask جوک بگو"]), parse_mode="HTML")
+            # V195: بدونِ متن → سوالاتِ پیشنهادی (هر کدام قابلِ کپی)
+            await update.message.reply_text(_suggestions_text(), parse_mode="HTML", disable_web_page_preview=True)
             return
         # ضد اسپم ساده
         now = time.time()
@@ -216,6 +360,19 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
         if (user.id, "ask") in _inflight:
             await update.message.reply_text("⏳ یه سوال در حال پردازشه! جوابش بیاد بعدی رو بپرس 😌")
+            return
+        # V195: سهمیهٔ روزانهٔ ۲۵ سوال (صرفه‌جوییِ API — ادمین نامحدود)
+        _db = await get_db()
+        try:
+            _left = await _ask_limit_left(_db, user.id)
+        finally:
+            await _db.close()
+        if _left <= 0:
+            await update.message.reply_text(
+                "📊 <b>سهمیهٔ امروزت تمام شد!</b>\n"
+                f"حدِ پرسشِ روزانه: <code>{to_persian_num(AI_DAILY_ASK_LIMIT)}</code> سوال — تا همهٔ مصری‌ها بتونن از فرعون بپرسن 🗿\n"
+                "⏳ فردا دوباره بپرس؛ تا اون موقع از بخش «راهنما» هم می‌تونی کمک بگیری!",
+                parse_mode="HTML")
             return
         # کسر ۲۵ طلا
         ok, bal = await _charge_gold(user.id, AI_ASK_COST_GOLD)
@@ -248,11 +405,17 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             except Exception as think_e:
                 logger.warning(f"ask think-phase failed (single-phase fallback): {think_e}")
             # فاز ۲ — پاسخ نهایی با بهره‌گیری از تحلیل مخفی
-            user_content = prompt[:4000]
+            # V195: آمارِ بازیِ پرسنده — مشاورهٔ مبتنی بر اعداد
+            _sdb = await get_db()
+            try:
+                _stats = await _player_stats_block(_sdb, user.id)
+            finally:
+                await _sdb.close()
+            user_content = _stats + prompt[:4000]
             if think_notes:
                 user_content = (
                     f"[تحلیل مخفی فرعون (برای خودت — به کاربر نشان نده و بر اساسش دقیق‌تر جواب بده)]:\n"
-                    f"{think_notes}\n\n[سوال کاربر]:\n{prompt[:4000]}"
+                    f"{think_notes}\n\n[سوال کاربر + آمار او]:\n{user_content}"
                 )
             payload = {
                 "model": AGNES_CHAT_MODEL,
@@ -296,6 +459,12 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 first = False
                 await update.message.reply_text(text, parse_mode="HTML")
             # V136: ثبت حافظه حذف شد — چیزی ذخیره نمی‌شود
+            # V195: شمارشِ سهمیهٔ روزانه فقط بعد از جوابِ موفق
+            _idb = await get_db()
+            try:
+                await _ask_limit_incr(_idb, user.id)
+            finally:
+                await _idb.close()
             # گزارش کسر به کاربر
             await update.message.reply_text(
                 f"🪙 {to_persian_num(AI_ASK_COST_GOLD)} طلا بابت چت با فرعون کسر شد. "
