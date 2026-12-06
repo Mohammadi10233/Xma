@@ -7,7 +7,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from db import get_user, ensure_user, update_user, get_db
 from utils.keyboards import back_button, IKB, COLOR_GREEN, COLOR_BLUE, COLOR_RED
-from utils.helpers import touch_user, is_online, is_jailed, is_frozen, to_persian_num, esc
+from utils.helpers import touch_user, is_online, is_jailed, is_frozen, to_persian_num, esc, format_big
 from utils.messages import (BATTLE_START_MSG, BATTLE_WIN_ATTACKER, BATTLE_WIN_DEFENDER_DESTROY,
                             BATTLE_CANCEL_MSG, BATTLE_TIMEOUT_MSG, NO_SWORD_MSG, NOT_ONLINE_MSG,
                             JAILED_MSG, FROZEN_MSG_USER)
@@ -159,8 +159,10 @@ async def cmd_battle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if pact:
             # پیمان شکسته می‌شه
             await db.execute("UPDATE pacts SET status = 'broken' WHERE id = ?", (pact[0],))
-            # جریمه 1000 طلا از مهاجم
-            await update_user(db, user.id, gold=max(0, u["gold"] - 1000))
+            # V195 (فرمان مالک): جریمهٔ شکستنِ پیمان 25K تا 100K — سیستم تعیین می‌کند
+            from config import PACT_BREAK_FINE_MIN, PACT_BREAK_FINE_MAX
+            pact_fine = random.randint(PACT_BREAK_FINE_MIN, PACT_BREAK_FINE_MAX)
+            await update_user(db, user.id, gold=max(0, u["gold"] - pact_fine))
             # جایزه 500 طلا به مدافع
             await update_user(db, target.id, gold=t["gold"] + 500)
             await db.commit()
@@ -168,7 +170,7 @@ async def cmd_battle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await respond(update, ctx,
                 "💔 <b>پیمان شکسته شد!</b>\n"
                 "💀 شما به طرف مقابل حمله کردید!\n"
-                "💸 1000 طلا از شما کسر شد!\n"
+                f"💸 جریمهٔ شکستنِ پیمان: <code>{format_big(pact_fine)}</code> طلا! (سیستم بین 25K تا 100K تعیین کرد)\n"
                 "🎁 500 طلا به طرف مقابل داده شد!",
                 back_button("main_menu"))
             try:
