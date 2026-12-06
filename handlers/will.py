@@ -110,7 +110,8 @@ async def cmd_will_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if will:
             # وصیت دارد
             status_text = "🌐 عمومی" if will["is_public"] else "🔒 خصوصی با رمز"
-            updated = will["updated_at"][:16].replace("T", " ")
+            from utils.helpers import fa_datetime
+            updated = fa_datetime(will["updated_at"])  # V196: شمسیِ تهران
             text = (
                 "📜 <b>وصیت‌نامه فرعونی</b>\n\n"
                 f"📊 وضعیت: {status_text}\n"
