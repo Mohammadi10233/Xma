@@ -2,8 +2,7 @@
 import os
 
 # V125: طبق خواسته‌ی مالک، توکن مستقیم داخل همین فایل نگه داشته میشه.
-BOT_TOKEN = ""  # V194.1-SEC: توکن اینجا نیست — از Secret گیت‌هاب (BOT_TOKEN) خوانده می‌شود؛
-# اجرای محلی:  export BOT_TOKEN="123:ABC..."
+BOT_TOKEN = "8613240571:AAEG7pLUPYttdTbIOiaTXMtYn2TJTZlEDx0"
 ADMIN_ID = 8221980557
 
 # V106: کانال بات
@@ -260,6 +259,7 @@ AGNES_API_KEYS = [
 
 # هزینه‌های هوش مصنوعی (طلا) — طبق دستور فرعون اعظم
 AI_ASK_COST_GOLD = 25
+AI_DAILY_ASK_LIMIT = 25               # V195: سهمیهٔ روزانهٔ هر کاربر برای چت با فرعون (صرفه‌جوییِ API)
 AI_IMAGE_COST_GOLD = 20000
 AI_VIDEO_COST_GOLD = 2000000
 # ویدیو: حداکثر زمان انتظار نتیجه (ثانیه) — تست واقعی: ~۷ دقیقه طول کشید
@@ -430,7 +430,10 @@ BITE_COOLDOWN_MAX_MIN = 10             # کول‌داون بین ۱۰ و ۶ د�
 BITE_COOLDOWN_MIN_MIN = 6
 BITE_ACTIVITY_WINDOW_MIN = 120         # پنجرهٔ فعالیت: ۲ ساعت اخیر
 BITE_ACTIVITY_MSGS_PER_REDUCTION = 10  # هر ۱۰ پیام فعال = ۱ دقیقه کول‌داون کمتر
-BITE_MORTAL_BONUS = 2.0                # گاز گرفتن کاربران فانی = پول بیشتر (فرمان مالک)
+PACT_BREAK_FINE_MIN = 25_000          # V195 (فرمان مالک): جریمهٔ شکستنِ پیمان — سیستم تعیین می‌کند
+PACT_BREAK_FINE_MAX = 100_000
+ECONOMY_LOOT_MULT = 0.30              # V195 (فرمان مالک): غنیمتِ شکار/گاز = ۳۰٪ قبلی (حفظِ اقتصاد)
+BITE_MORTAL_BONUS = 0.6               # V195: ۳۰٪ مقدار قبلی (2.0) — توازنِ اقتصاد
 # بازه‌های جایزه (فرمان مالک: طلا 1M-5M | سنگ 300K-1M | اعتبار 20K-100K) — V181: ارز فانی
 BITE_REWARD_GOLD = (1_000_000, 5_000_000)
 BITE_REWARD_STONE = (300_000, 1_000_000)
