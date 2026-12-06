@@ -16,7 +16,7 @@ from telegram.ext import ContextTypes
 from db import (get_user, ensure_user, update_user, get_db, get_army_units, set_army_unit_count,
                 add_army_units, ARMY_UNIT_INFO, ARMY_PRICES, army_total_power)
 from utils.keyboards import army_menu_kb, back_button
-from utils.helpers import (touch_user, to_persian_num, esc, is_jailed, is_frozen,
+from utils.helpers import (touch_user, to_persian_num, esc, is_jailed, is_frozen, format_big,
                             get_attack_shield_status)
 from config import ADMIN_ID
 from handlers.common import respond
@@ -151,18 +151,17 @@ async def cmd_attack(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             # پیمان شکسته می‌شه
             await db.execute("UPDATE pacts SET status = 'broken' WHERE id = ?", (pact[0],))
             await db.commit()
-            # جریمه 1000 طلا از هر دو طرف
-            await update_user(db, user.id, gold=max(0, u["gold"] - 1000))
-            t_user = await get_user(db, target_id)
-            if t_user:
-                await update_user(db, target_id, gold=max(0, t_user["gold"] - 1000))
+            # V195 (فرمان مالک): جریمهٔ شکستنِ پیمان 25K تا 100K — سیستم تعیین می‌کند
+            from config import PACT_BREAK_FINE_MIN, PACT_BREAK_FINE_MAX
+            pact_fine = random.randint(PACT_BREAK_FINE_MIN, PACT_BREAK_FINE_MAX)
+            await update_user(db, user.id, gold=max(0, u["gold"] - pact_fine))
             await db.commit()
             await db.close()
             # اعلام به هر دو طرف
             await update.message.reply_text(
                 "💔 <b>پیمان شکسته شد!</b>\n"
                 "💀 شما به طرف مقابل حمله کردید!\n"
-                "💸 1000 طلا از شما کسر شد!",
+                f"💸 جریمهٔ شکستنِ پیمان: <code>{format_big(pact_fine)}</code> طلا! (سیستم بین 25K تا 100K تعیین کرد)",
                 parse_mode="HTML")
             try:
                 await ctx.bot.send_message(target_id,
