@@ -45,11 +45,9 @@ SEP = "═══════════════════"
 
 
 def _fa_date(iso):
-    try:
-        dt = datetime.fromisoformat(iso)
-        return dt.strftime("%Y-%m-%d %H:%M")
-    except Exception:
-        return ""
+    """V196: تاریخِ شمسیِ تهران"""
+    from utils.helpers import fa_datetime
+    return fa_datetime(iso)
 
 
 async def ensure_tables(db):
@@ -82,8 +80,10 @@ async def news_feed_text(db):
                 "اولین خبرِ رسمی به‌زودی اینجا می‌درخشد 🌟")
     lines = [f"📰 <b>فرعون‌نشنال</b> 𓂀 — تابلوی اخبارِ امپراتوری",
              f"(۱۰ خبرِ آخر — از تازه به قدیم)\n{SEP}"]
+    from utils.helpers import md_inline
     for i, (nid, text, at) in enumerate(rows, 1):
-        lines.append(f"\n🗞 <b>خبرِ {en_num(i)}</b>  <i>{_fa_date(at)}</i>\n{text.strip()[:1200]}")
+        # V196: تاریخ نقل‌قولیِ جمع + متنِ عینِ ادمین با مارک‌داونِ رندرشده
+        lines.append(f"\n🗞 <b>خبرِ {en_num(i)}</b>\n<blockquote>🗓 {_fa_date(at)}</blockquote>\n{md_inline(text.strip()[:1200])}")
     lines.append(f"\n{SEP}\n🗣 از اخبار غافل نشو — قدرت یعنی خبرداری!")
     return "\n".join(lines)
 
