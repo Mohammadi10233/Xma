@@ -3007,6 +3007,11 @@ async def _lifespan(_fastapi_app):
 
 app = FastAPI(title="Pharaoh Empire Bot", version=BOT_VERSION, lifespan=_lifespan)
 
+# V195 — CORS: مینی‌اپِ Pages (github.io) از مرورگر به تونلِ بک‌اند fetch می‌زند؛ باید مجاز باشد
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
+                   allow_methods=["*"], allow_headers=["*"])
+
 # ---------- سروِ مینی‌اپ فرعون (استاتیک — ساختار پوشه حفظ شده) ----------
 _MINIAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "miniapp")
 if os.path.isdir(_MINIAPP_DIR):
