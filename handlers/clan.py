@@ -118,7 +118,14 @@ def _fa2en(s):
 
 
 def _parse_amount(s):
-    """پارس مقدار منابع - پشتیبانی از ارقام فارسی و جداکننده هزارگان"""
+    """V195: پارس مقدار منابع — ارقام فارسی + جداکننده + پسوندِ K/M/B (250k=250000)"""
+    try:
+        from utils.helpers import parse_amount as _pa
+        v = _pa(s)
+        if v is not None:
+            return v
+    except Exception:
+        pass
     try:
         return int(_fa2en(str(s)).replace("٬", "").replace(",", "").strip())
     except Exception:
@@ -2038,7 +2045,8 @@ async def _clan_store_buy(q, user, clan, kind, price):
             await db.execute("UPDATE clans SET shield_until = ? WHERE id = ?",
                              (until, str(clan["id"])))
             await db.commit()
-            until_txt = f"\n⏳ فعال تا: {to_persian_num(until[:16].replace('T', ' '))}"
+            from utils.helpers import fa_datetime
+            until_txt = f"\n⏳ فعال تا: {fa_datetime(until)}"  # V196: شمسی
             notify = "🛡️ سپر قبیله‌ای ۲۴ ساعته فعال شد — اعلام جنگ و غارت علیه قبیله ممنوع!"
         elif kind in CLAN_GOLD_MACHINES:
             m = CLAN_GOLD_MACHINES[kind]
