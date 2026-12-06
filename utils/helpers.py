@@ -2,6 +2,7 @@
 import asyncio
 import os
 import logging
+import re
 import time as _time  # V144: برای ضداسپم touch_user
 from html import escape
 from datetime import datetime, timedelta, timezone
@@ -141,7 +142,84 @@ async def touch_user(db, user_id):
 PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 
 def to_persian_num(n):
-    return str(n).translate(str.maketrans("0123456789", PERSIAN_DIGITS))
+    """V196 (فرمان مالک): همهٔ اعداد انگلیسی‌اند با قابلیتِ کپی — دیگر به فارسی ترجمه نمی‌شود.
+    (تابع برای سازگاریِ کاملِ صداها حفظ شده)"""
+    return str(n)
+
+
+# ═══════════ V196 — تاریخ/ساعتِ شمسیِ تهران (همه‌جا) ═══════════
+TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30))  # ایران از ۱۴۰۱ دِست‌آفتابی ندارد
+
+
+def gregorian_to_jalali(gy, gm, gd):
+    """الگوریتمِ استانداردِ بورکوفسکی — دقیق برای ۱۷۹۹ تا ۲۲۵۴ میلادی"""
+    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    gy2 = gy + 1 if gm > 2 else gy
+    days = 355666 + (365 * gy) + ((gy2 + 3) // 4) - ((gy2 + 99) // 100) + ((gy2 + 399) // 400) \
+        + gd + g_d_m[gm - 1]
+    jy = -1595 + (33 * (days // 12053))
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        jm = 1 + (days // 31)
+        jd = 1 + (days % 31)
+    else:
+        jm = 7 + ((days - 186) // 30)
+        jd = 1 + ((days - 186) % 30)
+    return jy, jm, jd
+
+
+def fa_datetime(iso=None):
+    """«1405/09/17 - 11:00» — تاریخِ شمسی + ساعتِ تهران، ارقامِ انگلیسیِ قابلِ کپی"""
+    try:
+        if iso is None:
+            dt = datetime.now(TEHRAN_TZ)
+        else:
+            dt = datetime.fromisoformat(str(iso))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.astimezone(TEHRAN_TZ)
+        jy, jm, jd = gregorian_to_jalali(dt.year, dt.month, dt.day)
+        return f"{jy}/{jm:02d}/{jd:02d} - {dt.hour:02d}:{dt.minute:02d}"
+    except Exception:
+        return ""
+
+
+def fa_date(iso=None):
+    """فقط تاریخِ شمسیِ تهران: «1405/09/17»"""
+    try:
+        s = fa_datetime(iso)
+        return s.split(" - ")[0] if s else ""
+    except Exception:
+        return ""
+
+
+# ═══════════ V196 — مارک‌داون → HTML ═══════════
+def md_to_html(s):
+    """متنِ مدل (مارک‌داون) → HTML امن تلگرام. اول escape، بعد تبدیلِ علائم."""
+    t = escape(str(s))
+    t = re.sub(r"```[a-zA-Z]*\n?(.*?)```", r"<pre>\1</pre>", t, flags=re.S)
+    t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)
+    t = re.sub(r"\*\*\*(.+?)\*\*\*", r"<b><i>\1</i></b>", t, flags=re.S)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
+    t = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<i>\1</i>", t)
+    t = re.sub(r"__(.+?)__", r"<b>\1</b>", t, flags=re.S)
+    t = re.sub(r"^#{1,4}\s*(.+)$", r"<b>\1</b>", t, flags=re.M)
+    return t
+
+
+def md_inline(s):
+    """متنِ مورد اعتماد (ادمین) — مارک‌داون → HTML بدونِ escape؛ تگ‌های HTML ادمین دست‌نخورده می‌مانند"""
+    t = str(s)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
+    t = re.sub(r"__(.+?)__", r"<b>\1</b>", t, flags=re.S)
+    t = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<i>\1</i>", t)
+    t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)
+    return t
 
 
 # V124-FIX: سقف امن SQLite INTEGER برای جلوگیری از OverflowError
