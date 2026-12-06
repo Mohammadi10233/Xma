@@ -14,6 +14,54 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+# ═══════════ V195 — پارسِ مقدار (ورودیِ k/m بدونِ استثنا) ═══════════
+_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_AMOUNT_WORDS = (("میلیارد", 1_000_000_000), ("میلیون", 1_000_000),
+                 ("هزار", 1_000), ("b", 1_000_000_000), ("B", 1_000_000_000),
+                 ("m", 1_000_000), ("M", 1_000_000), ("م", 1_000_000),
+                 ("k", 1_000), ("K", 1_000), ("ک", 1_000))
+
+
+def parse_amount(s):
+    """ورودیِ آزادِ مقدار → int یا None. «250k»=250000، «2.5M»=2,500,000،
+    «۱٬۰۰۰٬۰۰۰»=1000000، «5 هزار»=5000. هیچ استثنایی ندارد."""
+    if s is None:
+        return None
+    t = str(s).strip().translate(_PERSIAN_DIGITS)
+    t = t.replace("٬", "").replace("،", "").replace(",", "").replace(" ", "").replace("_", "")
+    if not t:
+        return None
+    mult = 1
+    changed = True
+    while changed:
+        changed = False
+        for w, m in _AMOUNT_WORDS:
+            if t.endswith(w):
+                t = t[:-len(w)]
+                mult *= m
+                changed = True
+                break
+    if t.count(".") > 1:
+        t = t.replace(".", "")  # جداکنندهٔ اروپاییِ هزارگان: 1.000.000
+    if "." in t:
+        pre, _, post = t.partition(".")
+        if not (pre.isdigit() and post.isdigit() and pre):
+            return None
+        if len(post) == 3 and mult == 1:
+            t = pre + post  # «1.500» = ۱۵۰۰
+        else:
+            try:
+                return int(float(t) * mult)  # اعشاری: «2.5M» = 2,500,000
+            except Exception:
+                return None
+    if not t.isdigit():
+        return None
+    try:
+        return int(t) * mult
+    except Exception:
+        return None
+
+
 async def user_setting_on(user_id, key):
     """V188 (فرمان مالک): تنظیمات واقعی برگشت — جدول user_settings؛ پیش‌فرض همه «روشن».
     کلیدها: notif_angels / notif_tax / notif_war / stickers"""
@@ -313,9 +361,10 @@ async def _setting_raw(uid, key, default=None):
 
 
 async def media_style(uid):
-    """V188 (فرمان مالک): «photo» پیش‌فرض برای گوشی‌های ضعیف؛ «sticker» از تنظیمات مینی‌اپ"""
-    v = await _setting_raw(uid, "media_style", "photo")
-    return v if v in ("photo", "sticker") else "photo"
+    """V195 (فرمان مالک): «sticker» پیش‌فرض — استیکرها باید بیایند!
+    «photo» فقط با تنظیمِ دستیِ کاربر (گوشیِ ضعیف)"""
+    v = await _setting_raw(uid, "media_style", "sticker")
+    return v if v in ("photo", "sticker") else "sticker"
 
 
 async def send_command_sticker(update, sticker_key):
@@ -408,11 +457,15 @@ async def send_battle_media(ctx, chat_id, kind, sticker_id=None, reply_msg=None)
         use_sticker = False
     try:
         if use_sticker and sticker_id:
-            if reply_msg:
-                await reply_msg.reply_sticker(sticker_id)
-            else:
-                await ctx.bot.send_sticker(chat_id, sticker_id)
-            return
+            try:
+                if reply_msg:
+                    await reply_msg.reply_sticker(sticker_id)
+                else:
+                    await ctx.bot.send_sticker(chat_id, sticker_id)
+                return
+            except Exception as _se:
+                # V195: استیکر رد شد؟ عکسِ سبک جایگزین می‌شود (هیچ‌وقت بی‌رسنا نمی‌ماند)
+                logger.debug(f"sticker send failed → photo fallback: {_se}")
         p = MEDIA_PHOTOS.get(kind)
         if p and os.path.exists(p):
             with open(p, "rb") as fh:  # V188: بدون FSInputFile — سازگار با همهٔ نسخه‌های PTB
