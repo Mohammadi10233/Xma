@@ -14,7 +14,8 @@ from db import init_db, get_db, close_db, get_user, ensure_user, update_user, re
 from utils.helpers import touch_user, is_jailed, is_frozen, is_blocked, to_persian_num, esc
 from utils.keyboards import back_button, IKB
 
-from handlers.common import (cmd_start, cmd_help, cmd_rules, cmd_commands, cmd_profile,
+from handlers.common import (cmd_start, cmd_help, cmd_rules, cmd_commands, cmd_profile, cmd_ref,
+                             ref_menu_callback,
                               cmd_resources, cmd_rank, cmd_top, main_menu_callback,
                               close_menu_callback, help_menu_callback, marry_menu_callback,
                               respond, cmd_ping, safe_edit_send)  # V149-FIX: safe_edit_send برای دکمه‌های امن
@@ -230,7 +231,7 @@ from utils.keyboards import KB  # V131
 #  سروش هم از همین جدول استفاده می‌کند تا هر دو پلتفرم همیشه هماهنگ باشند)
 BOT_COMMANDS = [
     ("start", cmd_start), ("help", cmd_help), ("rules", cmd_rules),
-    ("commands", cmd_commands), ("profile", cmd_profile),
+    ("commands", cmd_commands), ("profile", cmd_profile), ("ref", cmd_ref),
     ("resources", cmd_resources), ("rank", cmd_rank), ("top", cmd_top),
     ("battle", cmd_battle), ("shop", cmd_shop), ("build", cmd_build),
     ("marry", cmd_marry), ("children", cmd_children), ("reproduce", cmd_reproduce),
@@ -599,6 +600,9 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             from utils.keyboards import help_submenu_kb
             await respond(update, ctx, "📜 <b>راهنما</b>\n\nیک بخش را انتخاب کن:", help_submenu_kb(), is_important=True)
             return
+        # V197: دعوتِ دوستان
+        if data == "ref_menu":
+            await ref_menu_callback(update, ctx); return
         # V99: bank_menu, exchange_menu, social_menu در LOCKED_FEATURES چک می‌شن
         if data == "bank_deposit_menu": await bank_deposit_menu_callback(update, ctx); return
         if data == "bank_list": await bank_list_callback(update, ctx); return
