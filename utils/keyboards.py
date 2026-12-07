@@ -322,35 +322,58 @@ def main_menu_pm(is_admin=False, player_level=1):
 
 
 def more_menu_kb(player_level=1):
-    """V117: زیرمنوی «دیگر» - V187 (فرمان مالک): چیدمان شبکهٔ 2×2 + دکمهٔ «خزانه بیت‌المال» —
-    جز «چگونه پیشرفت کنیم؟» و «برگشت» همه در شبکهٔ 2×2"""
+    """V198 (فرمان مالک): منوی «دیگر» جمع‌وجور — ۳ گروه با زیرمنو؛ دیتاهایِ callback دست‌نخورده"""
     return KB([
-        # V197: دعوتِ دوستان (سیستمِ معرفی)
+        # V197: دعوتِ دوستان (سیستمِ معرفی) — سرِ منو، مهم‌ترین
         [IKB("👥 دعوتِ دوستان — جایزه بگیر!", "ref_menu", COLOR_GREEN)],
-        [IKB("📢 شعار", "slogan_info", COLOR_YELLOW),
-         IKB("📜 راهنما", "help_menu", COLOR_BLUE)],
-        [IKB("📢 کانال بات", "channel_join", COLOR_BLUE),
-         IKB("🩺 پزشکی", "med_menu", COLOR_BLUE)],
+        # سه گروهِ موضوعی — هر کدام زیرمنو دارند
+        [IKB("🏘️ املاک و قبیله", "more_assets", COLOR_BLUE),
+         IKB("⚔️ قدرت و ماوراء", "more_power", COLOR_RED)],
+        [IKB("📢 رسانه و راهنما", "more_media", COLOR_YELLOW)],
+        [IKB("🔙", "main_menu", COLOR_BLUE)],
+    ])
+
+
+def more_assets_kb(player_level=1):
+    """V198: زیرمنوی املاک و قبیله — وصیت‌نامه/خانه (2+)، قبیله (6+)، باغ (10+)، خزانه"""
+    return KB([
         [IKB("📜 وصیت‌نامه" if player_level >= 2 else "🔒", "will_menu",
              COLOR_BLUE if player_level >= 2 else COLOR_RED),
-         IKB("🏰 لشکر" if player_level >= 2 else "🔒", "army_menu",
-             COLOR_YELLOW if player_level >= 2 else COLOR_RED)],
-        # V180: خانهٔ فرعونی (سطح 2+) | V126: قبیله (سطح 6+)
-        [IKB("🏠 خانهٔ فرعونی" if player_level >= 2 else "🔒", "house_menu",
-             COLOR_GREEN if player_level >= 2 else COLOR_RED),
-         IKB("🏰 قبیله" if player_level >= 6 else "🔒", "clan_menu",
-             COLOR_YELLOW if player_level >= 6 else COLOR_RED)],
+         IKB("🏠 خانهٔ فرعونی" if player_level >= 2 else "🔒", "house_menu",
+             COLOR_GREEN if player_level >= 2 else COLOR_RED)],
+        # V126: قبیله (سطح 6+) | V180: باغ فرعون (سطح 10+)
+        [IKB("🏰 قبیله" if player_level >= 6 else "🔒", "clan_menu",
+             COLOR_YELLOW if player_level >= 6 else COLOR_RED),
+         IKB("🌱 باغ فرعون" if player_level >= 10 else "🔒", "eg_menu",
+             COLOR_GREEN if player_level >= 10 else COLOR_RED)],
+        # V187 (فرمان مالک): خزانهٔ بیت‌المال — عدالت فرعونی
+        [IKB("🏛 خزانه بیت‌المال", "beyt_menu", COLOR_GREEN)],
+        [IKB("🔙", "more_menu", COLOR_BLUE)],
+    ])
+
+
+def more_power_kb(player_level=1):
+    """V198: زیرمنوی قدرت و ماوراء — لشکر (2+)/پزشکی، فرشته‌ها/سایه‌های نیل"""
+    return KB([
+        [IKB("🏰 لشکر" if player_level >= 2 else "🔒", "army_menu",
+             COLOR_YELLOW if player_level >= 2 else COLOR_RED),
+         IKB("🩺 پزشکی", "med_menu", COLOR_BLUE)],
         [IKB("👼 فرشته‌ها", "angels_menu", COLOR_YELLOW),
          IKB("🎭 سایه‌های نیل", "shadow_info", COLOR_RED)],
-        # V181: باغ فرعون (سطح 10+) | V187 (فرمان مالک): خزانهٔ بیت‌المال — عدالت فرعونی
-        [IKB("🌱 باغ فرعون" if player_level >= 10 else "🔒", "eg_menu",
-             COLOR_GREEN if player_level >= 10 else COLOR_RED),
-         IKB("🏛 خزانه بیت‌المال", "beyt_menu", COLOR_GREEN)],
-        # V176 (فرمان مالک): راهنمای پیشرفت — مستقل، تک‌ردیفی
-        [IKB("🧭 چگونه پیشرفت کنیم؟", "progress_guide", COLOR_GREEN)],
+        [IKB("🔙", "more_menu", COLOR_BLUE)],
+    ])
+
+
+def more_media_kb(player_level=1):
+    """V198: زیرمنوی رسانه و راهنما — راهنما/پیشرفت، کانال/شعار، فرعون‌نشنال"""
+    return KB([
+        [IKB("📜 راهنما", "help_menu", COLOR_BLUE),
+         IKB("🧭 چگونه پیشرفت کنیم؟", "progress_guide", COLOR_GREEN)],
+        [IKB("📢 کانال بات", "channel_join", COLOR_BLUE),
+         IKB("📢 شعار", "slogan_info", COLOR_YELLOW)],
         # V195: فرعون‌نشنال — تابلوی اخبارِ رسمیِ امپراتوری
         [IKB("📰 فرعون‌نشنال", "pharaoh_national", COLOR_YELLOW)],
-        [IKB("🔙", "main_menu", COLOR_BLUE)],
+        [IKB("🔙", "more_menu", COLOR_BLUE)],
     ])
 
 
