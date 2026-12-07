@@ -1,2 +1,2 @@
 // V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند
-window.API_BASE='https://meaningful-franchise-laugh-editing.trycloudflare.com';
+window.API_BASE='https://selling-nobody-jelsoft-invitations.trycloudflare.com';
