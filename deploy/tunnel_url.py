@@ -85,8 +85,9 @@ for _try in range(1, 4):
             _t.sleep(6)
 
 # V199: کامیتِ GITHUB_TOKEN هرگز workflow تریگر نمی‌کند → Pages ماه‌ها آدرسِ مرده نگه می‌داشت!
-# حالا: با PAT کامیت می‌شود (تریگرِ خودکار) + dispatchِ صریحِ pages.yml (کمربندِ دوم)
-if _committed:
+# با PAT کامیتِ خودش تریگر می‌شود؛ dispatchِ صریح فقط وقتی PAT نداریم (ضدِ تداخلِ دو دیپلوی)
+_used_pat = bool(os.environ.get("GH_PAT"))
+if _committed and not _used_pat:
     try:
         _rq = _u.Request(
             f"https://api.github.com/repos/{_repo}/actions/workflows/pages.yml/dispatches",
