@@ -106,9 +106,7 @@ COUP_PASS_PERCENT = 70.0
 MAX_SALARY_INPUT = 500000
 
 GOV_MENU_MSG = (
-    "╔══════════════════════════╗\n"
-    "║  🏛️ <b>حکومت در قبیله</b>  🏛️\n"
-    "╚══════════════════════════╝\n\n"
+    "═══ 🏛️ <b>حکومت در قبیله</b>  🏛️ ═══\n\n"
     "𓂀 مصر باستان در قبیله تو نفس می‌کشد؛ طبقات، حقوق، مالیات، دادگاه و تاج‌وتخت.\n\n"
     "📌 از منوی زیر وضعیت خودت رو ببین، به دادگاه شکایت ببر، یا اگه لایقه‌ای به تخت برس!"
 )
@@ -698,6 +696,25 @@ async def gov_salary_tick(ctx):
     try:
         db = await get_db()
         now = _now()
+        # ═══ V199: نگهبانِ دوره — هر بوتِ بات این تیک را با first=1200 دوباره می‌چیند؛
+        # بدونِ این نگهبان بعد از «هر ران» حقوق پرداخت می‌شد! مارکر در user_settings(0). ═══
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            async with db.execute(
+                    "SELECT value FROM user_settings WHERE user_id='0' AND key='gov_salary_last'") as _cur:
+                _row = await _cur.fetchone()
+            if _row:
+                _last = _dt.fromisoformat(_row[0])
+                if (_dt.now(_tz.utc) - _last).total_seconds() < 1296000 - 3600:
+                    await db.close()
+                    return
+            await db.execute(
+                "INSERT INTO user_settings (user_id,key,value) VALUES ('0','gov_salary_last',?) "
+                "ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value",
+                (_dt.now(_tz.utc).isoformat(),))
+            await db.commit()
+        except Exception as _ge:
+            import logging; logging.getLogger(__name__).warning(f"salary guard: {_ge}")
         async with db.execute("SELECT id, name FROM clans") as cur:
             clans = await cur.fetchall()
         for c in clans:
@@ -1391,9 +1408,7 @@ async def gov_coup_start(update, ctx, db):
         (clan["id"], user.id, _iso(_now()), _iso(_now() + timedelta(hours=COUP_HOURS)), clan.get("leader_id")))
     await db.commit()
     await announce_clan(ctx, db, clan,
-        "╔══════════════════════════╗\n"
-        "║   💥  رأی‌گیری کودتا!  💥   ║\n"
-        "╚══════════════════════════╝\n\n"
+        "═══ 💥  رأی‌گیری کودتا!  💥 ═══\n\n"
         f"🔥 تاج‌وتخت فرعون لرزید! رهبر کودتا: {esc((await get_user(db, user.id))['first_name'] or '')}\n"
         "⏰ ۴۸ ساعت رأی‌گیری وزنی — از منوی حکومت ← کودتا رأی بده!",
         KB([[IKB("🏛️ منوی حکومت", "gov_menu", COLOR_YELLOW)]]))
@@ -1561,9 +1576,7 @@ async def gov_coup_check_tick(ctx):
                 await change_satisfaction(db, coup["clan_id"], +15)
                 await db.commit()
                 await announce_clan(ctx, db, clan,
-                    "╔══════════════════════════╗\n"
-                    "║   👑  کودتا موفق شد!  👑   ║\n"
-                    "╚══════════════════════════╝\n\n"
+                    "═══ 👑  کودتا موفق شد!  👑 ═══\n\n"
                     f"🔥 فرعون جدید: <b>{esc(((await get_user(db, coup['initiator_id'])) or {}).get('first_name') or '')}</b>\n"
                     "⛓️ فرعون سابق تبعید دائمی + ضبط ۵۰٪ اموال شد!"
                 )
@@ -2217,9 +2230,7 @@ async def gov_report_desc(update, ctx, op, text):
         # ارسال به فرعون اعظم — هویت فقط برای ادمین
         try:
             await ctx.bot.send_message(ADMIN_ID,
-                "╔══════════════════════════╗\n"
-                "║   📢  گزارش مردمی جدید  📢   ║\n"
-                "╚══════════════════════════╝\n\n"
+                "═══ 📢  گزارش مردمی جدید  📢 ═══\n\n"
                 f"🏛️ قبیله: {esc(clan.get('name') or '')} [{esc(clan.get('tag') or '')}]\n"
                 f"👑 رهبر: <code>{to_persian_num(clan.get('leader_id') or 0)}</code>\n"
                 f"📋 موضوع: {label}\n"
@@ -2602,9 +2613,7 @@ async def _ink_msg_received(update, ctx, text):
             return True
         name = ((await get_user(db, user.id)) or {}).get("first_name") or ""
         await ctx.bot.send_message(chat_id,
-            "╔══════════════════════════╗\n"
-            "║   🌟  اعلامیه مقدس  🌟   ║\n"
-            "╚══════════════════════════╝\n\n"
+            "═══ 🌟  اعلامیه مقدس  🌟 ═══\n\n"
             f"{esc(text[:800])}\n\n"
             f"𓂀 با جوهر مقدس — امضای {esc(name)}",
             parse_mode="HTML")
