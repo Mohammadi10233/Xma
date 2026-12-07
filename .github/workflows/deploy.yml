@@ -32,6 +32,7 @@ jobs:
       TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
       DB_PASS: ${{ secrets.DB_PASS }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}   # V199: کامیتِ api_base.js با PAT → Pages همیشه تازه
     steps:
       - name: 📥 دریافت سورس
         uses: actions/checkout@v4
@@ -43,7 +44,7 @@ jobs:
           cache: pip
 
       - name: 📦 نصب وابستگی‌ها
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -q --disable-pip-version-check
 
       - name: 🗝️ پیش‌بازرسیِ سکرت‌ها
         run: |
