@@ -307,27 +307,42 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 rid = int(m.group(1))
                 if pre_user is None and rid != user.id:
                     from db import add_referral, update_user
-                    from config import (REF_REWARD_GOLD_REFERRER, REF_REWARD_GOLD_INVITED,
-                                        REF_REWARD_XP_REFERRER)
+                    from config import (REF_REWARD_GOLD_REFERRER, REF_REWARD_WHEAT_REFERRER,
+                                        REF_REWARD_STONE_REFERRER, REF_REWARD_WOOD_REFERRER,
+                                        REF_REWARD_CREDIT_REFERRER, REF_REWARD_XP_REFERRER,
+                                        REF_REWARD_GOLD_INVITED, REF_REWARD_WHEAT_INVITED)
                     if await add_referral(db, rid, user.id):
+                        # V199 (فرمان مالک): هدیهٔ ورودِ سنگین برای دعوت‌شونده
                         await update_user(db, user.id,
-                                          gold=(u["gold"] or 0) + REF_REWARD_GOLD_INVITED)
+                                          gold=(u["gold"] or 0) + REF_REWARD_GOLD_INVITED,
+                                          wheat=(u["wheat"] or 0) + REF_REWARD_WHEAT_INVITED)
                         u = await get_user(db, user.id)
                         ref_bonus_msg = ("\n\n🎁 شما با لینکِ دعوت وارد شدید — "
-                                         f"<b>{REF_REWARD_GOLD_INVITED:,} طلا</b> هدیهٔ ورود گرفتید!")
+                                         f"<b>{REF_REWARD_GOLD_INVITED:,} 🪙 طلا + "
+                                         f"{REF_REWARD_WHEAT_INVITED:,} 🌾 گندم</b> هدیهٔ ورود گرفتید!")
                         try:
                             ru = await get_user(db, rid)
                             if ru:
+                                # V199: جایزهٔ کامل برای دعوت‌کننده
                                 await update_user(db, rid,
                                                   gold=(ru["gold"] or 0) + REF_REWARD_GOLD_REFERRER,
+                                                  wheat=(ru["wheat"] or 0) + REF_REWARD_WHEAT_REFERRER,
+                                                  stone=(ru["stone"] or 0) + REF_REWARD_STONE_REFERRER,
+                                                  wood=(ru["wood"] or 0) + REF_REWARD_WOOD_REFERRER,
+                                                  credit=(ru["credit"] or 0) + REF_REWARD_CREDIT_REFERRER,
                                                   level_xp=(ru["level_xp"] or 0) + REF_REWARD_XP_REFERRER)
                         except Exception:
                             pass
                         try:
                             await ctx.bot.send_message(
                                 rid, f"👥 یک دوست با لینکِ تو واردِ امپراطوری شد!\n"
-                                     f"🎁 جایزهٔ معرفی: {REF_REWARD_GOLD_REFERRER:,} طلا + "
-                                     f"{REF_REWARD_XP_REFERRER} XP")
+                                     f"🎁 جایزهٔ معرفی (V199):\n"
+                                     f"🪙 {REF_REWARD_GOLD_REFERRER:,} طلا\n"
+                                     f"🌾 {REF_REWARD_WHEAT_REFERRER:,} گندم\n"
+                                     f"🪨 {REF_REWARD_STONE_REFERRER:,} سنگ\n"
+                                     f"🪵 {REF_REWARD_WOOD_REFERRER:,} چوب\n"
+                                     f"👑 {REF_REWARD_CREDIT_REFERRER} اعتبار\n"
+                                     f"⭐ {REF_REWARD_XP_REFERRER} XP")
                         except Exception:
                             pass
 
