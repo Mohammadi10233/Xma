@@ -29,7 +29,7 @@ from handlers.entities import (RACE_WEREWOLF, RACE_VAMPIRE, RACE_WIZARD, RACE_BA
                                WIZARD_COSTS, wizard_spell_cost, wizard_cooldown_minutes)
 from handlers.entity_wizard_events import (WIZARD_EVENTS, WIZ_FINALE_TITLE, WIZ_FINALE_LINE,
                                            WIZ_SPELL_TITLE)
-from handlers.entity_common import get_display_name, grant_mortal_currencies
+from handlers.entity_common import get_display_name, grant_mortal_currencies, spawn_ritual
 from utils.helpers import en_num, esc, format_big
 
 logger = logging.getLogger(__name__)
@@ -272,15 +272,16 @@ async def wizard_spell_entry(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         wizard_name = await get_display_name(db, user.id)
         ACTIVE_SPELLS.add(user.id)
         ACTIVE_SPELLS.add(target_id)
-        try:
-            await _run_spell(update, ctx, user.id, wizard_name, target_id, victim_name,
-                             kind, cname, t_level, rw, loot, victim_loss, cost_p, cost_e,
-                             w2, new_activity)
-        finally:
-            ACTIVE_SPELLS.discard(user.id)
-            ACTIVE_SPELLS.discard(target_id)
         logger.info(f"WIZARD SPELL: {user.id} -> {target_id} kind={kind} cost=({cost_p:.2f},{cost_e:.2f}) "
                     f"scale={rw.get('_scale'):.2f} loot={victim_loss} rewards_gold={rw['gold']}")
+        # V202-FREEZEFIX (فرمان مالک): آیین در تسکِ مستقل — هندلر فوری برمی‌گردد، بات متوقف نمی‌ماند
+        def _spell_cleanup(_t):
+            ACTIVE_SPELLS.discard(user.id)
+            ACTIVE_SPELLS.discard(target_id)
+        spawn_ritual(_run_spell(update, ctx, user.id, wizard_name, target_id, victim_name,
+                                kind, cname, t_level, rw, loot, victim_loss, cost_p, cost_e,
+                                w2, new_activity)
+                     ).add_done_callback(_spell_cleanup)
     except Exception as e:
         logger.error(f"wizard_spell error: {e}", exc_info=True)
         try:
@@ -301,7 +302,7 @@ async def _run_spell(update, ctx, user_id, wizard_name, target_id, victim_name,
     pool = list(WIZARD_EVENTS)
     random.shuffle(pool)
     try:
-        anim = await msg.reply_text("🌀...", parse_mode="HTML")
+        anim = await asyncio.wait_for(msg.reply_text("🌀...", parse_mode="HTML"), timeout=30)
     except Exception:
         anim = None
     total = config.WIZ_SPELL_STAGES
@@ -328,7 +329,7 @@ async def _run_spell(update, ctx, user_id, wizard_name, target_id, victim_name,
                 f"🕐 ساعت فرودِ جادو: <code>{_now_hms()}</code>")
         if anim:
             try:
-                await anim.edit_text(text, parse_mode="HTML")
+                await asyncio.wait_for(anim.edit_text(text, parse_mode="HTML"), timeout=30)
             except Exception:
                 anim = None
         if stage < total:
