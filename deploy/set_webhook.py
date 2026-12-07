@@ -105,7 +105,7 @@ def _set_menu_button(token):
         print("⚠️ menu button: pages_url.txt معتبر نیست — ست نشد", file=sys.stderr)
         return
     d = _api(token, "setChatMenuButton",
-             {"menu_button": {"type": "web_app", "text": "🏛 معبد فرعون",
+             {"menu_button": {"type": "web_app", "text": "PHARAOH",  # V201: متنِ مقدسِ مالک — بدونِ اجازهٔ خودش تغییر نکنید!
                               "web_app": {"url": pages}}})
     if d.get("ok"):
         print(f"✅ دکمهٔ منو = {pages}", file=sys.stderr)
