@@ -2905,7 +2905,8 @@ async def _run_bot_once():
     # ==================== V199 (فرمان مالک): پشتیبانِ روزانهٔ دیتابیس ====================
     # ساعت ۱۲:۰۰ تهران + catchupِ بوت (اگر بات ظهر خاموش بود، اولین بوتِ بعد می‌فرستد؛
     # مارکرِ روزانه در user_settings جلوی ارسالِ تکراری را می‌گیرد)
-    from handlers.admin_backup import db_backup_tick, sweep_xp_boxes
+    from handlers.admin_backup import db_backup_tick   # V199: پشتیبانِ روزانه
+    from handlers.xp_box import sweep_xp_boxes         # V199: جاروی جعبه‌های منقضی
     app.job_queue.run_daily(
         db_backup_tick,
         time=_dtime(12, 0, tzinfo=_dtz(_dtd(hours=3, minutes=30))),
