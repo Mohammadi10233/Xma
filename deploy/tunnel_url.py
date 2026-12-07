@@ -46,7 +46,7 @@ with open(os.path.join(miniapp_dir, "pages_url.txt"), "w", encoding="utf-8") as 
 # ۳) نسخهٔ Pages: آدرسِ تونلِ زندهٔ همین لحظه داخل api_base.js کامیت می‌شود
 #    (GITHUB_TOKEN با contents:write در ورک‌فلو موجود است؛ شکست = فال‌بکِ امن به نسخهٔ قبلی)
 _repo = os.environ.get("GITHUB_REPOSITORY") or "Mohammadi10233/Xma"
-_tok = os.environ.get("GITHUB_TOKEN") or ""
+_tok = os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN") or ""  # V199: PAT تریگر می‌کند!
 _js = ("// V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند\n"
        f"window.API_BASE='{url.rstrip('/')}';\n")
 # V198: سه تلاش با فاصله — کامیتِ ناموفق یعنی مینی‌اپِ Pages به تونلِ مرده چفت می‌ماند!
@@ -55,6 +55,7 @@ import base64 as _b64
 import time as _t
 import urllib.request as _u
 _hdr = {"Authorization": f"Bearer {_tok}", "Accept": "application/vnd.github+json"}
+_committed = False
 for _try in range(1, 4):
     try:
         _sha = None
@@ -74,6 +75,7 @@ for _try in range(1, 4):
                 method="PUT", headers=_hdr, data=_json.dumps(_body).encode()), timeout=30) as r:
             print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد",
                   file=sys.stderr)
+            _committed = True
         break
     except Exception as _e:
         print(f"⚠️ تلاش {_try}/3 کامیتِ api_base.js: {_e}", file=sys.stderr)
@@ -81,5 +83,18 @@ for _try in range(1, 4):
             print("⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد)", file=sys.stderr)
         else:
             _t.sleep(6)
+
+# V199: کامیتِ GITHUB_TOKEN هرگز workflow تریگر نمی‌کند → Pages ماه‌ها آدرسِ مرده نگه می‌داشت!
+# حالا: با PAT کامیت می‌شود (تریگرِ خودکار) + dispatchِ صریحِ pages.yml (کمربندِ دوم)
+if _committed:
+    try:
+        _rq = _u.Request(
+            f"https://api.github.com/repos/{_repo}/actions/workflows/pages.yml/dispatches",
+            method="POST", headers={**_hdr, "Content-Type": "application/json"},
+            data=_json.dumps({"ref": "main"}).encode())
+        with _u.urlopen(_rq, timeout=30) as r:
+            print(f"✅ دیپلویِ Pages dispatch شد ({r.status})", file=sys.stderr)
+    except Exception as _e:
+        print(f"⚠️ dispatchِ Pages: {_e}", file=sys.stderr)
 
 print(url)
