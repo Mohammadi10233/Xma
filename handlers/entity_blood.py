@@ -311,6 +311,16 @@ def _blood_status_line(row):
     return "🩸 وضعیت عادی — هر 24 ساعت خون تازه لازم است"
 
 
+BLOOD_PACK_LABELS = {"gold": "طلا", "wood": "چوب", "stone": "سنگ", "wheat": "گندم"}
+
+
+def _pack_text(n):
+    """V202 (فرمان مالک): متنِ پاداشِ بستهٔ فروش — از config خوانده می‌شود"""
+    parts = " + ".join(f"{format_big(v)} {BLOOD_PACK_LABELS.get(k, k)}"
+                       for k, v in config.BLOOD_SELL_PACKS.get(n, {}).items())
+    return parts or "—"
+
+
 async def eblood_menu(update: Update, ctx):
     user = update.effective_user
     q = update.callback_query
@@ -325,11 +335,11 @@ async def eblood_menu(update: Update, ctx):
             return
         row = await bb_get(db, user.id)
         units = row["units"]
-        sell_rows = [[IKB(f"💱 فروش {en_num(n)} واحد → {format_big(n * config.BLOOD_SELL_RATE)} طلا",
-                          f"eblood_sell_{n}", COLOR_YELLOW) for n in config.BLOOD_SELL_CHOICES[:2]]]
-        sell_rows.append([IKB(f"💱 فروش {en_num(config.BLOOD_SELL_CHOICES[2])} واحد → "
-                              f"{format_big(config.BLOOD_SELL_CHOICES[2] * config.BLOOD_SELL_RATE)} طلا",
-                              f"eblood_sell_{config.BLOOD_SELL_CHOICES[2]}", COLOR_YELLOW)])
+        # V202 (فرمان مالک): بسته‌های ثابتِ فروش — ۱۰ و ۱۰۰ حذف شدند
+        sell_rows = []
+        for n in config.BLOOD_SELL_CHOICES:
+            sell_rows.append([IKB(f"💱 فروش {en_num(n)} واحد → {_pack_text(n)}",
+                                  f"eblood_sell_{n}", COLOR_YELLOW)])
         text = (
             "🩸 <b>انبار خون — خزانهٔ تشنگی</b> 🩸\n\n"
             f"🧛 موجودی: <b>{en_num(units)}</b> واحد خون\n"
@@ -339,7 +349,8 @@ async def eblood_menu(update: Update, ctx):
             f"• گاز گرفتنِ گرگینه روی خون‌آشام: 🩸 زخم گرگی می‌گذارد\n"
             f"• گاز گرفتن موفق: <code>+{en_num(config.BLOOD_BITE_UNITS[0])}-{en_num(config.BLOOD_BITE_UNITS[1])}</code> واحد (خونِ تازه!)\n\n"
             "🛒 <b>خرجِ خون:</b>\n"
-            f"• 💱 فروش: هر واحد <code>{format_big(config.BLOOD_SELL_RATE)}</code> طلا\n"
+            f"• 💱 فروشِ خون: {en_num(config.BLOOD_SELL_CHOICES[0])} واحد → <code>{_pack_text(config.BLOOD_SELL_CHOICES[0])}</code> | "
+            f"{en_num(config.BLOOD_SELL_CHOICES[1])} واحد → <code>{_pack_text(config.BLOOD_SELL_CHOICES[1])}</code>\n"
             f"• 🧛 خون اشرافی: <code>{en_num(config.BLOOD_NOBLE_UNITS)}</code> واحد — زخم گرگی را درمان + شکار بعدی تضمینی\n"
             f"• 🌊 سیرابی کامل: <code>{en_num(config.BLOOD_SATIATE_UNITS)}</code> واحد — {en_num(config.BLOOD_SATIATE_HOURS)} ساعت بدون عطش\n"
             f"• 🥵 عطش خودکار: انبار {en_num(config.BLOOD_AUTOFED_UNITS)} واحد مصرف می‌کند تا جریمه نخوری")
@@ -364,10 +375,14 @@ async def eblood_sell(update: Update, ctx, amount: int):
         if not await bb_spend(db, user.id, amount):
             await q.answer(f"🩸 خون کافی نیست! ({en_num(amount)} واحد لازم)", show_alert=True)
             return
-        gold = amount * config.BLOOD_SELL_RATE
-        await grant_mortal_currencies(db, user.id, gold=gold)
+        pack = config.BLOOD_SELL_PACKS.get(int(amount))
+        if not pack:
+            await q.answer("💱 این بستهٔ فروش دیگر موجود نیست!", show_alert=True)
+            return
+        await grant_mortal_currencies(db, user.id, **pack)
         await db.commit()
-        await q.answer(f"💰 {en_num(amount)} واحد خون فروخته شد → +{format_big(gold)} طلا", show_alert=True)
+        got = " + ".join(f"+{format_big(v)} {BLOOD_PACK_LABELS.get(k, k)}" for k, v in pack.items())
+        await q.answer(f"💰 {en_num(amount)} واحد خون فروخته شد → {got}", show_alert=True)
         await eblood_menu(update, ctx)
     finally:
         await db.close()
