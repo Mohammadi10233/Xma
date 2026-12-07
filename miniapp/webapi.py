@@ -1997,6 +1997,24 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+_SERVER_STARTED = False
+
+
+def ensure_server():
+    """V199: استارتِ idempotentِ وب‌سرورِ داخلی (فقط HTTP — بدون تونل؛
+    تونلِ اصلی را deploy.yml روی 7860 می‌چیند و /api/* با پروکسی می‌رسد)."""
+    global _SERVER_STARTED
+    if _SERVER_STARTED:
+        return
+    _SERVER_STARTED = True
+    try:
+        _ensure_map_tables()
+    except Exception:
+        pass
+    threading.Thread(target=_server_worker, name="miniapp-server", daemon=True).start()
+    print("🏛 [miniapp] V199: وب‌سرورِ داخلی (8765) با پروکسیِ /api/* زنده شد")
+
+
 def _server_worker():
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
