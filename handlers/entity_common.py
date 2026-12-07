@@ -3,6 +3,7 @@
 فرمان مالک: «از این به بعد دنیای جاویدان نداریم» — موجودیت/شکار/باغ حالا فانی‌اند.
 این ماژول قطعات مشترک سیستم‌های پورت‌شده است: اعلام گروه اصلی، نمایش نام، XP،
 سقف امتیاز ساعتی، گیت سطح فانی و کمک‌ارزهای فانی."""
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -11,6 +12,30 @@ from config import ADMIN_ID
 from db import get_db, get_user, add_player_xp, settings_get, settings_set
 from utils.helpers import esc
 from utils.helpers import send_with_auto_delete
+
+# ═══ V202-FREEZEFIX ═══
+# آیین‌های موجودیت‌ها (نیشِ خون‌آشام/گرگینه، جادوی جادوگر) ۶ اتفاق × ۱۰ ثانیه‌اند؛
+# اگر هندلر «منتظرِ» آیین بماند، هر چه در آن مسیر بلوک/کِش بیاید تجربهٔ «توقفِ کلِ بات» می‌شود.
+# راه‌حل: آیین در تسکِ مستقل (fire-and-forget) اجرا می‌شود — هندلر همان لحظه برمی‌گردد،
+# صفِ آپدیت‌ها آزاد می‌ماند و پاک‌سازیِ ACTIVE_* هم در callback پایانِ تسک انجام می‌شود.
+RITUAL_TASKS: set = set()
+
+
+def spawn_ritual(coro):
+    """آیینِ ۶۰ثانیه‌ای را در تسکِ مستقل می‌سازد — برگرداندنِ تسک برای track/گزارشِ خطا"""
+    t = asyncio.create_task(coro)
+    RITUAL_TASKS.add(t)
+    t.add_done_callback(_ritual_done)
+    return t
+
+
+def _ritual_done(t):
+    RITUAL_TASKS.discard(t)
+    if t.cancelled():
+        return
+    exc = t.exception()
+    if exc is not None:
+        logging.getLogger(__name__).error("entity ritual task failed: %s", exc, exc_info=exc)
 
 logger = logging.getLogger(__name__)
 
