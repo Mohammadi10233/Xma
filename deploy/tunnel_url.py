@@ -12,17 +12,23 @@ log_path = sys.argv[1] if len(sys.argv) > 1 else "/tmp/cloudflared.log"
 deadline = time.time() + 120  # V194.4.1: حداکثر ۱۲۰ ثانیه صبر
 pat = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 
-url = None
-while time.time() < deadline and not url:
-    try:
-        with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
-            ms = pat.findall(f.read())
-        if ms:
-            url = ms[-1]  # V194.4.1: آخرین URL (تونل ممکن است دوباره ثبت شود)
-    except FileNotFoundError:
-        pass
-    if not url:
-        time.sleep(2)
+# V202-NGROK: دامنهٔ ثابتِ ngrok — URL از محیطِ وارک‌فلو می‌آید و پارسِ لاگ لازم نیست.
+# شرطِ endswith برای اینکه ری‌استارتِ کلادفلر در supervisor با TUNNEL_URLِ قدیمی اشتباه نشود.
+_ngrok_domain = (os.environ.get("NGROK_DOMAIN") or "").strip()
+if _ngrok_domain and (os.environ.get("TUNNEL_URL") or "").strip().endswith(_ngrok_domain):
+    url = os.environ["TUNNEL_URL"].strip()
+else:
+    url = None
+    while time.time() < deadline and not url:
+        try:
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                ms = pat.findall(f.read())
+            if ms:
+                url = ms[-1]  # V194.4.1: آخرین URL (تونل ممکن است دوباره ثبت شود)
+        except FileNotFoundError:
+            pass
+        if not url:
+            time.sleep(2)
 
 if not url:
     print("❌ TUNNEL URL NOT FOUND — کلادفلر بالا نیامده؟", file=sys.stderr)
