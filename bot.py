@@ -190,7 +190,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V194.4.1"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V199"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -991,6 +991,15 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data.startswith("admin_cmdcat_"):
             await admin_commands_cat(update, ctx, data[len("admin_cmdcat_"):]); return
         if data == "admin_users": await admin_users(update, ctx); return
+        # V199: «📥 دریافت دیتابیس» — زیپِ دیتابیس‌ها برای فرعون اعظم
+        if data == "admin_getdb":
+            from handlers.admin_backup import send_db_backup
+            try:
+                await q.answer("🗄 در حال آماده‌سازی…")
+            except Exception:
+                pass
+            await send_db_backup(ctx, update.effective_chat.id, manual=True)
+            return
         if data == "admin_reset": await admin_reset(update, ctx); return
         if data == "admin_jail": await admin_jail(update, ctx); return
         if data.startswith("jail_"):
@@ -2893,6 +2902,18 @@ async def _run_bot_once():
     # V136-FIX: تولد نوزاد — اگر job زندهٔ حاملگی با ری‌استارت بات افتاده باشد، این تیک نجاتش می‌دهد
     app.job_queue.run_repeating(baby_due_check_tick, interval=600, first=90)
 
+    # ==================== V199 (فرمان مالک): پشتیبانِ روزانهٔ دیتابیس ====================
+    # ساعت ۱۲:۰۰ تهران + catchupِ بوت (اگر بات ظهر خاموش بود، اولین بوتِ بعد می‌فرستد؛
+    # مارکرِ روزانه در user_settings جلوی ارسالِ تکراری را می‌گیرد)
+    from handlers.admin_backup import db_backup_tick, sweep_xp_boxes
+    app.job_queue.run_daily(
+        db_backup_tick,
+        time=_dtime(12, 0, tzinfo=_dtz(_dtd(hours=3, minutes=30))),
+        name="db_backup_noon")
+    app.job_queue.run_once(db_backup_tick, when=300, name="db_backup_boot_catchup")
+    # V199: جاروی جعبه‌های منقضیِ XP — تایمرهای asyncio با هر ری‌استارت می‌میرند
+    app.job_queue.run_repeating(sweep_xp_boxes, interval=300, first=120)
+
     # ==================== V142: سایه‌های نیل — ۹ تیک ====================
     app.job_queue.run_repeating(shadow_week_check_tick, interval=3600, first=150)             # ۱: چک هفته
     app.job_queue.run_repeating(shadow_daily_reward_tick, interval=3600, first=210)          # ۲: پاداش/مجازات روزانه
@@ -3005,7 +3026,7 @@ async def _run_bot_once():
 # ══════════════════════════════════════════════════════════════════════════
 from contextlib import asynccontextmanager as _acm
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 _PTB_APP = None  # پس از استارتِ uvicorn در lifespan پر می‌شود
@@ -3016,6 +3037,12 @@ async def _lifespan(_fastapi_app):
     """استارتِ کاملِ بات (دیتابیس + هندلرها + جاب‌ها) هنگام بالا آمدنِ uvicorn.
     فلسفهٔ V137 حفظ شده: بات هرگز نمی‌میرد — خطای شبکه/توکن گذری = تلاشِ دوباره."""
     global _PTB_APP
+    # ═══ V199: وب‌سرورِ داخلیِ مینی‌اپ (پورت 8765) — پروکسیِ /api/* وابسته به همین است ═══
+    try:
+        from miniapp.webapi import ensure_server
+        ensure_server()
+    except Exception as _e:
+        print(f"⚠️ webapi server نشد: {_e}")
     from telegram.error import NetworkError, InvalidToken
     restart_delay, net_delay = 10, 15
     while True:
@@ -3065,6 +3092,26 @@ app = FastAPI(title="Pharaoh Empire Bot", version=BOT_VERSION, lifespan=_lifespa
 
 # V195 — CORS: مینی‌اپِ Pages (github.io) از مرورگر به تونلِ بک‌اند fetch می‌زند؛ باید مجاز باشد
 from fastapi.middleware.cors import CORSMiddleware
+# ═══ V199 — پروکسیِ /api/* به وب‌سرورِ داخلیِ مینی‌اپ (127.0.0.1:8765) ═══
+# ریشهٔ «در حال اتصال» : تونل فقط 7860 را به بیرون می‌داد و FastAPI هیچ روتِ /api نداشت
+# → همهٔ fetchهای مینی‌اپ 404 می‌خوردند. حالا تک‌درِ همهٔ مسیرها از همین‌جاست.
+@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def _api_proxy(rest: str, request: Request):
+    # V199-FIX: کلاینتِ per-request — مقاوم به هر تغییرِ event-loop (تست/uvicorn/ری‌استارت)
+    import httpx as _httpx
+    try:
+        body = await request.body()
+        hdrs = {k: v for k, v in request.headers.items()
+                if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}
+        async with _httpx.AsyncClient(base_url="http://127.0.0.1:8765", timeout=25.0) as cl:
+            r = await cl.request(request.method, f"/api/{rest}",
+                                 params=dict(request.query_params), content=body, headers=hdrs)
+        return Response(content=r.content, status_code=r.status_code,
+                        media_type=r.headers.get("content-type", "application/json"))
+    except Exception as _e:
+        return JSONResponse({"ok": False, "error": f"backend unreachable ({type(_e).__name__})"},
+                            status_code=502)
+
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
 
