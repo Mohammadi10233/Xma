@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🏛 معبد فرعون — امپراتوری فراعنه</title>
 <script src="telegram-web-app.js"></script>
-<script src="api_base.js"></script>
+<script>/* V199: کشِ WebView آدرسِ تونل را کهنه نگه می‌داشت — حالا هر بار تازه */
+document.write('<scr' + 'ipt src="api_base.js?v=' + Date.now() + '"><\/scr' + 'ipt>');</script>
 <style>
   @font-face{font-family:'Vazirmatn';font-style:normal;font-weight:400;src:url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Regular.woff2') format('woff2');font-display:swap}
   @font-face{font-family:'Vazirmatn';font-style:normal;font-weight:700;src:url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Bold.woff2') format('woff2');font-display:swap}
@@ -1287,17 +1288,30 @@ body{padding-top:26px}
         if(errcb) errcb({});
       });
   }
-  var _healthTimer = null;
+  var _healthTimer = null; var _healthTry = 0;
+  function _refetch_api_base(){
+    // V199: هر ۴ تلاش یک‌بار، آدرسِ تونلِ تازه از api_base.js (بدونِ کش) می‌آید
+    fetch('api_base.js?v=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.text(); })
+      .then(function(t){
+        var m = t.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+        if(m && m[0] && m[0] !== API_BASE){ API_BASE = m[0]; }
+      }).catch(function(){});
+  }
   function scheduleHealth(){
     if(_healthTimer) return;
     _healthTimer = setInterval(function(){
+      _healthTry++;
+      if(_healthTry % 4 === 2){ _refetch_api_base(); }
       fetch(API_BASE+'/api/health', {method:'GET'})
         .then(function(r){ return r.json(); })
         .then(function(j){
           if(j && j.ok){ clearInterval(_healthTimer); _healthTimer=null;
             if(getInitData()) setConn(true,'اتصال امن تأیید شد ✅'); }
         })
-        .catch(function(){});
+        .catch(function(){
+          setConn(false,'اتصال برقرار نشد — تلاشِ مجدد ('+_healthTry+')…');
+        });
     }, 4000);
   }
   function setConn(ok, t){
