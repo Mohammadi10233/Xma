@@ -1301,7 +1301,7 @@ body{padding-top:26px}
     api._r = 0;
     var body = {initData: _id};
     if(extra){ for(var k in extra){ body[k]=extra[k]; } }
-    fetch(API_BASE+path, {method:'POST', headers:{'Content-Type':'application/json'},
+    fetch(API_BASE+path, {method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},
       body: JSON.stringify(body)})
       .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
       .then(function(res){
@@ -1336,7 +1336,7 @@ body{padding-top:26px}
     _healthTimer = setInterval(function(){
       _healthTry++;
       if(_healthTry % 4 === 2){ _refetch_api_base(); }
-      fetch(API_BASE+'/api/health', {method:'GET'})
+      fetch(API_BASE+'/api/health', {method:'GET', headers:{'ngrok-skip-browser-warning':'1'}})
         .then(function(r){ return r.json(); })
         .then(function(j){
           if(j && j.ok){ clearInterval(_healthTimer); _healthTimer=null;
