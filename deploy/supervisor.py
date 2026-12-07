@@ -79,6 +79,32 @@ def get_tunnel_url(log, timeout=90):
         return None
 
 
+# ═══ V202-NGROK: دامنهٔ ثابتِ رایگان (فرمان مالک) ═══
+NGROK_DOMAIN = (os.environ.get("NGROK_DOMAIN") or "").strip()
+NGROK_TOKEN = (os.environ.get("NGROK_AUTHTOKEN") or "").strip()
+
+
+def ngrok_alive():
+    """تونلِ ثابتِ ngrok زنده است؟ هر پاسخِ HTTP (حتی 502ِ بک‌اندِ خاموش) یعنی لبه زنده است"""
+    if not NGROK_DOMAIN:
+        return False
+    try:
+        requests.get(f"https://{NGROK_DOMAIN}/api/health",
+                     headers={"ngrok-skip-browser-warning": "1"}, timeout=15)
+        return True
+    except Exception:
+        return False
+
+
+def start_ngrok():
+    """ngrok با «همان» دامنهٔ ثابت بالا می‌آید — URL هرگز عوض نمی‌شود"""
+    subprocess.run(["pkill", "-f", "ngrok http"], capture_output=True)
+    subprocess.Popen(["ngrok", "http", str(PORT), f"--url=https://{NGROK_DOMAIN}",
+                      "--log", "/tmp/ngrok.log", "--log-format", "logfmt"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=ROOT)
+    time.sleep(8)
+
+
 def main():
     proc = start_uvicorn()
     last_snap = 0.0
@@ -115,6 +141,13 @@ def main():
         tunnel_url = get_tunnel_url("/tmp/cloudflared.log", timeout=45) or None
         if tunnel_url:
             print(f"🌐 URL از لاگِ استاندارد: {tunnel_url}", flush=True)
+    if NGROK_DOMAIN and NGROK_TOKEN:
+        # V202: ngrok ثابت — URL همیشه یکی است؛ فقط سلامتِ لبه را چک کن
+        tunnel_url = f"https://{NGROK_DOMAIN}"
+        os.environ["TUNNEL_URL"] = tunnel_url
+        if not ngrok_alive():
+            start_ngrok()
+        print(f"🚇 ngrok ثابت فعال: {tunnel_url}", flush=True)
     tunnel_n = 0
     no_url_cycles = 0
 
@@ -123,6 +156,18 @@ def main():
         nonlocal cf_proc, cf_pid, tunnel_url, tunnel_n
         tunnel_n += 1
         print(f"🔄 [{(time.time() - t0) / 60:5.1f}m] {reason} — تونلِ تازه #{tunnel_n}...", flush=True)
+        if NGROK_DOMAIN and NGROK_TOKEN:
+            # V202: ngrok — همان دامنهٔ ثابت، بدونِ نگرانیِ DNS/کش
+            start_ngrok()
+            tunnel_url = f"https://{NGROK_DOMAIN}"
+            os.environ["TUNNEL_URL"] = tunnel_url
+            time.sleep(5)
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
+                                tunnel_url, "--force"], capture_output=True, text=True,
+                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10",
+                                    "WEBHOOK_RETRY_MAX": "5"})
+            print(f"   ↳ ngrok + وبهوک: {((r.stdout or r.stderr or '').strip())[:180]}", flush=True)
+            return
         try:
             if cf_proc is not None:
                 cf_proc.terminate()
@@ -172,8 +217,11 @@ def main():
             proc = start_uvicorn()
             continue
 
-        # ---------- ۲) واتچ‌داگِ تونلِ کلادفلر ----------
-        if not tunnel_alive(cf_proc, cf_pid):
+        # ---------- ۲) واتچ‌داگِ تونل (ngrok ثابت / کلادفلرِ چرخان) ----------
+        if NGROK_DOMAIN and NGROK_TOKEN:
+            if not ngrok_alive():
+                restart_tunnel("ngrok پاسخ نمی‌دهد")
+        elif not tunnel_alive(cf_proc, cf_pid):
             restart_tunnel("cloudflared مُرد")
 
         # ---------- ۲.۵) اگر هیچ URLی نداریم (تونل نیامده) → تلاشِ تازه + فال‌بکِ مطلق
