@@ -695,7 +695,9 @@ def admin_panel_kb():
         # V195: خبررسانیِ فرعون‌نشنال + گیفت‌کدِ حرفه‌ای
         [IKB("📰 خبررسانی", "adm_news", COLOR_GREEN),
          IKB("🎁 گیفت‌کد", "adm_gifts", COLOR_YELLOW)],
-        [IKB("👑 ریشهٔ ادمین", "admin_root", COLOR_GREEN)],
+        # V199 (فرمان مالک): پشتیبانِ دیتابیس — خودکارِ روزانه + دستی
+        [IKB("📥 دریافت دیتابیس", "admin_getdb", COLOR_GREEN),
+         IKB("👑 ریشهٔ ادمین", "admin_root", COLOR_GREEN)],
         [IKB("❌", "main_menu", COLOR_RED)],
     ])
 
