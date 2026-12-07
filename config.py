@@ -18,9 +18,15 @@ AUTO_DELETE_SECONDS = 120
 QUIZ_DELETE_SECONDS = 30
 # V197: سیستمِ معرفی (Referral)
 BOT_USERNAME = "Pharaohsofegbot"
-REF_REWARD_GOLD_REFERRER = 5000
-REF_REWARD_GOLD_INVITED = 2000
-REF_REWARD_XP_REFERRER = 100
+# V199 (فرمان مالک): جوایزِ سنگینِ معرفی — ارزشِ دعوت واقعاً بالا رفت!
+REF_REWARD_GOLD_REFERRER = 50000      # 🪙 طلا برای دعوت‌کننده
+REF_REWARD_WHEAT_REFERRER = 60000     # 🌾 گندم برای دعوت‌کننده
+REF_REWARD_STONE_REFERRER = 5000      # 🪨 سنگ برای دعوت‌کننده
+REF_REWARD_WOOD_REFERRER = 4000       # 🪵 چوب برای دعوت‌کننده
+REF_REWARD_CREDIT_REFERRER = 25       # 👑 اعتبار برای دعوت‌کننده
+REF_REWARD_XP_REFERRER = 250          # ⭐ XP برای دعوت‌کننده
+REF_REWARD_GOLD_INVITED = 10000       # 🪙 هدیهٔ ورودِ دعوت‌شونده
+REF_REWARD_WHEAT_INVITED = 5000       # 🌾 هدیهٔ ورودِ دعوت‌شونده
 
 # V124-FIX: قبلاً ۶۰۰ بود ولی کامنت میگفت هر ۲۰ دقیقه؛ بیرون از این فایل هیچ‌کس
 # استفاده‌اش نمی‌کرد (زمان واقعی در bot.py هاردکد ۷۲۰۰ بود). الان با واقعیت هماهنگ شد.
