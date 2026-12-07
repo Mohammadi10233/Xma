@@ -478,6 +478,25 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await db.close()
             await respond(update, ctx, "📂 <b>منوی دیگر</b>\n\nیک گزینه رو انتخاب کن:", more_menu_kb(plevel), is_important=True)
             return
+        # V198: زیرمنوهایِ گروهیِ «دیگر» — همهٔ دیتاهایِ دکمه‌ها دست‌نخورده
+        if data in ("more_assets", "more_power", "more_media"):
+            from utils.keyboards import more_assets_kb, more_power_kb, more_media_kb
+            from db import get_player_level_safe
+            db = await get_db()
+            u = await get_user(db, user.id)
+            plevel = get_player_level_safe(u, user.id)
+            await db.close()
+            if data == "more_assets":
+                _t = "🏘️ <b>املاک و قبیله</b>\n\nسرمایه‌ات، خانه‌ات و قبیله‌ات:"
+                _k = more_assets_kb(plevel)
+            elif data == "more_power":
+                _t = "⚔️ <b>قدرت و ماوراء</b>\n\nنیرویِ نظامی، سلامت و قدرت‌هایِ پنهانِ نیل:"
+                _k = more_power_kb(plevel)
+            else:
+                _t = "📢 <b>رسانه و راهنما</b>\n\nاخبارِ امپراتوری و راهنمایی:"
+                _k = more_media_kb(plevel)
+            await respond(update, ctx, _t, _k, is_important=True)
+            return
         # V195: فرعون‌نشنال + خبررسانی/گیفتِ ادمین
         if data == "pharaoh_national":
             from handlers.news_gifts import cmd_national
