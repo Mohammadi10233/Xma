@@ -49,30 +49,37 @@ _repo = os.environ.get("GITHUB_REPOSITORY") or "Mohammadi10233/Xma"
 _tok = os.environ.get("GITHUB_TOKEN") or ""
 _js = ("// V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند\n"
        f"window.API_BASE='{url.rstrip('/')}';\n")
-try:
-    import json as _json
-    import base64 as _b64
-    import urllib.request as _u
-    _hdr = {"Authorization": f"Bearer {_tok}", "Accept": "application/vnd.github+json"}
-    _sha = None
+# V198: سه تلاش با فاصله — کامیتِ ناموفق یعنی مینی‌اپِ Pages به تونلِ مرده چفت می‌ماند!
+import json as _json
+import base64 as _b64
+import time as _t
+import urllib.request as _u
+_hdr = {"Authorization": f"Bearer {_tok}", "Accept": "application/vnd.github+json"}
+for _try in range(1, 4):
     try:
+        _sha = None
+        try:
+            with _u.urlopen(_u.Request(
+                    f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
+                    headers=_hdr), timeout=20) as r:
+                _sha = (_json.load(r) or {}).get("sha")
+        except Exception:
+            _sha = None  # فایل هنوز نیست — ساختِ تازه
+        _body = {"message": "V195⚡ آدرسِ تونلِ زندهٔ بک‌اند برای مینی‌اپِ Pages",
+                 "content": _b64.b64encode(_js.encode()).decode()}
+        if _sha:
+            _body["sha"] = _sha
         with _u.urlopen(_u.Request(
                 f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
-                headers=_hdr), timeout=20) as r:
-            _sha = (_json.load(r) or {}).get("sha")
-    except Exception:
-        _sha = None  # فایل هنوز نیست — ساختِ تازه
-    _body = {"message": "V195⚡ آدرسِ تونلِ زندهٔ بک‌اند برای مینی‌اپِ Pages",
-             "content": _b64.b64encode(_js.encode()).decode()}
-    if _sha:
-        _body["sha"] = _sha
-    with _u.urlopen(_u.Request(
-            f"https://api.github.com/repos/{_repo}/contents/miniapp/api_base.js",
-            method="PUT", headers=_hdr, data=_json.dumps(_body).encode()), timeout=30) as r:
-        print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد",
-              file=sys.stderr)
-except Exception as _e:
-    print(f"⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد): {_e}",
-          file=sys.stderr)
+                method="PUT", headers=_hdr, data=_json.dumps(_body).encode()), timeout=30) as r:
+            print(f"✅ api_base.js روی ریپو به‌روز شد ({r.status}) — Pages به تونلِ جدید وصل شد",
+                  file=sys.stderr)
+        break
+    except Exception as _e:
+        print(f"⚠️ تلاش {_try}/3 کامیتِ api_base.js: {_e}", file=sys.stderr)
+        if _try == 3:
+            print("⚠️ کامیتِ api_base.js نشد (Pages تا بوتِ بعد نسخهٔ قبلی را دارد)", file=sys.stderr)
+        else:
+            _t.sleep(6)
 
 print(url)
