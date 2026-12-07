@@ -35,7 +35,10 @@ async def send_db_backup(ctx, chat_id, manual=False):
     """ارسالِ زیپِ دیتابیس به chat_id — manual=True یعنی درخواستِ دستیِ فرعون اعظم"""
     bot = getattr(ctx, "bot", ctx)
     buf = await build_db_zip()
-    from config import BOT_VERSION
+    try:
+        from config import BOT_VERSION
+    except Exception:
+        BOT_VERSION = "V199"
     try:
         db = await get_db()
         async with db.execute("SELECT COUNT(*) FROM users") as cur:
