@@ -49,7 +49,9 @@ if _BOT_ROOT not in os.sys.path:  # type: ignore[attr-defined]
 
 try:
     import config
-    BOT_TOKEN = config.BOT_TOKEN
+    # V201-ROOTFIX: توکنِ اول از محیطِ گیت‌هاب (Secret: BOT_TOKEN) — همان‌که تلگرام با آن امضا می‌کند!
+    # config.BOT_TOKEN هاردکدِ توکنِ یک باتِ قدیمیِ دیگر بود → اعتبارسنجیِ initData برای «همه» 401 می‌شد!
+    BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "").strip() or config.BOT_TOKEN
     ADMIN_ID = int(config.ADMIN_ID)
     DB_PATH = config.DB_PATH
     PROXY = (getattr(config, "TELEGRAM_PROXY_URL", "") or "").strip()
