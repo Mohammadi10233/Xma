@@ -33,6 +33,8 @@ jobs:
       DB_PASS: ${{ secrets.DB_PASS }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_PAT: ${{ secrets.GH_PAT }}   # V199: کامیتِ api_base.js با PAT → Pages همیشه تازه
+      NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}   # V202: تونلِ دامنه‌ثابتِ رایگان
+      NGROK_DOMAIN: emporium-giant-clip.ngrok-free.dev
     steps:
       - name: 📥 دریافت سورس
         uses: actions/checkout@v4
@@ -55,30 +57,56 @@ jobs:
       - name: 🗄️ بازیابیِ دیتابیسِ رمزشده (از اجرای قبلی)
         run: python deploy/db_sync.py restore
 
-      - name: 🌍 تونلِ کلادفلر + استخراجِ URL (۳ تلاش — باینریِ رسمی)
+      - name: 🌍 تونلِ https — ngrok با دامنهٔ ثابتِ رایگان (فال‌بکِ کلادفلر)
         id: tunnel
-        continue-on-error: true   # V194.4.1: اگر تونل نیامد هم وارک‌فلو نمی‌میرد؛ supervisor با فال‌بکِ Polling ادامه می‌دهد
+        continue-on-error: true   # اگر تونل نیامد هم وارک‌فلو نمی‌میرد؛ supervisor با فال‌بکِ Polling ادامه می‌دهد
         run: |
-          # باینریِ رسمیِ کلادفلر (قطعی‌تر از پکیجِ pip — هر اجرا تازه نصب می‌شود)
-          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
-            -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
-          cloudflared --version || true
           TUNNEL_URL=""
-          for i in 1 2 3; do
-            pkill -f "cloudflared tunnel" 2>/dev/null || true
-            rm -f /tmp/cloudflared.log
-            nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cloudflared.log >/dev/null 2>&1 &
-            TUNNEL_URL=$(python deploy/tunnel_url.py /tmp/cloudflared.log || true)
-            [ -n "$TUNNEL_URL" ] && { echo "✅ تونل آماده شد (تلاش $i)"; break; }
-            echo "⚠️ تلاش $i: URL نیامد — ۱۰ ثانیه صبر و تلاشِ دوباره..."
-            sleep 10
-          done
+          # ─── V202: ngrok — دامنهٔ ثابت (emporium-giant-clip.ngrok-free.dev) هیچ‌وقت عوض نمی‌شود ───
+          if [ -n "$NGROK_AUTHTOKEN" ] && [ -n "$NGROK_DOMAIN" ]; then
+            echo "🚇 ngrok با دامنهٔ ثابت: $NGROK_DOMAIN"
+            wget -q https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz -O /tmp/ngrok.tgz \
+              && tar -xzf /tmp/ngrok.tgz -C /usr/local/bin && chmod +x /usr/local/bin/ngrok || true
+            if command -v ngrok >/dev/null 2>&1; then
+              ngrok config add-authtoken "$NGROK_AUTHTOKEN" >/dev/null 2>&1 || true
+              pkill -f "ngrok http" 2>/dev/null || true
+              rm -f /tmp/ngrok.log
+              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
+              for i in 1 2 3 4 5 6; do
+                sleep 5
+                # هر پاسخِ HTTP (حتی 502 چون uvicorn هنوز بالا نیامده) یعنی لبهٔ ngrok زنده است
+                if curl -s -m 10 -o /dev/null -H "ngrok-skip-browser-warning: 1" "https://$NGROK_DOMAIN/"; then
+                  TUNNEL_URL="https://$NGROK_DOMAIN"
+                  echo "✅ تونلِ ثابتِ ngrok آماده شد"
+                  break
+                fi
+              done
+              [ -z "$TUNNEL_URL" ] && { pkill -f "ngrok http" 2>/dev/null || true; echo "⚠️ ngrok جواب نداد — فال‌بکِ کلادفلر"; }
+            fi
+          fi
+          # ─── فال‌بک: تونلِ چرخانِ کلادفلر (سبدومینِ تصادفی — منطقِ قبلی) ───
+          if [ -z "$TUNNEL_URL" ]; then
+            wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+              -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+            cloudflared --version || true
+            for i in 1 2 3; do
+              pkill -f "cloudflared tunnel" 2>/dev/null || true
+              rm -f /tmp/cloudflared.log
+              nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cloudflared.log >/dev/null 2>&1 &
+              TUNNEL_URL=$(python deploy/tunnel_url.py /tmp/cloudflared.log || true)
+              [ -n "$TUNNEL_URL" ] && { echo "✅ تونل آماده شد (تلاش $i)"; break; }
+              echo "⚠️ تلاش $i: URL نیامد — ۱۰ ثانیه صبر و تلاشِ دوباره..."
+              sleep 10
+            done
+          fi
           if [ -n "$TUNNEL_URL" ]; then
             echo "TUNNEL_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
             echo "🌐 تونل: $TUNNEL_URL"
-            echo "🏛 مینی‌اپ: $TUNNEL_URL/miniapp/"
+            case "$TUNNEL_URL" in
+              *ngrok-free.dev) TUNNEL_URL="$TUNNEL_URL" python deploy/tunnel_url.py /tmp/ngrok.log 2>&1 | tail -2 || true ;;
+            esac
           else
-            echo "❌ بعد از ۳ تلاش هیچ تونلی نیامد — supervisor با فال‌بکِ Polling ادامه می‌دهد"
+            echo "❌ بعد از همهٔ تلاش‌ها هیچ تونلی نیامد — supervisor با فال‌بکِ Polling ادامه می‌دهد"
           fi
 
       - name: 📡 ثبتِ Webhook تلگرام (حلقهٔ retry — حتی شکستِ نهایی هم وارک‌فلو را نمی‌کشد)
