@@ -1,6 +1,6 @@
 """V120: جعبه فرعونی XP - هر 5 ساعت در گروه‌ها (V124-FIX: هدر قدیمی میگفت ۳ ساعت)"""
 import logging, random, asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from telegram import InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from db import get_db, get_user, update_user, add_player_xp, get_all_groups
@@ -53,8 +53,33 @@ async def send_xp_box(bot, chat_id):
         "claimed": False,
         "winner": None,
     }
+    # V199: ثبتِ دیتابیسی — تایمرِ asyncio با ری‌استارت می‌میرد؛ جدول حافظهٔ پایدار است
+    try:
+        _db = await get_db()
+        await _ensure_xp_table(_db)
+        await _db.execute(
+            "INSERT OR REPLACE INTO xp_boxes (box_id, chat_id, message_id, xp, claimed, created_at) "
+            "VALUES (?,?,?,?,0,?)",
+            (box_id, chat_id, msg.message_id, xp_amount, datetime.now(timezone.utc).isoformat()))
+        await _db.commit()
+        await _db.close()
+    except Exception as _e:
+        logger.error(f"xp_box db insert: {_e}")
     # تایمر 5 دقیقه
     asyncio.create_task(xp_box_timeout(bot, chat_id, box_id, msg.message_id, xp_amount))
+
+
+async def _ensure_xp_table(db):
+    """V199: جدولِ جعبه‌ها — lazily ساخته می‌شود (بدونِ دست‌زدن به init دیتابیس)"""
+    await db.execute("""CREATE TABLE IF NOT EXISTS xp_boxes (
+        box_id TEXT PRIMARY KEY,
+        chat_id INTEGER NOT NULL,
+        message_id INTEGER NOT NULL,
+        xp INTEGER DEFAULT 0,
+        claimed INTEGER DEFAULT 0,
+        created_at TEXT
+    )""")
+    await db.commit()
 
 
 async def xp_box_claim(update, ctx, box_id, xp_amount=None):
@@ -66,7 +91,12 @@ async def xp_box_claim(update, ctx, box_id, xp_amount=None):
         user_id = q.from_user.id
         box = ACTIVE_XP_BOXES.get(box_id)
         if not box:
-            await q.answer("⏰ این جعبه دیگه فعال نیست!", show_alert=True)
+            # V199: جعبهٔ بی‌پشتوانه = تایمرش با ری‌استارت مرده — پیامِ کهنه را همین‌جا پاک کن
+            try:
+                await q.message.delete()
+            except Exception:
+                pass
+            await q.answer("⏰ این جعبه منقضی شد!", show_alert=True)
             return
         xp_amount = int(box.get("xp") or 0)  # همیشه مقدار سمت سرور
         if box["claimed"]:
@@ -78,6 +108,11 @@ async def xp_box_claim(update, ctx, box_id, xp_amount=None):
         box["winner_name"] = q.from_user.first_name or "نامشخص"
         db = await get_db()
         new_level, leveled_up, _ = await add_player_xp(db, user_id, xp_amount)
+        try:
+            await db.execute("UPDATE xp_boxes SET claimed=1 WHERE box_id=?", (box_id,))
+            await db.commit()
+        except Exception:
+            pass
         await db.close()
         winner_name = esc(q.from_user.first_name or "نامشخص")
         text = (
@@ -139,3 +174,38 @@ async def xp_box_timeout(bot, chat_id, box_id, message_id, xp_amount):
         # V122: حذف بعد از 40 ثانیه
         asyncio.create_task(_delete_xp_box_msg(bot, chat_id, message_id))
     ACTIVE_XP_BOXES.pop(box_id, None)
+    # V199: ردیفِ دیتابیسی هم پاک شود
+    try:
+        _db = await get_db()
+        await _db.execute("DELETE FROM xp_boxes WHERE box_id=?", (box_id,))
+        await _db.commit()
+        await _db.close()
+    except Exception:
+        pass
+
+
+async def sweep_xp_boxes(ctx):
+    """V199: جاروی جعبه‌های منقضی — تایمرِ asyncio با هر ری‌استارت می‌میرد؛
+    این تیکِ دیتابیسیِ هر ۵ دقیقه، هر جعبهٔ ۵ دقیقه‌گذشته‌ای را حذف می‌کند."""
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(seconds=300)).isoformat()
+    try:
+        db = await get_db()
+        await _ensure_xp_table(db)
+        async with db.execute(
+                "SELECT box_id, chat_id, message_id FROM xp_boxes "
+                "WHERE claimed=0 AND created_at < ?", (cutoff,)) as cur:
+            rows = await cur.fetchall()
+        for r in rows:
+            try:
+                await ctx.bot.delete_message(chat_id=r["chat_id"], message_id=r["message_id"])
+            except Exception:
+                pass
+            ACTIVE_XP_BOXES.pop(r["box_id"], None)
+        if rows:
+            await db.execute("DELETE FROM xp_boxes WHERE claimed=0 AND created_at < ?", (cutoff,))
+            await db.commit()
+            print(f"🧹 V199: {len(rows)} جعبهٔ منقضی پاک شد")
+        await db.close()
+    except Exception as e:
+        logger.error(f"sweep_xp_boxes: {e}")
