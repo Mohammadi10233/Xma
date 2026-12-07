@@ -1033,6 +1033,33 @@ body{padding-top:26px}
     }catch(e){ ud = null; }
   }
   var name = ud && (ud.first_name || ud.username) ? (ud.first_name || ud.username) : 'مهمان';
+  // ═══ V200: ریلانچِ خودکار — اگر صفحه بدونِ امضای تلگرام باز شد (لینکِ مستقیم، پستِ کانال،
+  // یا کلاینتِ fork)، یک‌بار خودکار به لینکِ رسمیِ مینی‌اپ می‌رویم تا تلگرامِ خودِ کاربر
+  // صفحه را «درست و با initData کامل» بازش کند؛ اگر باز هم نشد، پنلِ راهنما می‌آید ═══
+  var _BOT_U = 'Pharaohsofegbot';
+  function _relaunchOnce(){
+    try{
+      if(sessionStorage.getItem('v200_relaunched')) return false;
+      sessionStorage.setItem('v200_relaunched','1');
+      setTimeout(function(){ location.href = 'https://t.me/'+_BOT_U+'?startapp=relaunch'; }, 300);
+      return true;
+    }catch(e){ return false; }
+  }
+  function _clearRelaunch(){ try{ sessionStorage.removeItem('v200_relaunched'); }catch(e){} }
+  if(_hashInitData || (tg && tg.initData)) _clearRelaunch();
+  function _launchPanel(){
+    try{
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;inset:0;background:#0c0a07f5;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:14px';
+      d.innerHTML = '<div style="font-size:44px">🏛</div>'
+        + '<div style="color:#f7dd8f;font-weight:700;font-size:17px">ورودِ درست به معبدِ فرعون</div>'
+        + '<div style="color:#b3a486;font-size:14px;line-height:1.9">این صفحه باید با امضای امنِ تلگرام باز شود.<br>'
+        + 'دکمهٔ زیر را بزن؛ معبد از مسیرِ رسمی باز می‌شود — بعد در پیویِ بات<br>'
+        + 'دکمهٔ «🏛 ورود به مینی‌اپ فرعون» را لمس کن.</div>'
+        + '<a href="https://t.me/'+_BOT_U+'?startapp=boot" style="background:#e8c15a;color:#1a1408;font-weight:700;padding:12px 28px;border-radius:14px;text-decoration:none;font-size:15px">🏛 بازکردنِ درستِ معبد</a>';
+      document.body.appendChild(d);
+    }catch(e){}
+  }
   $('uname').textContent = name; $('uname2').textContent = name;
   $('uav').textContent = (name || 'ف').trim().charAt(0);
 
@@ -1258,7 +1285,13 @@ body{padding-top:26px}
           setTimeout(function(){ api(path, cb, extra, errcb); }, 900);
           return;
         }
-        setConn(false,'امضای امن از تلگرام نیامد ⚠️ — اپ را ببند و دوباره باز کن');
+        // V200: dead-end نیست — یک‌بار خودکار ریلانچ با لینکِ رسمی؛ اگر باز هم نشد، پنلِ راهنما
+        if(_relaunchOnce()){
+          setConn(false,'بازکردنِ خودکارِ درستِ معبد… 🏛');
+        } else {
+          setConn(false,'امضای امن نیامد ⚠️ — از دکمهٔ پایینِ صفحه وارد شو');
+          _launchPanel();
+        }
       } else {
         setConn(false,'خارج از تلگرام باز شده');
       }
