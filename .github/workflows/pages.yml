@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true   # V200.1: تازه‌ترین محتوا برنده است — ضدِ صف و تداخل
 
 jobs:
   deploy:
@@ -41,4 +41,9 @@ jobs:
           path: "_pages"
       - name: 🚀 دیپلوی
         id: deployment
+        uses: actions/deploy-pages@v4
+      # V200.1: خطایِ گذرا ("Fetching artifact metadata failed") یک‌بار خودکار تکرار می‌شود
+      - name: 🔁 دیپلویِ مجدد (خطایِ گذرا)
+        if: failure() && steps.deployment.conclusion == 'failure'
+        id: deployment_retry
         uses: actions/deploy-pages@v4
