@@ -22,7 +22,7 @@ import config
 from db import get_db, get_user, get_entity_user, get_player_level_safe
 from handlers.entities import RACE_VAMPIRE, RACE_WEREWOLF
 from handlers.entity_bite_events import VAMPIRE_EVENTS, WEREWOLF_EVENTS
-from handlers.entity_common import get_display_name, grant_mortal_currencies
+from handlers.entity_common import get_display_name, grant_mortal_currencies, spawn_ritual
 from utils.helpers import esc, en_num, format_big, now_iso
 
 logger = logging.getLogger(__name__)
@@ -278,12 +278,14 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
 
         ACTIVE_BITES.add(user.id)
         ACTIVE_BITES.add(victim_id)
-        try:
-            await _run_bite(update, ctx, user.id, a_name, victim_id, victim_name,
-                            race, race_icon, race_name, rw, victim_loss)
-        finally:
+        # V202-FREEZEFIX (فرمان مالک): آیین در تسکِ مستقل — هندلر فوری برمی‌گردد و
+        # هیچ آپدیتِ دیگری پشتِ آیینِ ۶۰ثانیه‌ای صف نمی‌کشد؛ بات هرگز متوقف نمی‌ماند.
+        def _bite_cleanup(_t):
             ACTIVE_BITES.discard(user.id)
             ACTIVE_BITES.discard(victim_id)
+        spawn_ritual(_run_bite(update, ctx, user.id, a_name, victim_id, victim_name,
+                               race, race_icon, race_name, rw, victim_loss)
+                     ).add_done_callback(_bite_cleanup)
     except Exception as e:
         logger.error(f"entity_bite error: {e}", exc_info=True)
         try:
@@ -304,7 +306,7 @@ async def _run_bite(update, ctx, user_id, a_name, victim_id, victim_name,
     pool = list(VAMPIRE_EVENTS if race == RACE_VAMPIRE else WEREWOLF_EVENTS)
     random.shuffle(pool)
     try:
-        anim = await msg.reply_text("...", parse_mode="HTML")
+        anim = await asyncio.wait_for(msg.reply_text("...", parse_mode="HTML"), timeout=30)
     except Exception:
         anim = None
     total = config.BITE_STAGES
@@ -331,7 +333,7 @@ async def _run_bite(update, ctx, user_id, a_name, victim_id, victim_name,
                 f"🕐 ساعت مرگ: <code>{_now_hms()}</code>")
         if anim:
             try:
-                await anim.edit_text(text, parse_mode="HTML")
+                await asyncio.wait_for(anim.edit_text(text, parse_mode="HTML"), timeout=30)
             except Exception:
                 anim = None
         if stage < total:
