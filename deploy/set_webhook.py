@@ -90,6 +90,29 @@ def ensure(token, base, secret):
     return set_with_retry(token, _payload(base, secret), why="ensure: url changed")
 
 
+def _set_menu_button(token):
+    """V200 — دکمهٔ منوی چت (برگرِ پایین): web_app با URLِ پایدارِ Pages؛
+    تلگرام هنگام بازکردن initData می‌دهد — ورودیِ دومِ همیشه‌زندهٔ مینی‌اپ"""
+    pages = ""
+    try:
+        _p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "miniapp", "pages_url.txt")
+        with open(_p, encoding="utf-8") as f:
+            pages = (f.read() or "").strip()
+    except Exception:
+        pages = ""
+    if not pages.startswith("https://"):
+        print("⚠️ menu button: pages_url.txt معتبر نیست — ست نشد", file=sys.stderr)
+        return
+    d = _api(token, "setChatMenuButton",
+             {"menu_button": {"type": "web_app", "text": "🏛 معبد فرعون",
+                              "web_app": {"url": pages}}})
+    if d.get("ok"):
+        print(f"✅ دکمهٔ منو = {pages}", file=sys.stderr)
+    else:
+        print(f"⚠️ setChatMenuButton: {d.get('description')}", file=sys.stderr)
+
+
 def main():
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = {a for a in sys.argv[1:] if a.startswith("--")}
@@ -114,6 +137,11 @@ def main():
         ensure(token, base, secret)
     else:  # پیش‌فرض و --force هر دو: ست با حلقهٔ retry
         set_with_retry(token, payload, why="force (تونلِ تازه)" if "--force" in flags else "")
+    # V200: دکمهٔ منو (برگرِ پایین) همیشه = Pagesِ پایدار — ورودیِ دومِ همیشه‌زنده
+    try:
+        _set_menu_button(token)
+    except Exception as _e:
+        print(f"⚠️ menu button: {_e}", file=sys.stderr)
     # exit code همیشه ۰ — ادامهٔ وارک‌فلو (استارتِ بات) مقدس است!
 
 
