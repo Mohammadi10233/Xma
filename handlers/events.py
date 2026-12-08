@@ -78,7 +78,7 @@ GIFT_PARADISE = {"elephant": 16, "soldier": 33, "wolf": 33, "priest": 33,
 EVENTS = {
     "nile": {
         "key": "nile", "title": "نیل فرعون", "emoji": "🌊", "img": "event_nile.jpg",
-        "good": True, "story": "هapi بزرگ طغیان کرد و خونِ تازه در رگ‌های امپراتوری جاری شد!",
+        "good": True, "story": "هاپی بزرگ طغیان کرد و خونِ تازه در رگ‌های امپراتوری جاری شد!",
         "effects": {"prod": 3, "plant": -5, "power": 2, "daily": 7, "disease": -20, "shop": -15},
         "gift": {"mode": "add", "items": GIFT_NILE},
     },
