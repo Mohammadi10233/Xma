@@ -569,7 +569,7 @@ async def buy_custom_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE, item_
         f"📦 آیتم: <b>{_esc(item_name)}</b>\n"
         f"🪙 قیمتِ واحد: <code>{to_persian_num(unit_price)}</code> طلا\n"
         f"{_SEP_EV}\n"
-        "✍️ حالا <b>فقط عددِ دلخواه</b> را بفرست (۱ تا ۱۰۰۰۰):\n"
+        "✍️ حالا <b>فقط عددِ دلخواه</b> را بفرست (۱ تا ۱٫۰۰۰٫۰۰۰):\n"
         "مثال: <code>250</code>\n\n"
         "❌ انصراف: /cancel_buy",
         parse_mode="HTML")
@@ -691,8 +691,8 @@ async def maybe_pending_buy(update: Update, ctx: ContextTypes.DEFAULT_TYPE, db, 
     if not clean:
         return False
     qty = int(clean)
-    if qty < 1 or qty > 10000:
-        await update.message.reply_text("🔢 عدد باید بین ۱ تا ۱۰۰۰۰ باشد — دوباره بفرست یا /cancel_buy",
+    if qty < 1 or qty > 1_000_000:
+        await update.message.reply_text("🔢 عدد باید بین ۱ تا ۱٫۰۰۰٫۰۰۰ باشد — دوباره بفرست یا /cancel_buy",
                                         parse_mode="HTML")
         return True
     ok, msg = await purchase_core(db, update.effective_user.id, item_key, qty)
