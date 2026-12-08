@@ -517,6 +517,14 @@ async def cmd_profile(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             medical_info = await get_medical_profile_info(db, target_user.id)
         except Exception as me:
             logger.error(f"medical profile info error: {me}")
+        # V203 (فرمان مالک): جنسیت و ژن‌ها در پروفایل — خطِ ژنتیک بالای بخشِ پزشکی
+        try:
+            from handlers.genetics import profile_gene_line
+            _gene_line = await profile_gene_line(db, target_user.id)
+            if _gene_line:
+                medical_info = _gene_line + medical_info
+        except Exception:
+            pass
         # V84: اطلاعات سطح بازیکن
         from db import get_player_level_safe, get_level_progress, MAX_PLAYER_LEVEL, xp_needed_for_level, FEATURE_LEVEL_REQUIREMENTS
         player_level = get_player_level_safe(u, target_user.id)
