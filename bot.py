@@ -2827,6 +2827,9 @@ async def _run_bot_once():
     # V142: پنل نظارت و ریست سایه‌ها (چک ادمین داخل هندلر)
     app.add_handler(CommandHandler("shadow_admin", cmd_shadow_admin))
     app.add_handler(CommandHandler("shadow_reset", cmd_shadow_reset))
+    # V208 (فرمان مالک): زیپِ سورسِ با توضیحات — فقط فرعون اعظم
+    from handlers.admin_backup import cmd_vzip
+    app.add_handler(CommandHandler("vzip", cmd_vzip))
     # V128: /ping بدون هیچ middleware و بدون دیتابیس - عیب‌یاب مطلق
     app.add_handler(CommandHandler("ping", cmd_ping))
 
