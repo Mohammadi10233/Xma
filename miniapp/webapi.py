@@ -63,7 +63,7 @@ except Exception as _cfg_e:  # بات نباید بمیرد — فقط مینی�
     BOT_TOKEN = ADMIN_ID = DB_PATH = PROXY = None
     PORT = 8765
 
-VERSION = "V207"  # V207 = کارتِ مینیمال + هوش مصنوعی + ژنتیک + تم‌ها — پایه: V206/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
+VERSION = __import__("config").BOT_VERSION
                   # + بازی دوم (فرعون M) اجرا شد (/lib/three.min.js) + حذف بازی «راه فرعون» — مینی‌اپ عین V167
 MENU_TEXT = "PHARAOH"
 CF_RELEASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{arch}"
