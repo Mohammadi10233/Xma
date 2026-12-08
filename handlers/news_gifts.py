@@ -105,8 +105,20 @@ async def cmd_national(update, ctx):
             await q.message.reply_text(text, parse_mode="HTML")
         await q.answer()
     else:
-        await update.message.reply_text(text, parse_mode="HTML",
-                                        disable_web_page_preview=True)
+        # V205 (فرمان مالک): فرعون‌نشنال با عکسِ سینماییِ اختصاصی
+        try:
+            from pathlib import Path as _P
+            _img = _P(__file__).resolve().parent.parent / "miniapp" / "img" / "national.jpg"
+            if _img.exists():
+                with open(_img, "rb") as _fh:
+                    await update.message.reply_photo(_fh, caption=text[:1000], parse_mode="HTML",
+                                                     disable_web_page_preview=True)
+            else:
+                await update.message.reply_text(text, parse_mode="HTML",
+                                                disable_web_page_preview=True)
+        except Exception:
+            await update.message.reply_text(text, parse_mode="HTML",
+                                            disable_web_page_preview=True)
 
 
 async def news_add(update: Update, ctx, raw):
