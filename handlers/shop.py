@@ -549,7 +549,8 @@ async def buy_custom_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE, item_
     if not item_info:
         await q.answer("آیتم یافت نشد!", show_alert=True)
         return
-    item_type, item_name, _ = item_info
+    item_type, _, _ = item_info
+    item_name = find_item_name(item_key)
     db = await get_db()
     try:
         await _ensure_pending_table(db)
@@ -658,6 +659,7 @@ async def purchase_core(db, user_id, item_key, qty):
         else:
             await update_user(db, user_id, gold=u2["gold"] + need_gold)
             return False, "این غذا تحویل‌پذیر نیست — طلا پس داده شد!"
+    item_name = find_item_name(item_key)
     return True, (f"✅ <b>خرید شد!</b>\n"
                   f"📦 {_esc(item_name)} × <b>{to_persian_num(qty)}</b>\n"
                   f"🪙 کسرِ طلا: <b>{_fbig(need_gold)}</b>"
