@@ -236,61 +236,46 @@ def gen_card(uid, d_i, world, name, gold, sec, wheat=0, wood=0, credit=0):
         _glyph(dr, GLYPHS[(i + 2) % 5], 30 + i * 60, H - 52, 40, acol + (100,))
     dr.rounded_rectangle([10, 10, W - 10, H - 10], 34, outline=ac + (235,), width=5)
 
-    f_num = _f("Vazirmatn-Bold.ttf", 58)
-    f_nm = _f("Vazirmatn-Bold.ttf", 42)
-    f_rv = _f("Vazirmatn-Bold.ttf", 30)
-    f_rl = _f("Vazirmatn-Regular.ttf", 25)
-    f_ph = _f("Vazirmatn-Bold.ttf", 40)
+    f_num = _f("Vazirmatn-Bold.ttf", 62)
+    f_nm = _f("Vazirmatn-Bold.ttf", 38)
+    f_rv = _f("Vazirmatn-Bold.ttf", 26)
+    f_rl = _f("Vazirmatn-Regular.ttf", 21)
 
-    # ── ستونِ چپ: منابع زیر هم (مرتب و تمیز) ──
-    rows = [("طلا", _big(gold), (255, 224, 120)),
-            ("سنگ", _big(sec), (205, 212, 222)),
-            ("گندم", _big(wheat), (240, 205, 105)),
-            ("چوب", _big(wood), (218, 178, 128)),
-            ("اعتبار", _big(credit), (150, 228, 190))]
-    px, py, rh = 96, 148, 76
-    dr.rounded_rectangle([px - 26, py - 30, px + 390, py + rh * len(rows) + 6],
-                         26, fill=(0, 0, 0, 92), outline=ac + (95,), width=2)
-    yy = py
-    for lbl, val, col in rows:
-        _txt(dr, (px, yy + 2), lbl, f_rl, tcol)
-        _txt(dr, (px + 105, yy - 4), val, f_rv, col)
-        yy += rh
-
-    # ── نشانکِ طلایی (بالا-راست) بالای شماره کارت ──
-    chx0, chx1, chy0, chy1 = W - 330, W - 170, 88, 172
+    # ── چپ: نشانکِ طلایی بالای شماره، شمارهٔ کارت + اسم ──
+    chx0, chx1, chy0, chy1 = 56, 216, 76, 160
     dr.rounded_rectangle([chx0, chy0, chx1, chy1], 16, fill=(232, 193, 90, 255),
                          outline=(120, 86, 20, 255), width=4)
     for yy2 in (chy0 + 26, chy0 + 48, chy0 + 70):
         dr.line([(chx0 + 10, yy2), (chx1 - 10, yy2)], fill=(120, 86, 20, 220), width=3)
     dr.ellipse([chx0 + 58, chy0 + 14, chx0 + 92, chy0 + 48], fill=(120, 86, 20, 255))
-
-    # ── شماره کارت (آیدی عددی) + اسم زیرش — راست‌چین ──
     s = str(uid).rjust(10, "0")
     num = s[:4] + " " + s[4:7] + " " + s[7:]
-    try:  # V207: عدد = LTR خام تا گروه‌ها برعکس نشوند
-        dr.text((W - 560, 208), num, font=f_num, fill=acol)
+    try:  # عدد = LTR خام تا گروه‌ها برعکس نشوند
+        dr.text((56, 196), num, font=f_num, fill=acol)
     except Exception:
-        _txt(dr, (W - 560, 208), num, f_num, acol)
-    _txt(dr, (W - 560, 292), (name or "فرعون")[:24], f_nm, tcol)
+        _txt(dr, (56, 196), num, f_num, acol)
+    _txt(dr, (58, 296), (name or "فرعون")[:22], f_nm, tcol)
 
-    # ── PHARAOH CARD — عمودی در لبهٔ راست، حرف‌به‌حرف با درخشش طلایی ──
-    word = "PHARAOH CARD"
-    shades = [(255, 224, 120), (232, 193, 90), (212, 165, 60), (250, 240, 200)]
-    x_ph = W - 62
-    y0 = 66
-    for i2, ch in enumerate(word):
-        if ch == " ":
-            continue
-        col = shades[i2 % len(shades)]
+    # ── راست: منابع — کوچک و مرتب، راست‌چین ──
+    rows = [("طلا", _big(gold), (255, 224, 120)),
+            ("سنگ", _big(sec), (205, 212, 222)),
+            ("گندم", _big(wheat), (240, 205, 105)),
+            ("چوب", _big(wood), (218, 178, 128)),
+            ("اعتبار", _big(credit), (150, 228, 190))]
+    rh, rx2 = 54, W - 48
+    py0 = 170
+    panel_w = 300
+    dr.rounded_rectangle([rx2 - panel_w, py0 - 26, rx2, py0 + rh * len(rows) + 4],
+                         22, fill=(0, 0, 0, 92), outline=ac + (95,), width=2)
+    yy = py0
+    for lbl, val, col in rows:
         try:
-            dr.text((x_ph + 3, y0 + i2 * 38 + 3), ch, font=f_ph, fill=(0, 0, 0, 160))
-            dr.text((x_ph, y0 + i2 * 38), ch, font=f_ph, fill=col + (255,))
+            vw = dr.textlength(val, font=f_rv)
         except Exception:
-            dr.text((x_ph, y0 + i2 * 38), ch, font=f_ph, fill=col)
-    dr.line([(x_ph - 16, y0 - 18), (x_ph + 22, y0 - 18)], fill=ac + (200,), width=3)
-    dr.line([(x_ph - 16, y0 + len(word) * 38 - 6), (x_ph + 22, y0 + len(word) * 38 - 6)],
-            fill=ac + (200,), width=3)
+            vw = 130
+        _txt(dr, (rx2 - 22 - vw, yy - 2), val, f_rv, col)
+        _txt(dr, (rx2 - panel_w + 18, yy + 4), lbl, f_rl, tcol)
+        yy += rh
 
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(OUT, "card_%d_%d_%s.png" % (uid, d_i + 1, _WKEY.get(world, "fa")))
@@ -522,6 +507,10 @@ async def card_cb(update, ctx):
         await q.answer("🗿 تنها یک دنیا داریم: امپراطوری فانیِ ۷۰ سطحی!", show_alert=True)
         world = WORLD_FA
     elif d == "card:get":
+        # V208 (رفعِ «فقط لاجورد»): اگر کاربر از منوی تلگرام طرحی نزده بود، از انتخابِ DB صادر کن
+        if "card_d" not in st:
+            _sel = selected_design(u.id, world)
+            d_i = _sel if _sel is not None else 0
         await q.answer(fa("در حال ضرب کارت سلطنتی…"), show_alert=False)
         await _issue(q, u.id, d_i, world, st)
         return
@@ -669,7 +658,9 @@ async def send_profile_message(bot, chat_id, uid, world, text, keyboard=None, re
     وگرنه عکسِ کارت با کپشنِ کوتاه بالای پیامِ متنِ کامل — دیگر هیچ‌چیز داخلِ عکسِ رندر نمی‌شود."""
     text = text or ""
     _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
-    d = selected_design(uid, world)
+    # V208 (رفعِ «فقط لاجورد»): پروفایل با world=None صدا می‌شد و ردیفِ طرح پیدا نمی‌شد!
+    w2 = world if (world and world in _WKEY) else WORLD_FA
+    d = selected_design(uid, w2)
     if d is None:
         d = 0
     p = None
