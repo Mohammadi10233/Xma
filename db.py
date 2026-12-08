@@ -1424,9 +1424,109 @@ async def is_user_in_clan(db, user_id):
 async def update_user(db, user_id, **fields):
     if not fields:
         return
+    # ═══ V206: سقفِ دائمیِ منابع — مازادِ هر فرعون به بیت‌المال می‌رود (ادمین معاف) ═══
+    try:
+        import config as _cfg
+        if int(user_id) != int(getattr(_cfg, "ADMIN_ID", 0) or 0):
+            _over = {}
+            for _k, _cap in RESOURCE_CAPS.items():
+                _v = fields.get(_k)
+                if isinstance(_v, int) and _v > _cap:
+                    _over[_k] = _v - _cap
+                    fields[_k] = _cap
+            if _over:
+                await _caps_ensure(db)
+                await db.execute("INSERT OR IGNORE INTO treasury (user_id) VALUES (0)")
+                _tsets = ", ".join(f"{k} = COALESCE({k},0) + ?" for k in _over)
+                await db.execute(f"UPDATE treasury SET {_tsets} WHERE user_id = 0", list(_over.values()))
+                _names = CAP_FA
+                _lines = [f"• {_names.get(k, k)}: {v:,}".replace(",", "٫") for k, v in _over.items()]
+                await db.execute(
+                    "INSERT INTO cap_notices (user_id, body, created) VALUES (?,?,?)",
+                    (int(user_id),
+                     "⚖️ <b>قانونِ سقفِ امپراتوری</b>\n"
+                     "مازادِ منابعِ تو از سقفِ مجاز بیشتر بود و به <b>بیت‌المالِ فرعون</b> منتقل شد:\n"
+                     + "\n".join(_lines) +
+                     "\n\n🏛 این قانون دائمی است — مازادِ ذخیره‌ات خرج کن تا به سقف نخوری!",
+                     datetime.now(timezone.utc).isoformat()))
+    except Exception:
+        pass
     sets = ", ".join(f"{k} = ?" for k in fields)
     vals = list(fields.values()) + [user_id]
     await db.execute(f"UPDATE users SET {sets} WHERE user_id = ?", vals)
+    await db.commit()
+
+
+# ═══════════ V206: سقفِ منابع + بیت‌المال (فرمانِ مالک — دائمی) ═══════════
+RESOURCE_CAPS = {"gold": 400_000_000, "wheat": 450_000_000, "stone": 100_000_000,
+                 "wood": 100_000_000, "credit": 5_000}
+CAP_FA = {"gold": "🪙 طلا", "wheat": "🌾 گندم", "stone": "🪨 سنگ",
+          "wood": "🪵 چوب", "credit": "⭐ اعتبار"}
+
+
+async def _caps_ensure(db):
+    await db.execute(
+        "CREATE TABLE IF NOT EXISTS cap_notices ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, body TEXT, "
+        "created TEXT, sent INTEGER DEFAULT 0)")
+    await db.execute(
+        "CREATE TABLE IF NOT EXISTS treasury (user_id INTEGER PRIMARY KEY, "
+        "gold INTEGER DEFAULT 0, wheat INTEGER DEFAULT 0, stone INTEGER DEFAULT 0, "
+        "wood INTEGER DEFAULT 0)")
+    try:
+        await db.execute("ALTER TABLE treasury ADD COLUMN credit INTEGER DEFAULT 0")
+    except Exception:
+        pass
+    await db.commit()
+
+
+async def enforce_caps(db, admin_id):
+    """جاروی سقف — مازادِ همهٔ فرعون‌ها به بیت‌المال (سطرِ user_id=0) می‌رود؛ خروجی: تعدادِ مُخلَّص‌ها"""
+    await _caps_ensure(db)
+    moved = 0
+    async with db.execute(
+            "SELECT user_id, gold, wheat, stone, wood, credit FROM users WHERE is_blocked = 0") as cur:
+        rows = await cur.fetchall()
+    for r in rows:
+        uid = r[0]
+        if uid == admin_id:
+            continue
+        over = {}
+        for k, cap in RESOURCE_CAPS.items():
+            v = r[k] if r[k] is not None else 0
+            if v > cap:
+                over[k] = v - cap
+        if not over:
+            continue
+        sets = ", ".join(f"{k} = ?" for k in over)
+        vals = [RESOURCE_CAPS[k] for k in over] + [uid]
+        await db.execute(f"UPDATE users SET {sets} WHERE user_id = ?", vals)
+        await db.execute("INSERT OR IGNORE INTO treasury (user_id) VALUES (0)")
+        tsets = ", ".join(f"{k} = COALESCE({k},0) + ?" for k in over)
+        await db.execute(f"UPDATE treasury SET {tsets} WHERE user_id = 0", list(over.values()))
+        lines = [f"• {CAP_FA.get(k, k)}: {v:,}".replace(",", "٫") for k, v in over.items()]
+        await db.execute(
+            "INSERT INTO cap_notices (user_id, body, created) VALUES (?,?,?)",
+            (int(uid),
+             "⚖️ <b>قانونِ سقفِ امپراتوری</b>\n"
+             "مازادِ منابعِ تو به <b>بیت‌المالِ فرعون</b> منتقل شد:\n" + "\n".join(lines) +
+             "\n\n🏛 مازادِ ذخیره‌ات خرج کن — این قانون دائمی است!",
+             datetime.now(timezone.utc).isoformat()))
+        moved += 1
+    await db.commit()
+    return moved
+
+
+async def pending_cap_notices(db, limit=40):
+    await _caps_ensure(db)
+    async with db.execute(
+            "SELECT id, user_id, body FROM cap_notices WHERE sent = 0 ORDER BY id LIMIT ?",
+            (limit,)) as cur:
+        return await cur.fetchall()
+
+
+async def mark_cap_notice_sent(db, nid):
+    await db.execute("UPDATE cap_notices SET sent = 1 WHERE id = ?", (nid,))
     await db.commit()
 
 
