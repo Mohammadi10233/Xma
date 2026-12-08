@@ -362,9 +362,19 @@ async def genetics_panel_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                     f"🧬 ژن‌های تو: <b>{gene_names(genes, row['gender'])}</b>\n"
                     f"👑 ژنِ برتر: <b>{hg['name']}</b>\n\n"
                     "از دکمه‌های زیر استفاده کن:")
+            kb = GENETICS_KB
         else:
-            body = "هنوز جنسیتت ثبت نشده — با اولین دستور، گیتِ ثبت جلوی تو می‌آید 😌\n\n"
-        await q.edit_message_text(PANEL_INTRO + body, reply_markup=GENETICS_KB, parse_mode="HTML")
+            # V203: ادمین‌ها از گیت عبور می‌کنند — ثبتِ جنسیت از همین‌جا هم ممکن است
+            body = ("هنوز جنسیتت ثبت نشده 😌 اول با دکمهٔ زیر ثبت کن تا ۴ ژنَت مشخص شود؛ "
+                    "بعد «ژن من» شناسنامهٔ کاملت را می‌دهد:\n")
+            kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton("🚹 مرد", callback_data="gender_set_male"),
+                 InlineKeyboardButton("🚺 زن", callback_data="gender_set_female")],
+                [InlineKeyboardButton("🧬 ژن من", callback_data="gene_my"),
+                 InlineKeyboardButton("🧬 ژن فرعونی چیست؟ (اطلاعات کامل)", callback_data="gene_info")],
+                [InlineKeyboardButton("🔙 برگشت", callback_data="med_menu")],
+            ])
+        await q.edit_message_text(PANEL_INTRO + body, reply_markup=kb, parse_mode="HTML")
         try:
             await q.answer()
         except Exception:
