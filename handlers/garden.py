@@ -315,9 +315,7 @@ async def garden_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         pest_line = (f"🧪 آفت‌کش فعال تا {_fmt_hm((pest_active - _now()).total_seconds())}"
                      if pest_active and pest_active > _now() else "🧪 آفت‌کش خاموش")
         text = (
-            "╔══════════════════════╗\n"
-            "║   🌱 باغ فرعون 🌱    ║\n"
-            "╚══════════════════════╝\n\n"
+            "═══ 🌱 باغ فرعون 🌱 ═══\n\n"
             f"🏅 سطح تو: <code>{en_num(lvl)}</code> — 🟫 کرت‌ها: <code>{en_num(n_plots)}</code>\n"
             f"💧 حوض: <code>{en_num(int(g.get('pond_water') or 0))}</code>٪ از "
             f"<code>{en_num(int(config.GARDEN_POND_CAP.get(g.get('pond_level') or 1)))}</code>٪\n"
@@ -463,7 +461,13 @@ async def plant_do(update: Update, ctx: ContextTypes.DEFAULT_TYPE, plot_idx: int
         pest_pct = config.GARDEN_PESTICIDE_PEST_PCT if pest_active else pr["pest"]
         sick = 1 if random.random() * 100 < pest_pct else 0
         reason = random.choice(DISEASE_REASONS.get(product, ["دلیل نامعلوم!"])) if sick else None
-        ready = now + timedelta(hours=pr["hours"])
+        # V205: رویدادِ ماه — زمانِ کاشتِ کمتر/بیشتر
+        try:
+            from handlers.events import event_plant_mult
+            _ph = pr["hours"] * event_plant_mult()
+        except Exception:
+            _ph = pr["hours"]
+        ready = now + timedelta(hours=_ph)
         await db.execute(
             "INSERT INTO garden_plots (user_id, plot_idx, product, planted_at, ready_at, "
             "value_penalty, sick, sick_reason, notif) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 0) "
