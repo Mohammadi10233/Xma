@@ -2772,7 +2772,7 @@ def event_of(uid: int):
             con.close()
         return {"ok": True,
                 "event": {"key": ev["key"], "title": ev["title"], "emoji": ev["emoji"],
-                          "img": "/img/" + ev["img"], "good": bool(ev["good"]), "story": ev["story"],
+                          "img": "img/" + ev["img"],  # V206: نسبی — Pages از زیرِ /Xma/ سرو می‌کند "good": bool(ev["good"]), "story": ev["story"],
                           "effects": ev["effects"],
                           "gift": {"mode": ev["gift"]["mode"], "items": ev["gift"]["items"]},
                           "month_name": MONTH_NAMES[jm - 1], "jy": jy, "jd": jd,
