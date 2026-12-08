@@ -205,9 +205,11 @@ def _glyph(dr, kind, x, y, s, col):
 GLYPHS = ["ankh", "eye", "sun", "scarab", "pyramid"]
 
 
-def gen_card(uid, d_i, world, name, gold, sec):
-    """تولید کارت — sec: سنگ فانی | اعداد با K/M/B
-    V167: اگر عکس هنری کارت موجود باشد زیر لایه‌ها می‌نشیند + گرادیان تاریک پایین برای خوانایی"""
+def gen_card(uid, d_i, world, name, gold, sec, wheat=0, wood=0, credit=0):
+    """V207 (فرمان مالک): کارتِ مینیمال — فقط این‌ها:
+    • شماره کارت = آیدیِ عددی  • اسم زیرِ شماره  • نشانکِ طلایی بالای شماره
+    • منابع (طلا/سنگ/گندم/چوب/اعتبار) در ستونِ چپ  • PHARAOH CARD عمودیِ خفن در لبهٔ راست
+    هیچ متنِ دیگری وجود ندارد."""
     d_i = max(0, min(NCARDS - 1, int(d_i)))
     nm, c1, c2, ac, light, pat = DESIGNS[d_i]
     img = Image.new("RGB", (W, H), c1)
@@ -220,49 +222,96 @@ def gen_card(uid, d_i, world, name, gold, sec):
             pass
     dr = ImageDraw.Draw(img, "RGBA")
     if ap:
-        # شستوی رنگی هویت کارت + گرادیان تاریک پایین برای خوانایی متن
-        dr.rectangle([0, 0, W, H], fill=c1 + (92,))
+        dr.rectangle([0, 0, W, H], fill=c1 + (110,))
         for y in range(H // 3, H):
             t = (y - H // 3) / (H - H // 3 - 1)
-            dr.line([(0, y), (W, y)], fill=(0, 0, 0, int(150 * t)))
+            dr.line([(0, y), (W, y)], fill=(0, 0, 0, int(165 * t)))
     else:
         _grad(dr, c1, c2)
     _pattern(dr, pat, ac)
     tcol = (250, 246, 232) if light else (52, 34, 10)
     acol = ac if light else tuple(max(0, c - 30) for c in ac)
     for i in range(16):
-        _glyph(dr, GLYPHS[i % 5], 30 + i * 60, 8, 40, acol + (120,))
-        _glyph(dr, GLYPHS[(i + 2) % 5], 30 + i * 60, H - 52, 40, acol + (120,))
-    dr.rounded_rectangle([10, 10, W - 10, H - 10], 34, outline=ac + (220,), width=5)
-    f_t  = _f("Vazirmatn-Bold.ttf", 40)
-    f_n  = _f("Vazirmatn-Bold.ttf", 58)
-    f_m  = _f("Vazirmatn-Regular.ttf", 30)
-    f_s  = _f("Vazirmatn-Regular.ttf", 24)
-    f_d  = _f("Vazirmatn-Bold.ttf", 34)
-    _txt(dr, (40, 60), "بانک مرکزی امپراتوری فراعنه", f_t, tcol)
-    _txt(dr, (W - 430, 62), f"کارت {d_i + 1} از {NCARDS} — {nm}", f_s, acol)
-    # چیپ طلایی
-    dr.rounded_rectangle([60, 150, 190, 230], 16, fill=(228, 186, 92), outline=(120, 86, 20), width=3)
-    for yy in (173, 196, 219):
-        dr.line([(66, yy), (184, yy)], fill=(120, 86, 20), width=3)
-    _txt(dr, (W - 220, 150), "فرعون کارد", f_m, tcol)
-    # آیدی عددی درشت (فقط عدد — فرمان مالک)
+        _glyph(dr, GLYPHS[i % 5], 30 + i * 60, 8, 40, acol + (100,))
+        _glyph(dr, GLYPHS[(i + 2) % 5], 30 + i * 60, H - 52, 40, acol + (100,))
+    dr.rounded_rectangle([10, 10, W - 10, H - 10], 34, outline=ac + (235,), width=5)
+
+    f_num = _f("Vazirmatn-Bold.ttf", 58)
+    f_nm = _f("Vazirmatn-Bold.ttf", 42)
+    f_rv = _f("Vazirmatn-Bold.ttf", 30)
+    f_rl = _f("Vazirmatn-Regular.ttf", 25)
+    f_ph = _f("Vazirmatn-Bold.ttf", 40)
+
+    # ── ستونِ چپ: منابع زیر هم (مرتب و تمیز) ──
+    rows = [("طلا", _big(gold), (255, 224, 120)),
+            ("سنگ", _big(sec), (205, 212, 222)),
+            ("گندم", _big(wheat), (240, 205, 105)),
+            ("چوب", _big(wood), (218, 178, 128)),
+            ("اعتبار", _big(credit), (150, 228, 190))]
+    px, py, rh = 96, 148, 76
+    dr.rounded_rectangle([px - 26, py - 30, px + 390, py + rh * len(rows) + 6],
+                         26, fill=(0, 0, 0, 92), outline=ac + (95,), width=2)
+    yy = py
+    for lbl, val, col in rows:
+        _txt(dr, (px, yy + 2), lbl, f_rl, tcol)
+        _txt(dr, (px + 105, yy - 4), val, f_rv, col)
+        yy += rh
+
+    # ── نشانکِ طلایی (بالا-راست) بالای شماره کارت ──
+    chx0, chx1, chy0, chy1 = W - 330, W - 170, 88, 172
+    dr.rounded_rectangle([chx0, chy0, chx1, chy1], 16, fill=(232, 193, 90, 255),
+                         outline=(120, 86, 20, 255), width=4)
+    for yy2 in (chy0 + 26, chy0 + 48, chy0 + 70):
+        dr.line([(chx0 + 10, yy2), (chx1 - 10, yy2)], fill=(120, 86, 20, 220), width=3)
+    dr.ellipse([chx0 + 58, chy0 + 14, chx0 + 92, chy0 + 48], fill=(120, 86, 20, 255))
+
+    # ── شماره کارت (آیدی عددی) + اسم زیرش — راست‌چین ──
     s = str(uid).rjust(10, "0")
-    num = " ".join(s[i:i + 4] for i in range(0, len(s), 4))
-    _txt(dr, (55, 265), num, f_n, acol)
-    # نام و دنیا
-    _txt(dr, (55, 355), (name or "فرعون")[:28], f_d, tcol)
-    _txt(dr, (55, 402), "دنیای: " + world, f_m, tcol)
-    # موجودی‌ها — K/M/B + برچسب درست هر دنیا
-    sec_lbl = "سنگ" if world == WORLD_FA else "سیاه‌نما"
-    dr.rounded_rectangle([55, 450, 560, 530], 18, fill=(0, 0, 0, 70))
-    _txt(dr, (75, 462), f"طلا: {_big(gold)}", f_m, (250, 220, 120) if light else tcol)
-    _txt(dr, (320, 462), f"{sec_lbl}: {_big(sec)}", f_m, (250, 220, 120) if light else tcol)
-    dr.text((W - 330, 470), "V184 • @Pharaohs5bot", font=f_s, fill=tcol)
+    num = s[:4] + " " + s[4:7] + " " + s[7:]
+    try:  # V207: عدد = LTR خام تا گروه‌ها برعکس نشوند
+        dr.text((W - 560, 208), num, font=f_num, fill=acol)
+    except Exception:
+        _txt(dr, (W - 560, 208), num, f_num, acol)
+    _txt(dr, (W - 560, 292), (name or "فرعون")[:24], f_nm, tcol)
+
+    # ── PHARAOH CARD — عمودی در لبهٔ راست، حرف‌به‌حرف با درخشش طلایی ──
+    word = "PHARAOH CARD"
+    shades = [(255, 224, 120), (232, 193, 90), (212, 165, 60), (250, 240, 200)]
+    x_ph = W - 62
+    y0 = 66
+    for i2, ch in enumerate(word):
+        if ch == " ":
+            continue
+        col = shades[i2 % len(shades)]
+        try:
+            dr.text((x_ph + 3, y0 + i2 * 38 + 3), ch, font=f_ph, fill=(0, 0, 0, 160))
+            dr.text((x_ph, y0 + i2 * 38), ch, font=f_ph, fill=col + (255,))
+        except Exception:
+            dr.text((x_ph, y0 + i2 * 38), ch, font=f_ph, fill=col)
+    dr.line([(x_ph - 16, y0 - 18), (x_ph + 22, y0 - 18)], fill=ac + (200,), width=3)
+    dr.line([(x_ph - 16, y0 + len(word) * 38 - 6), (x_ph + 22, y0 + len(word) * 38 - 6)],
+            fill=ac + (200,), width=3)
+
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(OUT, "card_%d_%d_%s.png" % (uid, d_i + 1, _WKEY.get(world, "fa")))
     img.save(p, "PNG")
     return p
+
+
+def _full_res(uid):
+    """V207: موجودیِ کامل + نام واقعی برای کارت"""
+    try:
+        con = _con()
+        try:
+            r = con.execute("SELECT first_name, gold, stone, wheat, wood, credit FROM users WHERE user_id=?",
+                            (int(uid),)).fetchone()
+        finally:
+            con.close()
+    except Exception:
+        r = None
+    if not r:
+        return ("فرعون", 0, 0, 0, 0, 0)
+    return (r[0] or "فرعون", int(r[1] or 0), int(r[2] or 0), int(r[3] or 0), int(r[4] or 0), int(r[5] or 0))
 
 
 # ==================== مالکیت و خرید (V165) ====================
@@ -512,8 +561,8 @@ async def send_profile_card(bot, chat_id, uid, world, reply_to=None):
         d = selected_design(uid, world)
         if d is None:
             d = 0  # کارت پیش‌فرض — فرمان مالک V165
-        g, s = _bal(uid, world)
-        p = gen_card(uid, d, world, "فرعون", g, s)
+        _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
+        p = gen_card(uid, d, world, _rn, _g, _s, _w, _wd, _cr)
         cap = "💳 کارت بانکی «%s» — فرعون %s" % (DESIGNS[d][0], uid)
         kw = {}
         if reply_to:
@@ -557,8 +606,8 @@ def render_profile_composite(uid, world, text):
     d = selected_design(uid, world)
     if d is None:
         d = 0
-    g, s = _bal(uid, world)
-    card_p = gen_card(uid, d, world, "فرعون", g, s)
+    _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
+    card_p = gen_card(uid, d, world, _rn, _g, _s, _w, _wd, _cr)
     plain = _re.sub(r"<[^>]+>", "", text or "")
     plain = plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     plain = _strip_emoji(plain)
@@ -634,8 +683,24 @@ async def send_profile_message(bot, chat_id, uid, world, text, keyboard=None, re
         return True
     except Exception as e:
         logger.error("profile composite failed (%s) — fallback به دو پیام", e)
+    # V207 (فرمان مالک): هیچ‌وقت دو پیام! فال‌بک = خودِ کارتِ عکس با متنِ کامل در کپشن
+    import re as _re2
+    _plain = _re2.sub(r"<[^>]+>", "", text or "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    _plain = _strip_emoji(_plain)[:900]
+    _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
+    d2 = selected_design(uid, world)
+    if d2 is None:
+        d2 = 0
     try:
-        await send_profile_card(bot, chat_id, uid, world, reply_to=reply_to)
+        p2 = gen_card(uid, d2, world, _rn, _g, _s, _w, _wd, _cr)
+        kw2 = {"caption": _plain, "parse_mode": "HTML"}
+        if keyboard is not None:
+            kw2["reply_markup"] = keyboard
+        if reply_to:
+            kw2["reply_to_message_id"] = reply_to
+        with open(p2, "rb") as fh:
+            await bot.send_photo(chat_id, photo=fh, **kw2)
+        return True
     except Exception:
         pass
     kw = {"parse_mode": "HTML"}
