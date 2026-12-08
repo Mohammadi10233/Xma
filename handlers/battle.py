@@ -288,6 +288,13 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             win_chance -= await hunter_battle_bonus(db, defender_id)
         except Exception:
             pass
+        # V203 (فرمان مالک): ژنِ برتر — قدرتِ دائمی در نبرد
+        try:
+            from handlers.genetics import gene_battle_bonus
+            win_chance += await gene_battle_bonus(db, attacker_id)
+            win_chance -= await gene_battle_bonus(db, defender_id)
+        except Exception:
+            pass
         win_chance = max(0.20, min(0.85, win_chance))  # حداقل 20٪، حداکثر 85٪
         attacker_wins = random.random() < win_chance
         if not attacker_wins:
