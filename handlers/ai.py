@@ -457,7 +457,7 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         _inflight[(user.id, "ask")] = True
         _last_ask[user.id] = now
         try:
-            await update.message.reply_text("🤖 <b>فرعون داره خوب جست‌وجو و فکر می‌کنه...</b> 𓂀", parse_mode="HTML")
+            _think_msg = await update.message.reply_text("🤖 <b>فرعون داره خوب جست‌وجو و فکر می‌کنه...</b> 𓂀", parse_mode="HTML")
             # V136: حافظهٔ هوش مصنوعی حذف شد (دستور صاحب ربات) — هر /ask مستقل است.
             # V136: فاز ۱ — تحلیل مخفی (جست‌وجو + فکر کردن) تا جواب سطحی نشود
             think_notes = ""
@@ -530,7 +530,20 @@ async def cmd_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             for chunk in chunks:
                 text = header + md_to_html(chunk) if first else md_to_html(chunk)
                 first = False
-                await update.message.reply_text(text, parse_mode="HTML")
+                _sent = await update.message.reply_text(text, parse_mode="HTML")
+                # V205 (فرمان مالک): سوال و جوابِ فرعونی بعد از ۵ دقیقه خودکار پاک می‌شود
+                try:
+                    from handlers.common import auto_delete_job
+                    ctx.job_queue.run_once(auto_delete_job, 300,
+                                           data={"chat_id": update.effective_chat.id,
+                                                 "msg_id": _sent.message_id},
+                                           name=f"del_ai_{_sent.message_id}")
+                except Exception:
+                    pass
+            try:
+                await _think_msg.delete()
+            except Exception:
+                pass
             # V136: ثبت حافظه حذف شد — چیزی ذخیره نمی‌شود
             # V195: شمارشِ سهمیهٔ روزانه فقط بعد از جوابِ موفق
             _idb = await get_db()
