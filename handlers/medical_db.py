@@ -821,6 +821,12 @@ async def check_weekly_sickness(db, user_id):
         chance *= await gene_disease_factor(db, user_id)
     except Exception:
         pass
+    # V205: رویدادِ ماه — احتمالِ بیماریِ کمتر/بیشتر
+    try:
+        from handlers.events import event_disease_mult
+        chance *= event_disease_mult()
+    except Exception:
+        pass
     if random.random() < chance:
         # مریض شد - اما اگه ایمونیت فعال داره، مریض نمیشه
         # چند بار تلاش کن تا یه بیماری پیدا کنه که بهش ایمون نیست
