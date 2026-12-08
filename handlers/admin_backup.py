@@ -82,3 +82,48 @@ async def db_backup_tick(ctx):
         print(f"🗄 پشتیبانِ روزانه برای فرعون اعظم فرستاده شد ({today})")
     except Exception as e:
         logger.error(f"db_backup_tick: {e}")
+
+
+# ═══ V208 (فرمان مالک): زیپِ سورسِ کامل با توضیحات — فقط در ربات ═══
+_SRC_SKIP_DIRS = {"__pycache__", ".git", "tg_session", "data", "logs", "bin", ".venv", "venv", "node_modules"}
+
+
+async def build_source_zip():
+    """زیپِ سورسِ کاملِ پروژه در حافظه — بدونِ دیتابیس/سشن/کش"""
+    buf = io.BytesIO()
+    n = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames if d not in _SRC_SKIP_DIRS]
+            for fn in filenames:
+                if fn.endswith((".pyc", ".db", ".db-wal", ".db-shm", ".pid", ".session")):
+                    continue
+                full = os.path.join(dirpath, fn)
+                rel = os.path.relpath(full, ROOT)
+                try:
+                    z.write(full, rel)
+                    n += 1
+                except Exception:
+                    pass
+    buf.seek(0)
+    return buf, n
+
+
+async def cmd_vzip(update, ctx):
+    """/vzip — فقط فرعون اعظم: سورسِ کامل با توضیحات (نسخهٔ در-ربات)"""
+    try:
+        from config import ADMIN_ID, BOT_VERSION
+    except Exception:
+        return
+    u = update.effective_user
+    if not u or u.id != ADMIN_ID:
+        return
+    buf, n = await build_source_zip()
+    now = datetime.now(TEHRAN)
+    cap = (f"📦 سورسِ کاملِ «فراعنه» — {BOT_VERSION}\n"
+           f"🗓 {now.strftime('%Y-%m-%d %H:%M')} (تهران) | 🗂 {n} فایل\n"
+           "━\n"
+           "👑 نسخهٔ با توضیحاتِ در-ربات؛ در کانالِ فرعون، فقط فایلِ خام بدونِ توضیحات.")
+    await getattr(ctx, "bot", ctx).send_document(
+        chat_id=update.effective_chat.id, document=buf,
+        filename=f"Xma_{BOT_VERSION}.zip", caption=cap)
