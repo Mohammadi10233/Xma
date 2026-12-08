@@ -238,6 +238,16 @@ async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
                 else:
                     await q.answer(f"سقفِ همسرِ یکی از شما پر است (سطحِ {lvl} ← حداکثر {spouse_limit(lvl)})!", show_alert=True)
                 return
+        # V203 (فرمان مالک): دروازهٔ ژنتیکِ ازدواج — سازگاریِ ژنِ برتر یا مجوزِ دکترِ افسانه‌ای
+        try:
+            from handlers.genetics import check_marriage_genes
+            _ok, _why = await check_marriage_genes(db, proposer_id, target_id)
+            if not _ok:
+                await db.close()
+                await q.answer(_why, show_alert=True)
+                return
+        except Exception:
+            pass
         if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
             await db.close()
             await q.answer("منابع کافی نیست!", show_alert=True)
@@ -439,11 +449,24 @@ async def baby_born_job(ctx):
         reward = 500 if is_twin else (200 if gender == "male" else 100)
         await update_user(db, user_id, gold=u["gold"] + reward, baby_gender=None,
                           baby_due_date=None, prestige=u["prestige"] + (10 if is_twin else 5))
-        await db.execute(
+        _born_iso = datetime.now(timezone.utc).isoformat()
+        # V203 (فرمان مالک): ژن‌های نوزاد — پسر از بانکِ ژنِ والدِ مرد، دختر از والدِ زن
+        try:
+            from handlers.genetics import child_gene_letters
+            _child_genes = await child_gene_letters(db, user_id, u.get("spouse_id") or 0, gender)
+        except Exception:
+            _child_genes = None
+        _cur = await db.execute(
             "INSERT INTO children (parent_id, mother_id, father_id, name, gender, born_at, is_twin) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (user_id, u.get("spouse_id") or 0, user_id, name, gender,
-             datetime.now(timezone.utc).isoformat(), 1 if is_twin else 0))
+             _born_iso, 1 if is_twin else 0))
+        if _child_genes:
+            try:
+                await db.execute("UPDATE children SET genes = ? WHERE rowid = ?",
+                                 (json.dumps(_child_genes), _cur.lastrowid))
+            except Exception:
+                pass
         # V124-FIX (باگ خطرناک): قبلاً اینجا بود: UPDATE users SET gold = gold + 10 بدون WHERE
 # یعنی موقع هر تولد، همه‌ی بازیکنان کل دیتابیس ۱۰ طلا مجانی می‌گرفتن (تورم بی‌سروصدا)!
         # الان برکت تولد فقط به پدر و مادر میرسه.
