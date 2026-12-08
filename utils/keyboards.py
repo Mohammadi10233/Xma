@@ -928,6 +928,8 @@ def medical_menu_kb(player_level=1):
     row3.append(IKB("🎖️ دستاوردها" if player_level >= 10 else "🔒", "med_achievements",
                     COLOR_BLUE if player_level >= 10 else COLOR_RED))
     rows.append(row3)
+    # V203 (فرمان مالک): بخش ژنتیک
+    rows.append([IKB("🧬 ژنتیک", "med_genetics", COLOR_GREEN)])
     rows.append([IKB("📜 قوانین پزشکی", "med_rules", COLOR_BLUE)])
     rows.append([IKB("🔙", "main_menu", COLOR_BLUE)])
     return KB(rows)
