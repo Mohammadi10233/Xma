@@ -22,6 +22,28 @@ from handlers.common import (cmd_start, cmd_help, cmd_rules, cmd_commands, cmd_p
 from handlers.build import (cmd_build, building_detail, upgrade_building,
                              collect_building, collect_all, production_tick)
 from handlers.shop import cmd_shop, show_category, view_item, buy_item, buy_custom_start
+async def caps_enforce_tick(ctx):
+    """V206: جاروی سقفِ منابع (هر ۲ دقیقه) + رساندنِ پیام‌های بیت‌المال (هر ۱۰ دقیقه)"""
+    try:
+        db = await get_db()
+        try:
+            from db import enforce_caps, pending_cap_notices, mark_cap_notice_sent
+            await enforce_caps(db, ADMIN_ID)
+            _every6 = getattr(caps_enforce_tick, "_n", 0) + 1
+            caps_enforce_tick._n = _every6
+            if _every6 % 5 == 0:  # هر ۵ چرخ = ۱۰ دقیقه
+                for nid, uid, body in await pending_cap_notices(db):
+                    try:
+                        await ctx.bot.send_message(uid, body, parse_mode="HTML")
+                    except Exception:
+                        pass
+                    await mark_cap_notice_sent(db, nid)
+        finally:
+            await db.close()
+    except Exception as _ce:
+        logger.error(f"caps tick: {_ce}")
+
+
 from handlers.events import (cmd_event, event_info_cb, event_claim_cb,
                              event_back_cb, event_refresh_cb, event_gift_tick)
 from handlers.battle import (cmd_battle, battle_attack_handler, battle_destroy_handler,
@@ -194,7 +216,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V205"  # V205 = رویدادهای فرعونی + خریدِ تعدادِ دلخواه + حذفِ خودکارِ سوالات + سایه‌های ۷تایی — پایه: V204 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V206"  # V206 = سقفِ منابع + بیت‌المال + خریدِ ۱M + کارت در پروفایل + سیاهیِ نقشه — پایه: V205 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -2957,6 +2979,7 @@ async def _run_bot_once():
 
     # ==================== V142: سایه‌های نیل — ۹ تیک ====================
     app.job_queue.run_repeating(event_gift_tick, interval=21600, first=900)                  # V205: هدیهٔ همگانیِ رویداد
+    app.job_queue.run_repeating(caps_enforce_tick, interval=120, first=60)                   # V206: سقفِ منابع + بیت‌المال
     app.job_queue.run_repeating(shadow_week_check_tick, interval=3600, first=150)             # ۱: چک هفته
     app.job_queue.run_repeating(shadow_daily_reward_tick, interval=3600, first=210)          # ۲: پاداش/مجازات روزانه
     app.job_queue.run_repeating(shadow_clue_tick, interval=3600, first=270)                  # ۳: سرنخ ۱۲:۰۰
