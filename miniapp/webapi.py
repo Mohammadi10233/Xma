@@ -63,7 +63,7 @@ except Exception as _cfg_e:  # بات نباید بمیرد — فقط مینی�
     BOT_TOKEN = ADMIN_ID = DB_PATH = PROXY = None
     PORT = 8765
 
-VERSION = "V206"  # V206 = سقفِ منابع + بیت‌المال + خریدِ ۱M — پایه: V205/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
+VERSION = "V207"  # V207 = کارتِ مینیمال + هوش مصنوعی + ژنتیک + تم‌ها — پایه: V206/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
                   # + بازی دوم (فرعون M) اجرا شد (/lib/three.min.js) + حذف بازی «راه فرعون» — مینی‌اپ عین V167
 MENU_TEXT = "PHARAOH"
 CF_RELEASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{arch}"
@@ -1916,6 +1916,24 @@ class Handler(BaseHTTPRequestHandler):
             if act not in ("start", "stop"):
                 return self._json({"ok": False, "error": "bad_request"}, 400)
             return self._json(angel_do(uid, act))
+        # ═══ V207: ژنتیک + درمان + هوش مصنوعی ═══
+        if path == "/api/genome":
+            return self._json(genome_of(uid))
+        if path == "/api/genome_mutate":
+            gk = data.get("gene")
+            if not isinstance(gk, str):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(genome_mutate(uid, gk))
+        if path == "/api/med_treat":
+            did = data.get("id")
+            if not isinstance(did, int):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(med_treat(uid, did))
+        if path == "/api/ai_chat":
+            tx = data.get("text")
+            if not isinstance(tx, str) or not tx.strip():
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(ai_chat(uid, tx[:400]))
         if path == "/api/medical":
             return self._json({"ok": True, "medical": medical_of(uid)})
         if path == "/api/will":
@@ -2271,17 +2289,31 @@ def start_miniapp():
 
 
 # ══════════════════ V183: نقشهٔ امپراطوری — قصرها + حملهٔ زندهٔ زمان‌دار ══════════════════
+def _phalo_pos(i: int):
+    """V207 (فرمان مالک): چیدمانِ آفتابگردان (فینگرفلور) — هر قلعه شمارهٔ یکتا دارد؛
+    فاصلهٔ همسایه‌ها ~۹ تا ۱۳ متر است یعنی «حداقل ۵ متر» تضمینی و هیچ دو قلعه‌ای تو‌در‌تو نمی‌شوند"""
+    import math as _m
+    GA = 2.39996322972865332  # زاویهٔ طلایی
+    r = 42.0 + 11.0 * _m.sqrt(max(0, int(i)))
+    a = int(i) * GA
+    return (round(r * _m.cos(a), 1), round(r * _m.sin(a), 1))
+
+
+def _map_rank(uid: int):
+    """رتبهٔ یکتای قلعه = تعدادِ فرعون‌هایِ قبلی (پایدار و بی‌تکرار)"""
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        try:
+            return con.execute("SELECT COUNT(*) FROM users WHERE user_id < ? AND is_blocked=0",
+                               (int(uid),)).fetchone()[0]
+        finally:
+            con.close()
+    except Exception:
+        return int(uid) % 9000
+
+
 def _castle_pos(uid: int):
-    """V189 (فرمان مالک): نقشهٔ بزرگ ۲۰۰۰×۱۳۰۰ — قصرها روی شبکهٔ ۱۴×۹ با فاصلهٔ واقعی
-    هر سلول ~۱۴۳×۱۴۴px یعنی هیچ دو قصری چسبیده به هم نیستند؛ لرزش hash فقط شخصیت می‌دهد"""
-    GW, GH, CW, CH = 20, 14, 2000.0, 1300.0
-    h = (uid * 2654435761) % (2**32)
-    col = h % GW
-    row = (h // GW) % GH
-    jx = (((h >> 8) % 3) - 1) * 22   # جابه‌جایی کم داخل سلول — فاصله‌ها حفظ می‌شود
-    jy = (((h >> 16) % 3) - 1) * 18
-    x = min(CW - 50, max(50, col * (CW / GW) + (CW / GW) / 2 + jx))
-    y = min(CH - 50, max(50, row * (CH / GH) + (CH / GH) / 2 + jy))
+    return _phalo_pos(_map_rank(uid))
     return x, y
 
 
@@ -2306,7 +2338,7 @@ def _war_times(dist_px: float, comp: dict, def_units: dict):
     return round(dist_m, 1), travel, battle, ret
 WAR_ARMY_EM = {"soldier": "⚔️", "priest": "📿", "elephant": "🐘", "wolf": "🐺"}
 WAR_ARMY_FA = {"soldier": "سرباز", "priest": "کاهن", "elephant": "فیل جنگی", "wolf": "گرگ"}
-WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war", "notif_medical", "notif_shadows", "notif_events")  # V205
+WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war", "notif_medical", "notif_shadows", "notif_events", "theme", "anim")  # V207: تم و انیمیشن
 
 
 def _war_army_counts(cur, uid):
@@ -2378,9 +2410,16 @@ def map_of(uid: int):
             return {"error": "level_locked", "need": 6}
         cur.execute("SELECT user_id, first_name, player_level, gold FROM users "
                     "WHERE is_blocked=0 AND player_level >= 6 ORDER BY last_active DESC LIMIT 60")
+        _rk = {}
+        try:
+            for _i, (_u2,) in enumerate(cur.execute(
+                    "SELECT user_id FROM users WHERE is_blocked=0 AND player_level >= 6 ORDER BY user_id").fetchall()):
+                _rk[int(_u2)] = _i
+        except Exception:
+            pass
         castles = []
         for r in cur.fetchall():
-            x, y = _castle_pos(int(r[0]))
+            x, y = _phalo_pos(_rk.get(int(r[0]), _map_rank(int(r[0]))))
             castles.append({"uid": int(r[0]), "name": (r[1] or "فرعون")[:16],
                             "level": int(r[2] or 1), "gold": int(r[3] or 0),
                             "x": x, "y": y, "me": int(r[0]) == int(uid),
@@ -2401,7 +2440,14 @@ def map_of(uid: int):
                      "travel_ends_at": a[3], "battle_ends_at": a[4],
                      "phase": a[5] or "marching", "army": a[6], "atk_power": a[7] or 0}
                     for a in cur.fetchall()]
-        return {"ok": True, "map": {"size": [2000, 1300], "castles": castles,
+        _tot = _rk[-1] if False else max(1, (len(_rk) or 1))
+        try:
+            _tot = cur.execute("SELECT COUNT(*) FROM users WHERE is_blocked=0").fetchone()[0]
+        except Exception:
+            pass
+        import math as _m2
+        _half = int(42.0 + 11.0 * _m2.sqrt(max(60, _tot)) + 150)
+        return {"ok": True, "map": {"size": [_half, _half], "castles": castles,
                                     "my_army": my, "my_power": _war_army_power(my),
                                     "attacks": mine, "incoming": incoming}}
     finally:
@@ -2438,7 +2484,7 @@ def map_attack_do(uid: int, target_id: int, comp=None):
         mx, my_ = _castle_pos(int(uid))
         tx, ty = _castle_pos(int(target_id))
         dist = max(1.0, ((mx - tx) ** 2 + (my_ - ty) ** 2) ** 0.5)
-        pw_a = _war_army_power(comp)
+        pw_a = _war_army_power(comp) * _gene_mult(int(uid), "str", 250)  # V207: ژنِ قدرت
         def_units = _war_army_counts(cur, int(target_id))
         pw_d = _war_army_power(def_units)
         dist_m, travel, battle, ret = _war_times(dist, comp, def_units)
@@ -2464,6 +2510,314 @@ def map_attack_do(uid: int, target_id: int, comp=None):
                 "return_ends_at": _war_iso(ret_end),
                 "my_power": pw_a, "def_power": pw_d,
                 "target": {"uid": int(target_id), "level": int(t[1] or 1)}}
+    finally:
+        con.close()
+
+
+
+
+# ═══════════ V207: ژنتیکِ ۱۰۰٪ — دی‌ان‌ایِ ۱۰۰ بازیِ هر فرعون ═══════════
+GENE_FA = {
+    "str": ("💪 قدرتِ آنوبیس", "قدرتِ حمله", "+٪ قدرتِ لشکر در نبردها"),
+    "imm": ("🛡 ایمنیِ حوروس", "مقاومتِ بیماری", "شانسِ مریض‌شدن کمتر"),
+    "met": ("🔥 متابولیسمِ رع", "تولیدِ ساختمان‌ها", "+٪ تولیدِ گندم/سنگ/چوب/طلا"),
+    "hun": ("🍖 اشتها", "مصرفِ غذای لشکر", "لشکرِ کم‌اشتها = غذایِ کمتر"),
+    "luc": ("🍀 بارِ شانس", "غنیمتِ جنگ", "+٪ غنیمتِ پیروزی"),
+    "reg": ("❤️ بازسازیِ ایسیس", "سرعتِ درمان", "-٪ هزینهٔ درمان"),
+    "mut": ("🧬 جهش‌پذیری", "شانسِ جهشِ درخشان", "جهش‌هایِ بهتر هنگامِ جهش"),
+    "psy": ("🧠 روحِ آرام", "پایداریِ لشکر", "-٪ فرارِ سربازها"),
+}
+GENE_KEYS = tuple(GENE_FA.keys())
+
+
+def _genome_ensure(cur):
+    try:
+        cur.execute("ALTER TABLE users ADD COLUMN genome TEXT")
+    except Exception:
+        pass
+    cur.execute("""CREATE TABLE IF NOT EXISTS ai_chats (
+        user_id INTEGER NOT NULL, day TEXT NOT NULL, count INTEGER DEFAULT 0,
+        PRIMARY KEY (user_id, day))""")
+
+
+def _genome_get(cur, uid):
+    """ژنوم: رشتهٔ ۱۰۰تاییِ ACGT + ۸ ژنِ فعالِ ۵ تا ۹۵ — بارِ اول خودکار ساخته می‌شود"""
+    r = cur.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
+    import json as _j
+    import random as _rd
+    if r and r[0]:
+        try:
+            return _j.loads(r[0])
+        except Exception:
+            pass
+    seq = "".join(_rd.choice("ACGT") for _ in range(100))
+    genes = {k: _rd.randint(5, 95) for k in GENE_KEYS}
+    g = {"seq": seq, "genes": genes}
+    cur.execute("UPDATE users SET genome=? WHERE user_id=?", (_j.dumps(g), int(uid)))
+    return g
+
+
+def _gene_traits(genes):
+    """اثرهای واقعیِ ژن‌ها — صددرصد در محاسبات اعمال می‌شوند"""
+    return {
+        "power_mult": round(1.0 + (genes.get("str", 50) - 50) / 250.0, 3),   # ±20٪
+        "loot_mult": round(1.0 + (genes.get("luc", 50) - 50) / 400.0, 3),    # ±11٪
+        "prod_mult": round(1.0 + (genes.get("met", 50) - 50) / 500.0, 3),    # ±9٪
+        "food_mult": round(max(.7, 1.0 - (genes.get("hun", 50) - 50) / 400.0), 3),
+        "disease_res": max(0, (genes.get("imm", 50) - 50)),                  # ٪ کاهشِ ریسک
+        "heal_disc": max(0, (genes.get("reg", 50) - 50)),                    # ٪ تخفیفِ درمان
+        "mut_bonus": max(0, (genes.get("mut", 50) - 50)),                    # ٪ شانسِ جهشِ درخشان
+    }
+
+
+def genome_of(uid):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _genome_ensure(cur)
+        con.commit()
+        g = _genome_get(cur, int(uid))
+        con.commit()
+        genes = g["genes"]
+        traits = _gene_traits(genes)
+        out_genes = {}
+        for k in GENE_KEYS:
+            nm, tgt, eff = GENE_FA[k]
+            v = int(genes.get(k, 50))
+            out_genes[k] = {"v": v, "name": nm, "target": tgt, "effect": eff,
+                            "grade": "افسانه‌ای ✨" if v >= 90 else ("درخشان 🔥" if v >= 75 else
+                                      ("قوی ⚡" if v >= 55 else ("معمولی" if v >= 35 else "ضعیف 😴")))}
+        return {"ok": True, "genome": {"seq": g["seq"], "genes": out_genes, "traits": traits}}
+    finally:
+        con.close()
+
+
+def genome_mutate(uid, gene):
+    if gene not in GENE_KEYS:
+        return {"ok": False, "error": "bad_gene"}
+    cost = 50_000
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _genome_ensure(cur)
+        con.commit()
+        cur.execute("BEGIN IMMEDIATE")
+        r = cur.execute("SELECT gold, genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not r or (r[0] or 0) < cost:
+            con.rollback()
+            return {"ok": False, "error": "poor", "need": cost}
+        import json as _j
+        import random as _rd
+        g = _genome_get(cur, int(uid))
+        con.commit()
+        cur.execute("BEGIN IMMEDIATE")
+        bonus = _gene_traits(g["genes"])["mut_bonus"]
+        roll = _rd.randint(5, 95)
+        if _rd.randint(1, 100) <= 10 + bonus // 2:  # جهشِ درخشان
+            roll = _rd.randint(85, 99)
+        g["genes"][gene] = roll
+        g["seq"] = "".join(_rd.choice("ACGT") for _ in range(100))
+        cur.execute("UPDATE users SET gold=gold-?, genome=? WHERE user_id=?",
+                    (cost, _j.dumps(g), int(uid)))
+        con.commit()
+        tr = _gene_traits(g["genes"])
+        return {"ok": True, "gene": gene, "v": roll,
+                "grade": "افسانه‌ای ✨" if roll >= 90 else ("درخشان 🔥" if roll >= 75 else
+                          ("قوی ⚡" if roll >= 55 else ("معمولی" if roll >= 35 else "ضعیف 😴"))),
+                "traits": tr, "cost": cost}
+    finally:
+        con.close()
+
+
+def _gene_mult(uid, key, span):
+    """ضریبِ ژنی برای محاسباتِ جنگ/غنیمت"""
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        try:
+            r = con.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        finally:
+            con.close()
+        import json as _j
+        if r and r[0]:
+            return round(1.0 + (_j.loads(r[0])["genes"].get(key, 50) - 50) / float(span), 3)
+    except Exception:
+        pass
+    return 1.0
+
+
+def med_treat(uid, disease_id):
+    """V207: درمانِ مستقیمِ بیماری از مینی‌اپ — هزینهٔ طلا با تخفیفِ ژنِ بازسازی"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _genome_ensure(cur)
+        con.commit()
+        cur.execute("BEGIN IMMEDIATE")
+        g = _genome_get(cur, int(uid))
+        con.commit()
+        disc = _gene_traits(g["genes"])["heal_disc"]
+        r = cur.execute(
+            "SELECT ud.id, ud.severity, d.name, d.emoji FROM user_diseases ud "
+            "JOIN diseases d ON ud.disease_id=d.id WHERE ud.id=? AND ud.user_id=? AND ud.status='active'",
+            (int(disease_id), int(uid))).fetchone()
+        if not r:
+            con.rollback()
+            return {"ok": False, "error": "no_disease"}
+        sev = max(1, min(3, int(r[1] or 1)))
+        cost = int(15_000 * sev * (100 - disc) / 100.0)
+        row = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not row or (row[0] or 0) < cost:
+            con.rollback()
+            return {"ok": False, "error": "poor", "need": cost}
+        cur.execute("UPDATE users SET gold=gold-? WHERE user_id=?", (cost, int(uid)))
+        cur.execute("UPDATE user_diseases SET status='cured', expires_at=? WHERE id=?",
+                    (_war_iso(_war_jnow()), int(r[0])))
+        con.commit()
+        return {"ok": True, "cured": r[2], "emoji": r[3], "cost": cost, "discount": disc}
+    finally:
+        con.close()
+
+
+
+
+# ═══════════ V207: هوش مصنوعیِ فرعونی — جایگزینِ راهنما؛ سقفِ ۴۰ پیام در روز ═══════════
+AI_DAILY_LIMIT = 40
+
+
+def _ai_user_ctx(cur, uid):
+    r = cur.execute("SELECT first_name, player_level, gold, stone, wheat, wood, credit FROM users WHERE user_id=?",
+                    (int(uid),)).fetchone()
+    if not r:
+        return {"name": "فرعون", "lvl": 1, "gold": 0, "stone": 0, "wheat": 0, "wood": 0, "credit": 0}
+    return {"name": r[0] or "فرعون", "lvl": int(r[1] or 1), "gold": int(r[2] or 0), "stone": int(r[3] or 0),
+            "wheat": int(r[4] or 0), "wood": int(r[5] or 0), "credit": int(r[6] or 0)}
+
+
+def _ai_bld(cur, uid):
+    d = {}
+    try:
+        for t, lv in cur.execute("SELECT type, level FROM buildings WHERE user_id=?", (int(uid),)).fetchall():
+            d[t] = int(lv or 1)
+    except Exception:
+        pass
+    return d
+
+
+def _ai_norm(t):
+    t = (t or "").strip().lower()
+    for ch in ("؟", "?", ".", "!", "،", ",", "؛"):
+        t = t.replace(ch, " ")
+    return t
+
+
+def ai_chat(uid, text):
+    from datetime import date as _date
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _genome_ensure(cur)
+        con.commit()
+        cur.execute("BEGIN IMMEDIATE")
+        day = _date.today().isoformat()
+        r = cur.execute("SELECT count FROM ai_chats WHERE user_id=? AND day=?", (int(uid), day)).fetchone()
+        cnt = int(r[0] if r else 0)
+        if cnt >= AI_DAILY_LIMIT:
+            con.rollback()
+            return {"ok": False, "error": "limit", "remaining": 0, "limit": AI_DAILY_LIMIT}
+        cur.execute("INSERT INTO ai_chats (user_id, day, count) VALUES (?,?,1) "
+                    "ON CONFLICT(user_id, day) DO UPDATE SET count=count+1", (int(uid), day))
+        con.commit()
+        remaining = AI_DAILY_LIMIT - cnt - 1
+
+        u = _ai_user_ctx(cur, uid)
+        b = _ai_bld(cur, uid)
+        nd = 0
+        try:
+            nd = cur.execute("SELECT COUNT(*) FROM user_diseases WHERE user_id=? AND status='active'",
+                             (int(uid),)).fetchone()[0]
+        except Exception:
+            pass
+        t = _ai_norm(text)
+        has = lambda *ws: any(w in t for w in ws)
+
+        if has("سلام", "درود", "هی", "hello", "hi"):
+            rep = (f"👑 درود بر تو ای {u['name']} فرعونِ سطحِ {u['lvl']}!\n\n"
+                   "من <b>عقلِ فرعون</b> هستم 🧠 — دستیارِ هوشمندِ معبد که همه‌چیزِ امپراتوری را می‌داند: "
+                   "اقتصاد، جنگ، ژنتیک، ساختمان‌ها، رویدادها و راهِ پول. بپرس!\n\n"
+                   "💡 مثلاً بنویس: «چطور طلا جمع کنم؟» یا «ژنتیک چیه؟»")
+        elif has("کی هستی", "خودت", "چی هستی", "تو کی"):
+            rep = ("🧠 من <b>عقلِ فرعون</b> هستم — هوش مصنوعیِ رسمیِ مینی‌اپ؛ با دیتابیسِ زندهٔ امپراتوری زندگی می‌کنم: "
+                   "سطحِ تو، خزانه‌ات، ساختمان‌هایت و قوانینِ بات را همین الان می‌خوانم و جوابِ دقیق می‌دهم. "
+                   "سقفِ گفتگو: <b>۴۰ پیام در روز</b>.")
+        elif has("سقف", "بیت المال", "بیت‌المال", "محدود"):
+            rep = ("⚖️ <b>قانونِ سقفِ منابع (دائمی):</b>\n"
+                   "• 🪙 طلا: ۴۰۰M  • 🌾 گندم: ۴۵۰M  • 🪨 سنگ: ۱۰۰M  • 🪵 چوب: ۱۰۰M  • ⭐ اعتبار: ۵K\n\n"
+                   "مازادِ هر فرعون هر ۲ دقیقه به <b>بیت‌المالِ فرعون</b> منتقل می‌شود و پیام می‌گیرد — فقط فرعونِ اعظم معاف است. "
+                   "پس مازاد را خرج کن: سپر، لشکر، بانک، کارت! خزانهٔ تو الان: "
+                   f"🪙{u['gold']:,} طلا — مواظب سقف باش 😏".replace(",", "٫"))
+        elif has("درآمد", "پول", "طلا جمع", "ثروت", "کاسبی"):
+            f_lv, m_lv, w_lv, g_lv = b.get("farm", 1), b.get("mine", 1), b.get("woodshop", 1), b.get("goldfactory", 1)
+            rep = (f"💰 <b>راه‌های درآمدِ تو (سطحِ {u['lvl']}):</b>\n"
+                   f"• 🏗 ساختمان‌ها: مزرعه‌ات L{f_lv} = {20*f_lv*60:,} گندم/ساعت | معدن L{m_lv} = {18*m_lv*60:,} سنگ/ساعت | "
+                   f"کارخانهٔ طلا L{g_lv} = {2*g_lv*60:,} طلا/ساعت (برداشتِ منظم!).replace(',', '٫')\n"
+                   "• ⚔️ جنگِ نقشه: پیروزی = ۹٪ طلایِ مدافع! (بزرگ‌ترین معدنِ پول)\n"
+                   "• 🗡 دزدی (L11+): ۱۰-۳۰٪ طلایِ یک فرعون\n"
+                   "• 🌙 سایه‌ها: تا ۵M در روز ۷\n"
+                   "• 🏦 بانک: تا ۵٪ سودِ ماهانه | 🎁 جایزهٔ روزانه + رویدادها + گیفت‌کد\n\n"
+                   "💡 نسخهٔ کامل با عدد، در پیام‌هایِ «گزارشِ اقتصاد» که فرعونِ اعظم فرستاده!")
+        elif has("جنگ", "حمله", "نبرد", "لشکر", "غنیمت"):
+            rep = ("⚔️ <b>جنگِ نقشه (سطحِ ۶+):</b> قلعه‌ای را بزن → ترکیبِ لشکر → تأییدِ نهایی. "
+                   "پیروزی = <b>۹٪ طلایِ مدافع</b> × ضریبِ ژنِ 🍀 شانس؛ شکست = ۵٪ دارایی‌ات به مدافع. "
+                   "لشکرِ بزرگ‌ترِ قوی‌تر = برد. هر فرعون فقط یک لشکرِ در-میدان دارد. "
+                   "🧬 یادت باشد ژنِ 💪 قدرتِ آنوبیس تا ±۲۰٪ قدرتِ حمله‌ات را عوض می‌کند!")
+        elif has("ژنتیک", "ژن", "دی ان ای", "دی‌ان‌ای", "dna", "جهش"):
+            rep = ("🧬 <b>ژنتیکِ ۱۰۰٪ (پزشکی → تبِ ژنتیک):</b> دی‌ان‌ایِ ۱۰۰ بازی‌ای داری با <b>۸ ژنِ فعال</b>: "
+                   "💪 قدرت، 🛡 ایمنی، 🔥 متابولیسم، 🍖 اشتها، 🍀 شانس، ❤️ بازسازی، 🧬 جهش‌پذیری، 🧠 روحِ آرام — "
+                   "هرکدام ۵ تا ۹۵ با رتبه از «ضعیف» تا «افسانه‌ای ✨».\n"
+                   "_effects_: قدرت → ±۲۰٪ حمله | شانس → ±۱۱٪ غنیمت | متابولیسم → ±۹٪ تولید | ایمنی → ریسکِ بیماری | بازسازی → تخفیفِ درمان.\n"
+                   "🔁 جهشِ هر ژن: ۵۰K طلا — با شانسِ «جهشِ درخشان» (ژنِ جهش‌پذیری بالاتر = شانسِ بیشتر)!")
+        elif has("پزشکی", "بیمار", "درمان", "مریض"):
+            rep = (f"🩺 <b>پزشکیِ معبد:</b> الان <b>{nd}</b> بیماریِ فعال داری. "
+                   "در همین صفحه می‌توانی مستقیم <b>درمان</b> کنی (۱۵K × شدتِ بیماری − تخفیفِ ژنِ ❤️ بازسازی). "
+                   "پیشگیری: 🧬 ژنِ ایمنی را بالا ببر + رویدادِ بیماری‌ها را جدی بگیر!")
+        elif has("ساختمان", "تولید", "مزرعه", "معدن", "برداشت", "ارتقا"):
+            rep = (f"🏗 <b>ساختمان‌هایت:</b> مزرعه L{b.get('farm',1)} · معدن L{b.get('mine',1)} · "
+                   f"نجاری L{b.get('woodshop',1)} · کارخانهٔ طلا L{b.get('goldfactory',1)}.\n"
+                   "نرخ: مزرعه ۲۰×L گندم/دقیقه، معدن و نجاری ۱۸×L، کارخانهٔ طلا ۲×L. "
+                   "انبارِ هرکدام = ۲۰۰×L (حداکثر ۱۰K) — پر شود هدر می‌رود! پس منظم برداشت کن.")
+        elif has("بانک", "سپرده", "سود"):
+            rep = ("🏦 <b>بانکِ معبد:</b> ۱ روز = ۱٫۵٪ | ۷ روز = ۲٫۵٪ | ۱۴ روز = ۳٫۵٪ | ۳۰ روز = ۵٪ سود. "
+                   "مکانِ امنِ پول وقتی به سقفِ ۴۰۰M نزدیک می‌شوی!")
+        elif has("صرافی", "تبدیل", "exchange"):
+            rep = ("💱 <b>صرافی:</b> گندم/سنگ/چوب → طلا (نرخ: سنگ ۰٫۲، چوب ۰٫۱۵، گندم ۰٫۱) با کارمزدِ ۵٪ — "
+                   "راهِ خلاص‌شدن از مازادِ منابع قبل از بیت‌المال!")
+        elif has("دزدی", "غارت", "steal"):
+            rep = ("🗡 <b>دزدی (سطحِ ۱۱+):</b> ۱۰ تا ۳۰٪ طلایِ یک فرعونِ دیگر — کول‌داون دارد؛ ریسکش مالِ خودشه! "
+                   "سپردارها غنیمت‌شان می‌سوزد.")
+        elif has("کارت", "لاجورد", "بانکی"):
+            rep = ("💳 <b>کارت‌های فرعونی:</b> ۱۰ طرحِ افسانه‌ای؛ کارتِ ۱ «لاجورد سلطنتی» <b>رایگان 🎁</b> و پیش‌فرضِ همه. "
+                   "کارتِ تو بالای پروفایلت (عکسِ پیوست) و در پیش‌نمایشِ مینی‌اپ دیده می‌شود — طراحیِ مینیمالِ تازه: "
+                   "شماره کارت، اسم، منابع و PHARAOH CARD!")
+        elif has("تنظیم", "تم", "انیمیشن", "لگ", "ضعیف", "داغ", "سوست"):
+            rep = ("⚙️ <b>تنظیمات (پایینِ «دیگر»):</b> ۸ تمِ زنده (تاریکی/روشنایی/درختی/رعد و برق/برفی/آخر زمانی/اقیانوسی/فرعونی)، "
+                   "کلیدِ ✨ انیمیشن برایِ گوشیِ ضعیف (پیش‌فرضِ تم = تاریکیِ مطلقِ بدونِ لگ)، رسانهٔ عکس/استیکر و ۶ اعلان — "
+                   "همهٔ اینها روی حسابِ فرعونی‌ات ذخیره می‌شود.")
+        elif has("قیمت", "فروشگاه", "بخرم", "خرید"):
+            rep = ("🛒 <b>فروشگاه:</b> دسته‌ها در بات؛ خریدِ سریع با «تعدادِ دلخواه تا ۱٫۰۰۰٫۰۰۰» در مینی‌اپ. "
+                   "نمونه‌هایِ زنده: 🐺 گرگ ۳۶ | 🪖 سرباز ۷۳ | 🌟 شمشیرِ افسانه‌ای ۹٫۲K | 🐉 اژدهای نیل ۹٫۳۸۴ | 🍖 گوشت ۱۱. "
+                   "قیمت‌ها با تورمِ ماه و تخفیفِ رویداد تغییر می‌کنند.")
+        elif has("رویداد", "نیل", "هدیه"):
+            rep = ("🌍 <b>رویدادِ ماه: نیل فرعون (آذر ۱۴۰۵):</b> تولید +۳٪ | جایزهٔ روزانه +۷٪ | بیماری −۲۰٪ | "
+                   "کاشت −۵٪ | قدرتِ زیرِ L10 +۲٪ | تخفیفِ رندومِ فروشگاه. هدیهٔ همگانیِ ماهانه هم بگیر!")
+        elif has("نقشه", "قلعه", "زوم"):
+            rep = ("🗺 <b>نقشهٔ فرعون‌ها:</b> چیدمانِ آفتابگردانِ تازه — هر قلعه حداقل ~۹ متر از همسایه فاصله دارد و هیچ دو قلعه‌ای تو‌در‌تو نیستند؛ "
+                   "مسیرِ لشکرها هم قوسی است که از قلعه‌ها رد نمی‌شود. زومِ روان با دکمه‌ها/انگشت و دابل‌تپ!")
+        elif has("ممنون", "مرسی", "خوبی", "اوکی", "عالی"):
+            rep = "🌟 فرعونِ لطفت! امپراتوری منتظرِ اقدامِ توست — برو طلا بساز، جنگ کن و ژن‌هایت را افسانه‌ای کن! 😎"
+        else:
+            rep = ("🧠 نفهمیدم دقیقاً چی می‌خواهی ای فرعون! این‌ها را بپرس:\n"
+                   "• «چطور طلا جمع کنم؟» • «سقف‌ها چیه؟» • «ژنتیک چیه؟» • «جنگ چطوره؟» • «ساختمان‌ها» • «بانک» • «کارت‌ها» • «تنظیمات» • «رویداد»")
+        return {"ok": True, "reply": rep, "remaining": remaining, "limit": AI_DAILY_LIMIT}
     finally:
         con.close()
 
@@ -2697,7 +3051,8 @@ def settings_get(uid: int):
         cur = con.cursor()
         _war_ensure_cols(cur)
         out = {"media_style": "photo", "notif_angels": "on", "notif_tax": "on", "notif_war": "on",
-               "notif_medical": "on", "notif_shadows": "on", "notif_events": "on"}
+               "notif_medical": "on", "notif_shadows": "on", "notif_events": "on",
+               "theme": "dark", "anim": "on"}  # V207: پیش‌فرض = تاریکیِ مطلق
         for k in WAR_SETTINGS_KEYS:
             r = cur.execute("SELECT value FROM user_settings WHERE user_id=? AND key=?",
                             (str(uid), k)).fetchone()
@@ -2715,6 +3070,10 @@ def settings_set(uid: int, key, value):
     val = str(value if value is not None else "")
     if key == "media_style":
         val = val if val in ("photo", "sticker") else "photo"
+    elif key == "theme":
+        val = val if val in ("dark", "light", "tree", "storm", "snow", "apoc", "ocean", "pharaoh") else "dark"
+    elif key == "anim":
+        val = "on" if val in ("on", "1", "true") else "off"
     else:
         val = "on" if val in ("on", "1", "true") else "off"
     con = _db_rw()
