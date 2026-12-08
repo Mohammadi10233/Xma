@@ -63,7 +63,7 @@ except Exception as _cfg_e:  # بات نباید بمیرد — فقط مینی�
     BOT_TOKEN = ADMIN_ID = DB_PATH = PROXY = None
     PORT = 8765
 
-VERSION = "V204"  # V204 = ژنِ انگلیسی + دانشنامهٔ تب‌دار + AIِ داده‌زنده — پایه: V203/V185/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
+VERSION = "V205"  # V205 = رویدادهای فرعونی + خریدِ دلخواه + ادمینِ کامل + نقشهٔ سطحِ ۶+ — پایه: V204/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
                   # + بازی دوم (فرعون M) اجرا شد (/lib/three.min.js) + حذف بازی «راه فرعون» — مینی‌اپ عین V167
 MENU_TEXT = "PHARAOH"
 CF_RELEASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{arch}"
@@ -155,8 +155,18 @@ def _sync_price(cur, item_key):
         if valid:
             percent = int(d[0])
     if percent > 0:
-        return int(base * (100 - percent) / 100), percent
-    return base, 0
+        final = int(base * (100 - percent) / 100)
+        try:
+            from handlers.events import event_shop_final
+            final = event_shop_final(item_key, final)
+        except Exception:
+            pass
+        return final, percent
+    try:
+        from handlers.events import event_shop_final
+        return event_shop_final(item_key, base), 0
+    except Exception:
+        return base, 0
 
 
 def shop_catalog(uid: int):
@@ -193,7 +203,7 @@ def buy_item(uid: int, item_key: str, qty):
     """خرید واقعی — آینهٔ buy_item ربات با تراکنش اتمی و ضد اسپم"""
     from handlers.shop import ITEM_INFO_MAP, find_item_name
     from db import ARMY_PRICES, ARMY_FOOD_INFO
-    if not isinstance(qty, int) or qty not in MA_QTYS:
+    if not isinstance(qty, int) or qty < 1 or qty > 10000:  # V205: تعدادِ دلخواه
         return {"ok": False, "error": "bad_qty"}
     if item_key not in ITEM_INFO_MAP:
         return {"ok": False, "error": "no_item"}
@@ -1837,6 +1847,13 @@ class Handler(BaseHTTPRequestHandler):
             if st is None:
                 return self._json({"ok": False, "error": "forbidden"}, 403)
             return self._json({"ok": True, "admin": st})
+        # ═══ V205: رویدادها + ادمینِ کامل ═══
+        if path == "/api/event":
+            return self._json(event_of(uid))
+        if path == "/api/event_gift":
+            return self._json(event_gift_do(uid))
+        if path == "/api/admin_do":
+            return self._json(admin_do(uid, data))
         if path == "/api/advanced":
             return self._json({"ok": True, "advanced": advanced_of(uid)})
         # ═══ فاز ۵ (V160): بانک / صرافی / قبیله / فرشته / پزشکی / وصیت / قرض / پیمان / سایه / دزدی ═══
@@ -2281,7 +2298,7 @@ def _war_times(dist_px: float, comp: dict, def_units: dict):
     return round(dist_m, 1), travel, battle, ret
 WAR_ARMY_EM = {"soldier": "⚔️", "priest": "📿", "elephant": "🐘", "wolf": "🐺"}
 WAR_ARMY_FA = {"soldier": "سرباز", "priest": "کاهن", "elephant": "فیل جنگی", "wolf": "گرگ"}
-WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war")
+WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war", "notif_medical", "notif_shadows", "notif_events")  # V205
 
 
 def _war_army_counts(cur, uid):
@@ -2347,8 +2364,12 @@ def map_of(uid: int):
         cur = con.cursor()
         _war_ensure_cols(cur)
         con.commit()
+        # V205 (فرمان مالک): نقشه فقط برای سطحِ ۶+ — و فقط فرعون‌هایِ سطحِ ۶+ روی نقشه
+        _mv = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not _mv or int(_mv[0] or 1) < 6:
+            return {"error": "level_locked", "need": 6}
         cur.execute("SELECT user_id, first_name, player_level, gold FROM users "
-                    "WHERE is_blocked=0 ORDER BY last_active DESC LIMIT 60")
+                    "WHERE is_blocked=0 AND player_level >= 6 ORDER BY last_active DESC LIMIT 60")
         castles = []
         for r in cur.fetchall():
             x, y = _castle_pos(int(r[0]))
@@ -2667,7 +2688,8 @@ def settings_get(uid: int):
     try:
         cur = con.cursor()
         _war_ensure_cols(cur)
-        out = {"media_style": "photo", "notif_angels": "on", "notif_tax": "on", "notif_war": "on"}
+        out = {"media_style": "photo", "notif_angels": "on", "notif_tax": "on", "notif_war": "on",
+               "notif_medical": "on", "notif_shadows": "on", "notif_events": "on"}
         for k in WAR_SETTINGS_KEYS:
             r = cur.execute("SELECT value FROM user_settings WHERE user_id=? AND key=?",
                             (str(uid), k)).fetchone()
@@ -2715,3 +2737,177 @@ def _ensure_map_tables():
         con.close()
 
 
+
+
+# ═══════════ V205: 🌍 رویدادهای فرعونی + 🛠 ادمینِ کاملِ مینی‌اپ ═══════════
+def _ev_con():
+    con = _db_rw()
+    cur = con.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS event_gifts ("
+                "user_id INTEGER NOT NULL, month_key TEXT NOT NULL, claimed_at TEXT, mode TEXT, "
+                "PRIMARY KEY (user_id, month_key))")
+    con.commit()
+    return con
+
+
+def event_of(uid: int):
+    """رویدادِ فعال + وضعیتِ هدیه — برای صفحهٔ رویدادِ مینی‌اپ"""
+    try:
+        from handlers.events import active_event, jalali_now, MONTH_NAMES, month_key, EVENT_CYCLE, EVENTS
+        ev = active_event()
+        jy, jm, jd = jalali_now()
+        con = _ev_con()
+        try:
+            r = con.execute("SELECT claimed_at FROM event_gifts WHERE user_id=? AND month_key=?",
+                            (int(uid), month_key())).fetchone()
+        finally:
+            con.close()
+        return {"ok": True,
+                "event": {"key": ev["key"], "title": ev["title"], "emoji": ev["emoji"],
+                          "img": "/img/" + ev["img"], "good": bool(ev["good"]), "story": ev["story"],
+                          "effects": ev["effects"],
+                          "gift": {"mode": ev["gift"]["mode"], "items": ev["gift"]["items"]},
+                          "month_name": MONTH_NAMES[jm - 1], "jy": jy, "jd": jd,
+                          "cycle": [EVENTS[k]["emoji"] + " " + EVENTS[k]["title"] for k in EVENT_CYCLE]},
+                "claimed": bool(r)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def _ev_apply_gift(cur, uid, items, mode):
+    """اعمالِ هدیه/کسریِ رویداد — همان قواعدِ نسخهٔ بات (ضدمنفی)"""
+    user_cols = {k: v for k, v in items.items()
+                 if k in ("gold", "wheat", "stone", "wood", "sword_count", "level_xp")}
+    if user_cols:
+        sets, vals = [], []
+        for k, amt in user_cols.items():
+            if mode == "deduct":
+                sets.append(f"{k}=MAX(0,COALESCE({k},0)-?)")
+            else:
+                sets.append(f"{k}=COALESCE({k},0)+?")
+            vals.append(int(amt))
+        vals.append(int(uid))
+        cur.execute(f"UPDATE users SET {', '.join(sets)} WHERE user_id=?", tuple(vals))
+    for key in ("elephant", "soldier", "wolf", "priest"):
+        if key in items:
+            amt = int(items[key])
+            if mode == "deduct":
+                cur.execute("UPDATE army_units SET count=MAX(0,count-?) WHERE user_id=? AND unit_type=?",
+                            (amt, int(uid), key))
+            else:
+                cur.execute("INSERT INTO army_units (user_id, unit_type, count) VALUES (?,?,?) "
+                            "ON CONFLICT(user_id, unit_type) DO UPDATE SET count=count+?",
+                            (int(uid), key, amt, amt))
+    for key in ("seed_wheat", "seed_grass"):
+        if key in items:
+            amt = int(items[key])
+            if mode == "deduct":
+                cur.execute(f"UPDATE garden SET {key}=MAX(0,COALESCE({key},0)-?) WHERE user_id=?",
+                            (amt, int(uid)))
+            else:
+                c2 = cur.execute(f"UPDATE garden SET {key}=COALESCE({key},0)+? WHERE user_id=?",
+                                 (amt, int(uid)))
+                if c2.rowcount == 0:
+                    try:
+                        cur.execute(f"INSERT INTO garden (user_id, {key}) VALUES (?,?)", (int(uid), amt))
+                    except Exception:
+                        pass
+    for key in ("meat", "chick", "rosary"):
+        if key in items:
+            amt = int(items[key])
+            if mode == "deduct":
+                c2 = cur.execute(f"UPDATE army_food SET {key}=MAX(0,COALESCE({key},0)-?) WHERE user_id=?",
+                                 (amt, int(uid)))
+            else:
+                c2 = cur.execute(f"UPDATE army_food SET {key}=COALESCE({key},0)+? WHERE user_id=?",
+                                 (amt, int(uid)))
+                if c2.rowcount == 0:
+                    cur.execute("INSERT INTO army_food (user_id, meat, rosary, chick, last_fed) VALUES (?,?,?,?,?)",
+                                (int(uid), int(items.get("meat", 0)), int(items.get("rosary", 0)),
+                                 int(items.get("chick", 0)), datetime.now(timezone.utc).isoformat()))
+
+
+def event_gift_do(uid: int):
+    """دریافتِ هدیهٔ همگانی از مینی‌اپ — یک بار در ماه"""
+    try:
+        from handlers.events import active_event, month_key
+        ev = active_event()
+        con = _ev_con()
+        try:
+            cur = con.cursor()
+            mk = month_key()
+            r = cur.execute("SELECT claimed_at FROM event_gifts WHERE user_id=? AND month_key=?",
+                            (int(uid), mk)).fetchone()
+            if r:
+                return {"ok": False, "error": "already",
+                        "msg": "🎉 هدیهٔ این ماه را قبلاً گرفته‌ای!"}
+            con.execute("BEGIN IMMEDIATE")
+            _ev_apply_gift(cur, int(uid), ev["gift"]["items"], ev["gift"]["mode"])
+            cur.execute("INSERT INTO event_gifts (user_id, month_key, claimed_at, mode) VALUES (?,?,?,?) "
+                        "ON CONFLICT(user_id, month_key) DO NOTHING",
+                        (int(uid), mk, datetime.now(timezone.utc).isoformat(), ev["gift"]["mode"]))
+            con.commit()
+            return {"ok": True, "mode": ev["gift"]["mode"], "title": ev["title"],
+                    "items": ev["gift"]["items"]}
+        except Exception as e:
+            con.rollback()
+            return {"ok": False, "error": str(e)}
+        finally:
+            con.close()
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def admin_do(uid: int, data: dict):
+    """آینهٔ امکاناتِ ادمینِ بات در مینی‌اپ — فقط فرعون اعظم"""
+    if int(uid) != int(ADMIN_ID or 0):
+        return {"ok": False, "error": "forbidden"}
+    from datetime import timedelta as _td
+    action = str(data.get("action") or "")
+    target = int(data.get("target") or 0)
+    amount = int(data.get("amount") or 0)
+    hours = int(data.get("hours") or 0)
+    if not target and action != "news":
+        return {"ok": False, "error": "bad_target"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        now = datetime.now(timezone.utc)
+        if action == "add_gold":
+            cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (max(0, amount), target))
+        elif action == "sub_gold":
+            cur.execute("UPDATE users SET gold=MAX(0,gold-?) WHERE user_id=?", (max(0, amount), target))
+        elif action == "set_credit":
+            cur.execute("UPDATE users SET credit=? WHERE user_id=?", (max(0, amount), target))
+        elif action == "jail":
+            until = (now + _td(hours=max(1, hours))).isoformat()
+            cur.execute("UPDATE users SET is_jailed=1, jail_until=? WHERE user_id=?", (until, target))
+        elif action == "unjail":
+            cur.execute("UPDATE users SET is_jailed=0, jail_until=NULL, is_frozen=0, freeze_until=NULL "
+                        "WHERE user_id=?", (target,))
+        elif action == "freeze":
+            until = (now + _td(hours=max(1, hours))).isoformat()
+            cur.execute("UPDATE users SET is_frozen=1, freeze_until=? WHERE user_id=?", (until, target))
+        elif action == "unfreeze":
+            cur.execute("UPDATE users SET is_frozen=0, freeze_until=NULL WHERE user_id=?", (target,))
+        elif action == "block_on":
+            cur.execute("UPDATE users SET is_blocked=1 WHERE user_id=?", (target,))
+        elif action == "block_off":
+            cur.execute("UPDATE users SET is_blocked=0 WHERE user_id=?", (target,))
+        elif action == "heal":
+            cur.execute("UPDATE user_diseases SET status='healed' WHERE user_id=? AND status='active'",
+                        (target,))
+        elif action == "news":
+            txt = str(data.get("text") or "").strip()[:500]
+            if not txt:
+                return {"ok": False, "error": "bad_text"}
+            cur.execute("INSERT INTO pharaoh_news (text, at) VALUES (?, ?)", (txt, now.isoformat()))
+        else:
+            return {"ok": False, "error": "bad_action"}
+        con.commit()
+        return {"ok": True, "action": action}
+    except Exception as e:
+        con.rollback()
+        return {"ok": False, "error": str(e)}
+    finally:
+        con.close()
