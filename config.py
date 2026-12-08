@@ -18,7 +18,7 @@ AUTO_DELETE_SECONDS = 120
 QUIZ_DELETE_SECONDS = 30
 # V197: سیستمِ معرفی (Referral)
 BOT_USERNAME = "Pharaohsofegbot"
-BOT_VERSION = "V204"  # V204 = ژنِ انگلیسیِ قابل‌کپی + دانشنامهٔ تب‌دار + AIِ داده‌زنده — خانهٔ مشترکِ نسخه
+BOT_VERSION = "V205"  # V205 = رویدادهای فرعونی + خریدِ دلخواه — خانهٔ مشترکِ نسخه
 # V199 (فرمان مالک): جوایزِ سنگینِ معرفی — ارزشِ دعوت واقعاً بالا رفت!
 REF_REWARD_GOLD_REFERRER = 50000      # 🪙 طلا برای دعوت‌کننده
 REF_REWARD_WHEAT_REFERRER = 60000     # 🌾 گندم برای دعوت‌کننده
