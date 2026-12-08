@@ -1677,6 +1677,14 @@ async def medical_sickness_tick(ctx):
                     if u:
                         name = u.get("first_name") or "رفیق"
                         debuff_desc = get_disease_debuff_description(disease["debuff_type"], disease["debuff_value"])
+                        _ok_med = True
+                        try:
+                            from handlers.events import user_notif_on
+                            _ok_med = await user_notif_on(db, user_id, "notif_medical")
+                        except Exception:
+                            _ok_med = True
+                        if not _ok_med:
+                            continue
                         try:
                             await ctx.bot.send_message(
                                 user_id,
