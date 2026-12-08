@@ -63,7 +63,7 @@ except Exception as _cfg_e:  # بات نباید بمیرد — فقط مینی�
     BOT_TOKEN = ADMIN_ID = DB_PATH = PROXY = None
     PORT = 8765
 
-VERSION = "V205"  # V205 = رویدادهای فرعونی + خریدِ دلخواه + ادمینِ کامل + نقشهٔ سطحِ ۶+ — پایه: V204/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
+VERSION = "V206"  # V206 = سقفِ منابع + بیت‌المال + خریدِ ۱M — پایه: V205/_MORTAL_XP/_e_score_mirror/kind لیدربورد  # V180 = موج ۲۹ (فرمان مالک): سیستم کامل «خانهٔ فرعونی» — ساخت/فروشگاه/سم‌پاشی/مهمانی/لیدربورد • پایه: V179 (فرمان مالک): استیکرهای کامل webm در همهٔ صفحات/دکمه‌های مینی‌اپ + پاک‌سازی FAQهای از‌رده‌افتاده • پایه: V177 (موج ۲۵+۲۶)
                   # + بازی دوم (فرعون M) اجرا شد (/lib/three.min.js) + حذف بازی «راه فرعون» — مینی‌اپ عین V167
 MENU_TEXT = "PHARAOH"
 CF_RELEASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{arch}"
@@ -203,7 +203,7 @@ def buy_item(uid: int, item_key: str, qty):
     """خرید واقعی — آینهٔ buy_item ربات با تراکنش اتمی و ضد اسپم"""
     from handlers.shop import ITEM_INFO_MAP, find_item_name
     from db import ARMY_PRICES, ARMY_FOOD_INFO
-    if not isinstance(qty, int) or qty < 1 or qty > 10000:  # V205: تعدادِ دلخواه
+    if not isinstance(qty, int) or qty < 1 or qty > 1_000_000:  # V206: تا ۱ میلیون
         return {"ok": False, "error": "bad_qty"}
     if item_key not in ITEM_INFO_MAP:
         return {"ok": False, "error": "no_item"}
@@ -1846,6 +1846,14 @@ class Handler(BaseHTTPRequestHandler):
             st = admin_stats(uid)
             if st is None:
                 return self._json({"ok": False, "error": "forbidden"}, 403)
+            try:  # V206: بیت‌المال در آمار
+                _c9 = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=8)
+                _r9 = _c9.execute("SELECT COALESCE(SUM(gold),0), COALESCE(SUM(wheat),0), "
+                                  "COALESCE(SUM(stone),0), COALESCE(SUM(wood),0) FROM treasury").fetchone()
+                _c9.close()
+                st["bait_almal"] = {"gold": _r9[0], "wheat": _r9[1], "stone": _r9[2], "wood": _r9[3]}
+            except Exception:
+                pass
             return self._json({"ok": True, "admin": st})
         # ═══ V205: رویدادها + ادمینِ کامل ═══
         if path == "/api/event":
@@ -2408,7 +2416,7 @@ def map_attack_do(uid: int, target_id: int, comp=None):
         return {"ok": False, "error": "self"}
     comp = {k: max(0, int(v)) for k, v in (comp or {}).items() if k in WAR_ARMY_PW}
     comp = {k: v for k, v in comp.items() if v > 0}
-    if not comp or sum(comp.values()) > 500:
+    if not comp or sum(comp.values()) > 1_000_000:  # V206: با لشکرهایِ بزرگِ امروزی
         return {"ok": False, "error": "bad_army"}
     con = _db_rw()
     try:
