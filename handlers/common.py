@@ -640,27 +640,20 @@ async def cmd_profile(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             clan_section=clan_section,
             family_section=family_section,
         )
-        # V182 (فرمان مالک): پروفایل عادی = فقط متن کامل — بدون عکس!
-        # کارتِ تصویری فقط وقتی می‌آید که کاربر با ریپلای بنویسد «پروفایل فرعون».
+        # V206 (فرمان مالک): پروفایل همیشه با کارتِ تصویریِ پیوست — مثل رویداد!
         from utils.keyboards import IKB as _IKB, KB as _KB, COLOR_GREEN as _CG, COLOR_BLUE as _CB
         _pkb = _KB([[_IKB("🧭 چگونه پیشرفت کنیم؟", "progress_guide", _CG)],
                     [_IKB("🔙", "main_menu", _CB)]])
-        _msg_text = (update.message.text or "") if update.message else ""
-        if "پروفایل فرعون" in _msg_text and update.message.reply_to_message:
-            # کارتِ تصویری — فقط با دستورِ صریح «پروفایل فرعون» روی ریپلای
-            try:
-                from handlers.pharaoh_card import send_profile_message
-                # V186 (فرمان مالک): عکس کارت بالا + متن کامل پروفایل زیرِ آن — یک پیام
-                _okc = await send_profile_message(ctx.bot, update.effective_chat.id, target_user.id, None,
-                                                  text, keyboard=_pkb,
-                                                  reply_to=update.message.reply_to_message.message_id)
-                if _okc:
-                    return
-                # کارت نیامد — متن کامل پروفایل همان کاربر بفرست
-                await respond(update, ctx, text, _pkb, is_important=True)
+        _reply_mid = (update.message.reply_to_message.message_id
+                      if (update.message and update.message.reply_to_message) else None)
+        try:
+            from handlers.pharaoh_card import send_profile_message
+            # عکسِ کارت بالا + متنِ کاملِ پروفایل داخلِ خودِ تصویر — یک پیامِ سینمایی
+            if await send_profile_message(ctx.bot, update.effective_chat.id, target_user.id, None,
+                                          text, keyboard=_pkb, reply_to=_reply_mid):
                 return
-            except Exception as _pe:
-                logger.error(f"pharaoh card error: {_pe}")
+        except Exception as _pe:
+            logger.error(f"pharaoh card error: {_pe}")
         await respond(update, ctx, text, _pkb, is_important=True)
     except Exception as e:
         logger.error(f"cmd_profile error: {e}", exc_info=True)
