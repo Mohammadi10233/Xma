@@ -4,7 +4,7 @@
 import asyncio, logging, aiosqlite, os, sys, pathlib, time
 from datetime import datetime, timedelta, timezone
 from telegram import Update, InlineKeyboardMarkup, InlineKeyboardButton
-from telegram.ext import (Application, CommandHandler, CallbackQueryHandler,
+from telegram.ext import (Application, CommandHandler, CallbackQueryHandler, TypeHandler,
                           MessageHandler, ContextTypes, filters)
 from config import BOT_TOKEN, ADMIN_ID, PRODUCTION_TICK_SECONDS, TELEGRAM_PROXY_URL
 # V194.1: توکن اول از محیطِ گیت‌هاب (Secret: BOT_TOKEN) — config.py فقط fallback
@@ -57,6 +57,8 @@ from handlers.medical import (cmd_medical, medical_menu_callback, medical_certif
                                medical_buy_medicine_callback, medical_immunity_callback,
                                medical_set_price_callback, medical_pay_callback,
                                medical_reject_pay_callback, medical_mercy_free_callback)
+from handlers.genetics import (genetics_panel_cb, gene_my_cb, gene_info_cb,
+                               gene_request_decide_cb, cmd_gene_permit, gender_gate)
 from handlers.v95_features import (cmd_gharatgari, cmd_gold_machine, cmd_wheat_machine,
                                     cmd_stone_machine, cmd_wood_machine, cmd_treasury,
                                     cmd_conjugal, cmd_blessing, cmd_market, cmd_temple,
@@ -190,7 +192,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V200"  # V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V203"  # V203 = ژنتیکِ فرعون + گیتِ جنسیت + حذفِ خبرنامه — پایه: V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -235,6 +237,7 @@ BOT_COMMANDS = [
     ("resources", cmd_resources), ("rank", cmd_rank), ("top", cmd_top),
     ("battle", cmd_battle), ("shop", cmd_shop), ("build", cmd_build),
     ("marry", cmd_marry), ("children", cmd_children), ("reproduce", cmd_reproduce),
+    ("gene_permit", cmd_gene_permit),  # V203: مجوزِ ازدواجِ ژنتیکی
     ("steal", cmd_steal), ("games", cmd_games),
     ("daily", cmd_daily_reward), ("daily_reward", cmd_daily_reward),
     ("admin", cmd_admin), ("stats", cmd_admin),
@@ -380,6 +383,7 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 "med_treat_free_", "med_treat_paid_", "med_treat_ignore_",
                 "med_setprice_", "med_pay_", "med_reject_pay_", "med_mercy_free_",
                 "med_review_", "med_do_search",
+                "gene_req_yes_", "gene_req_no_",
                 "divorce_confirm",
                 "lootbox_", "craft_",
                 # V130-FIX: جعبه XP و رویداد جهنم فرعون - پیام‌های باتی که همه حق فشار دارند
@@ -1201,6 +1205,13 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         # V75: داروخانه و ایمنی
         if data == "med_pharmacy": await medical_pharmacy_callback(update, ctx); return
         if data == "med_immunity": await medical_immunity_callback(update, ctx); return
+        # ==================== ژنتیک V203 (فرمان مالک) ====================
+        if data == "med_genetics": await genetics_panel_cb(update, ctx); return
+        if data == "gene_my": await gene_my_cb(update, ctx); return
+        if data == "gene_info": await gene_info_cb(update, ctx); return
+        if data == "gene_back": await medical_menu_callback(update, ctx); return
+        if data.startswith("gene_req_yes_") or data.startswith("gene_req_no_"):
+            await gene_request_decide_cb(update, ctx); return
         if data.startswith("med_buy_medicine_"):
             try:
                 medicine_key = data[17:]
@@ -2780,6 +2791,8 @@ async def _run_bot_once():
     # message router
     app.add_handler(CommandHandler("setxp", cmd_setxp))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, message_router))
+    # V203 (فرمان مالک): گیتِ جنسیت — تا ثبتِ جنسیت، هیچ دستور/دکمه‌ای پاسخ نمی‌گیرد
+    app.add_handler(TypeHandler(Update, gender_gate), group=-1)
 
     # error handler
     app.add_error_handler(error_handler)
@@ -2793,7 +2806,7 @@ async def _run_bot_once():
     app.job_queue.run_repeating(cleanup_bot_messages, interval=1800, first=600)
     # مصرف مواد غذایی لشکر هر 8 ساعت
     app.job_queue.run_repeating(army_food_tick, interval=28800, first=600)
-    # خبرنامه روزانه هر 24 ساعت
+    # تیکِ روزانهٔ پیمان‌های منقضی (خبرنامهٔ فرعون V203 حذف شد — فرمان مالک)
     app.job_queue.run_repeating(daily_news_tick, interval=86400, first=3600)
     # سیستم پزشکی: چک مریضی هفتگی هر 24 ساعت
     app.job_queue.run_repeating(medical_sickness_tick, interval=86400, first=300)
