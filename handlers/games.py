@@ -371,15 +371,20 @@ async def cmd_daily_reward(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if u.get("last_daily_reward") == today:
             await safe_edit_send(update, DAILY_ALREADY_MSG, back_button("rewards_menu"))
             return
-        # پاداش روزانه کامل
+        # پاداش روزانه کامل — V205: ضریبِ رویدادِ ماه
         from db import add_army_units
+        try:
+            from handlers.events import event_daily_mult
+            _dm = event_daily_mult()
+        except Exception:
+            _dm = 1.0
         await update_user(db, user.id,
-                          gold=u["gold"] + DAILY_REWARD_GOLD,
-                          credit=u["credit"] + DAILY_REWARD_CREDIT,
-                          wheat=u["wheat"] + DAILY_REWARD_WHEAT,
-                          stone=u["stone"] + DAILY_REWARD_STONE,
-                          wood=u["wood"] + DAILY_REWARD_WOOD,
-                          sword_count=(u.get("sword_count") or 0) + DAILY_REWARD_SWORDS,
+                          gold=u["gold"] + int(DAILY_REWARD_GOLD * _dm),
+                          credit=u["credit"] + int(DAILY_REWARD_CREDIT * _dm),
+                          wheat=u["wheat"] + int(DAILY_REWARD_WHEAT * _dm),
+                          stone=u["stone"] + int(DAILY_REWARD_STONE * _dm),
+                          wood=u["wood"] + int(DAILY_REWARD_WOOD * _dm),
+                          sword_count=(u.get("sword_count") or 0) + int(DAILY_REWARD_SWORDS * _dm),
                           last_daily_reward=today)
         # اهدای گرگ و سرباز
         await add_army_units(db, user.id, "wolf", DAILY_REWARD_WOLVES)
