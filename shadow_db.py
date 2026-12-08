@@ -768,7 +768,15 @@ async def start_week(db, week_type="auto", reset_by=None):
         week = dict(row)
         # انتخاب سایه‌ها (V143: با قیف تشخیصی کامل)
         eligible, stats = await pick_eligible_users_detailed(db)
-        n_want = shadow_count_for(len(eligible))
+        # V205 (فرمان مالک): همیشه ۷ سایه — مگر کلِ کاربرانِ امپراتوری زیرِ ۱۰ نفر باشد
+        n_want = 7
+        try:
+            async with db.execute("SELECT COUNT(*) FROM users") as _cur_n:
+                _total_users = (await _cur_n.fetchone())[0]
+            if _total_users < 10:
+                n_want = max(1, _total_users - 1)
+        except Exception:
+            n_want = shadow_count_for(len(eligible))
         # V143: هفتهٔ اجباری ادمین — اگر حداقل ۱ واجد باشد، حتی ۱ سایه هم کافی است
         # (ریشه‌درمانی: ادمین ریست می‌زند، سیستم به‌جای شروعِ واقعی بی‌صدا غیرفعال می‌شد)
         if week_type == "admin" and eligible:
