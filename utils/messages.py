@@ -248,6 +248,7 @@ PROFILE_TEMPLATE = (
     " |←⚔️ لقب رزمی: {military_rank}\n"
     " |←👑 ادمین: {is_admin}\n"
     "{titles_line}"
+    "{gene_line}"
     "━━━━━━━━━━━━━━━━━━━━━━\n"
     " |💰 منابع کامل\n"
     "──────────────────────\n"
