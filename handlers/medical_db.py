@@ -815,6 +815,12 @@ async def check_weekly_sickness(db, user_id):
     epidemic = await get_active_epidemic(db)
     if epidemic:
         chance *= 2.5  # در زمان همه‌گیری احتمال 2.5 برابر
+    # V203 (فرمان مالک): ژنِ برتر — احتمالِ بیماریِ هر فرد با ژنش کم/زیاد می‌شود
+    try:
+        from handlers.genetics import gene_disease_factor
+        chance *= await gene_disease_factor(db, user_id)
+    except Exception:
+        pass
     if random.random() < chance:
         # مریض شد - اما اگه ایمونیت فعال داره، مریض نمیشه
         # چند بار تلاش کن تا یه بیماری پیدا کنه که بهش ایمون نیست
