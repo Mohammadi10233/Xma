@@ -2410,15 +2410,16 @@ def map_of(uid: int):
             return {"error": "level_locked", "need": 6}
         cur.execute("SELECT user_id, first_name, player_level, gold FROM users "
                     "WHERE is_blocked=0 AND player_level >= 6 ORDER BY last_active DESC LIMIT 60")
+        _rows = cur.fetchall()  # V207fix: اول ماتریالایز — cursor نباید کِلَر شود
         _rk = {}
         try:
-            for _i, (_u2,) in enumerate(cur.execute(
+            for _i, (_u2,) in enumerate(con.execute(
                     "SELECT user_id FROM users WHERE is_blocked=0 AND player_level >= 6 ORDER BY user_id").fetchall()):
                 _rk[int(_u2)] = _i
         except Exception:
             pass
         castles = []
-        for r in cur.fetchall():
+        for r in _rows:
             x, y = _phalo_pos(_rk.get(int(r[0]), _map_rank(int(r[0]))))
             castles.append({"uid": int(r[0]), "name": (r[1] or "فرعون")[:16],
                             "level": int(r[2] or 1), "gold": int(r[3] or 0),
