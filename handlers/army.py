@@ -207,6 +207,13 @@ async def cmd_attack(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await db.close()
         attacker_power = army_total_power(attacker_units)
         defender_army_power = army_total_power(defender_units)
+        # V205: رویدادِ ماه — قدرتِ نبردِ زیرِ سطحِ ۱۰
+        try:
+            from handlers.events import event_power_mult
+            attacker_power = int(attacker_power * event_power_mult(u.get("player_level") or 1))
+            defender_army_power = int(defender_army_power * event_power_mult(target.get("player_level") or 1))
+        except Exception:
+            pass
         defender_tower_power = defense_total_power(defender_tower)
         # قدرت کل مدافع = برج دفاعی + لشکر
         # مهاجم باید اول برج دفاعی رو شکست بده، بعد به لشکر برسه
@@ -232,15 +239,26 @@ async def cmd_attack(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"💪 قدرت کل شما: <code>{to_persian_num(defender_total_power)}</code>\n\n"
             f"⏳ جنگ در حال شروع است..."
         )
+        # V205: تنظیماتِ اعلانِ کاربر — نهیبِ جنگ
+        _war_ok = True
         try:
-            await ctx.bot.send_message(target_id, defender_msg, parse_mode="HTML")
-        except Exception as e:
-            logger.warning(f"Cannot send to defender {target_id}: {e}")
-            await update.message.reply_text(
-                "❌ پیام به مدافع ارسال نشد! شاید ربات را بلاک کرده است.",
-                parse_mode="HTML"
-            )
-            return
+            from handlers.events import user_notif_on
+            from db import get_db as _gdb_war
+            _d3 = await _gdb_war()
+            _war_ok = await user_notif_on(_d3, target_id, "notif_war")
+            await _d3.close()
+        except Exception:
+            _war_ok = True
+        if _war_ok:
+            try:
+                await ctx.bot.send_message(target_id, defender_msg, parse_mode="HTML")
+            except Exception as e:
+                logger.warning(f"Cannot send to defender {target_id}: {e}")
+                await update.message.reply_text(
+                    "❌ پیام به مدافع ارسال نشد! شاید ربات را بلاک کرده است.",
+                    parse_mode="HTML"
+                )
+                return
 
         # پیام به مهاجم
         attacker_msg = (
