@@ -21,7 +21,9 @@ from handlers.common import (cmd_start, cmd_help, cmd_rules, cmd_commands, cmd_p
                               respond, cmd_ping, safe_edit_send)  # V149-FIX: safe_edit_send برای دکمه‌های امن
 from handlers.build import (cmd_build, building_detail, upgrade_building,
                              collect_building, collect_all, production_tick)
-from handlers.shop import cmd_shop, show_category, view_item, buy_item
+from handlers.shop import cmd_shop, show_category, view_item, buy_item, buy_custom_start
+from handlers.events import (cmd_event, event_info_cb, event_claim_cb,
+                             event_back_cb, event_refresh_cb, event_gift_tick)
 from handlers.battle import (cmd_battle, battle_attack_handler, battle_destroy_handler,
                               battle_cancel_handler)
 from handlers.social import (cmd_marry, marry_accept, marry_reject, cmd_children,
@@ -192,7 +194,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V204"  # V204 = ژنِ انگلیسیِ قابل‌کپی + دانشنامهٔ تب‌دار + ژنِ ۱۰۰٪ پروفایل + AIِ داده‌زنده — پایه: V203 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V205"  # V205 = رویدادهای فرعونی + خریدِ تعدادِ دلخواه + حذفِ خودکارِ سوالات + سایه‌های ۷تایی — پایه: V204 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -1207,6 +1209,11 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "med_immunity": await medical_immunity_callback(update, ctx); return
         # ==================== ژنتیک V203 (فرمان مالک) ====================
         if data == "med_genetics": await genetics_panel_cb(update, ctx); return
+        if data == "event_info": await event_info_cb(update, ctx); return
+        if data == "event_claim": await event_claim_cb(update, ctx); return
+        if data == "event_back": await event_back_cb(update, ctx); return
+        if data == "event_refresh": await event_refresh_cb(update, ctx); return
+        if data.startswith("buyq_"): await buy_custom_start(update, ctx, data[5:]); return
         if data == "gene_my": await gene_my_cb(update, ctx); return
         if data == "gene_info": await gene_info_cb(update, ctx); return
         if data in ("gene_info_m", "gene_info_f", "gene_info_r", "gene_info_p", "gene_info_s"):
@@ -1776,6 +1783,23 @@ async def message_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 _ensured_users.clear()
                 _ensured_users.add(user.id)
         await touch_user(db, user.id)  # V144: خودش ضداسپمِ ۶۰ ثانیه‌ای شد
+        # V205: مسیریابِ متن — «رویداد» + خریدِ تعدادِ دلخواه
+        _raw = (update.message.text or "").strip() if update.message else ""
+        if _raw:
+            try:
+                from handlers.events import maybe_handle_event_word
+                if await maybe_handle_event_word(update, ctx, _raw):
+                    await db.close()
+                    return
+            except Exception as _ev_e:
+                logger.debug(f"event word skip: {_ev_e}")
+            try:
+                from handlers.shop import maybe_pending_buy
+                if await maybe_pending_buy(update, ctx, db, _raw):
+                    await db.close()
+                    return
+            except Exception as _pb_e:
+                logger.debug(f"pending buy skip: {_pb_e}")
         # V146: امتیازهای ساعتی لیدربورد — ضد CPU (فقط وقتی کلید ساعت عوض شد کوئری می‌زند)
         try:
             await activity_hour_tick(db, user.id)                  # ۲ امتیاز/ساعت فعالیت (V181 تک‌دنیایی)
@@ -2792,6 +2816,7 @@ async def _run_bot_once():
 
     # message router
     app.add_handler(CommandHandler("setxp", cmd_setxp))
+    app.add_handler(CommandHandler("event", await check_blocked_middleware(cmd_event)))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, message_router))
     # V203 (فرمان مالک): گیتِ جنسیت — تا ثبتِ جنسیت، هیچ دستور/دکمه‌ای پاسخ نمی‌گیرد
     app.add_handler(TypeHandler(Update, gender_gate), group=-1)
@@ -2931,6 +2956,7 @@ async def _run_bot_once():
     app.job_queue.run_repeating(sweep_xp_boxes, interval=300, first=120)
 
     # ==================== V142: سایه‌های نیل — ۹ تیک ====================
+    app.job_queue.run_repeating(event_gift_tick, interval=21600, first=900)                  # V205: هدیهٔ همگانیِ رویداد
     app.job_queue.run_repeating(shadow_week_check_tick, interval=3600, first=150)             # ۱: چک هفته
     app.job_queue.run_repeating(shadow_daily_reward_tick, interval=3600, first=210)          # ۲: پاداش/مجازات روزانه
     app.job_queue.run_repeating(shadow_clue_tick, interval=3600, first=270)                  # ۳: سرنخ ۱۲:۰۰
