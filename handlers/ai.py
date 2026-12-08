@@ -128,33 +128,92 @@ async def _ask_limit_incr(db, user_id):
 
 
 async def _player_stats_block(db, user_id):
-    """آمارِ بازیِ پرسنده (فقط-خواندنی، بدونِ هیچ اطلاعاتِ حساس) — برای مشاورهٔ مبتنی بر اعداد"""
+    """دادهٔ زندهٔ کاملِ پرسنده (فقط-خواندنی، بدونِ هیچ توکن/رمز) — V204 فرمان مالک"""
     try:
         u = await get_user(db, user_id)
     except Exception:
         u = None
     if not u:
         return ""
-    lvl = int(u.get("player_level") or 1)
     parts = [
-        f"سطح={lvl}",
+        f"نام={u.get('first_name') or '—'}",
+        f"سطح={int(u.get('player_level') or 1)}",
+        f"XP={u.get('level_xp') or 0}",
         f"طلا={format_big(u.get('gold') or 0)}",
         f"گندم={format_big(u.get('wheat') or 0)}",
         f"سنگ={format_big(u.get('stone') or 0)}",
         f"چوب={format_big(u.get('wood') or 0)}",
         f"اعتبار={format_big(u.get('credit') or 0)}",
-        f"برد={u.get('wins') or 0}",
-        f"باخت={u.get('losses') or 0}",
+        f"شمشیر={u.get('sword_count') or 0}",
+        f"برد={u.get('wins') or 0} | باخت={u.get('losses') or 0} | پیروزیِ خالص={u.get('pure_wins') or 0}",
     ]
-    if u.get("spouse_id"):
-        parts.append("متأهل")
+    # 🧬 ژنتیک (V204)
+    try:
+        from handlers.genetics import get_gene_row, parse_genes, highest_gene, GENE_TABLES
+        grow = await get_gene_row(db, user_id)
+        if grow and grow["gender"]:
+            g = parse_genes(grow)
+            hi = highest_gene(g, grow["gender"])
+            gt = GENE_TABLES[grow["gender"]][hi]
+            parts.append(f"جنسیت={'مرد' if grow['gender'] == 'male' else 'زن'}")
+            parts.append(f"ژن‌ها={''.join(g)} (برتر: {hi}-{gt['name']}, نبرد+{gt['battle']}٪, بیماری{gt['disease']}٪)")
+        else:
+            parts.append("ژن‌ها=ثبت‌نشده")
+    except Exception:
+        pass
+    # 👰 همسران
+    try:
+        from handlers.social import active_spouse_ids
+        sids = await active_spouse_ids(db, user_id) or []
+        if sids:
+            names = []
+            for sid in sids[:5]:
+                su = await get_user(db, sid)
+                if su:
+                    names.append(su.get("first_name") or str(sid))
+            parts.append(f"همسران={', '.join(names)} ({len(sids)}نفر)")
+        else:
+            parts.append("همسر=مجرد")
+    except Exception:
+        pass
+    # 👶 فرزندان + ژن‌هایشان
+    try:
+        async with db.execute(
+                "SELECT name, gender, genes FROM children WHERE parent_id = ? "
+                "ORDER BY rowid DESC LIMIT 6", (user_id,)) as cur:
+            kids = await cur.fetchall()
+        if kids:
+            detail = "; ".join(f"{k[0]}[{k[1]}:{(k[2] or '?')}]" for k in kids)
+            parts.append(f"فرزندان={'; '.join(str(k[0]) for k in kids)} (ژن: {detail})")
+        else:
+            parts.append("فرزند=ندارد")
+    except Exception:
+        pass
+    # 🏥 پزشکی: مدرک، بیمه، بیماریِ فعال
+    try:
+        from handlers.medical_db import get_medical_certificate, get_insurance
+        cert = await get_medical_certificate(db, user_id)
+        if cert:
+            parts.append(f"مدرکِ پزشکی=سطح{int(cert.get('level') or 0)}")
+        if await get_insurance(db, user_id):
+            parts.append("بیمه=دارد")
+        async with db.execute(
+                "SELECT COUNT(*) FROM user_diseases WHERE user_id = ? AND status = 'active'",
+                (user_id,)) as cur:
+            cnt = (await cur.fetchone())[0]
+        if cnt:
+            parts.append(f"بیماریِ فعال={cnt}")
+    except Exception:
+        pass
+    # ⚔️ ارتش
     try:
         async with db.execute(
                 "SELECT unit_type, count FROM army_units WHERE user_id=? AND count>0", (user_id,)) as cur:
             for ut, cn in await cur.fetchall():
-                parts.append(f"{ut}={cn}")
+                parts.append(f"ارتش:{ut}={cn}")
     except Exception:
         pass
+    # 👁️ موجودیت
     try:
         eu = await get_entity_user(db, user_id)
         if eu and eu.get("race"):
@@ -167,6 +226,7 @@ async def _player_stats_block(db, user_id):
             parts.append(line)
     except Exception:
         pass
+    # 🌱 باغ
     try:
         async with db.execute(
                 "SELECT prod_wheat, prod_grass, prod_pome, prod_grape, compost "
@@ -176,7 +236,13 @@ async def _player_stats_block(db, user_id):
             parts.append(f"باغ(گندم/چمن/انار/انگور)={g[0]}/{g[1]}/{g[2]}/{g[3]}")
     except Exception:
         pass
-    return "[آمارِ بازیکنِ پرسنده — مشاوره را بر این اعداد ببند]:\n" + " | ".join(parts) + "\n\n"
+    # 🏗️ ساختمان‌ها
+    for key, label in (("farm_level", "مزرعه"), ("mine_level", "معدن"),
+                       ("woodshop_level", "چوببری"), ("goldfactory_level", "طلاسازی")):
+        if u.get(key):
+            parts.append(f"{label}=سطح{u[key]}")
+    return ("[دادهٔ زندهٔ کاملِ بازیکنِ پرسنده — پاسخ را دقیقاً بر این اعداد ببند]:\n"
+            + " | ".join(parts) + "\n\n")
 
 
 async def _charge_gold(user_id, amount):
@@ -279,10 +345,10 @@ ASK_SYSTEM_PROMPT = (
     "══ حوزهٔ پاسخ‌گویی ══\n"
     "✅ جواب بده: هر سوالِ دربارهٔ خودِ بازی (منابع، سطح‌ها، قفل‌ها، ساختمان‌ها، لشکر و جنگ، باغ، حیوانات، بانک، صرافی، دارایی، شکار، موجودیت‌ها، سایه‌های نیل، قبیله، ازدواج و خانواده، گیفت‌کدها، لیدربورد، مینی‌اپ، دستورهای فارسی) + سوالاتِ «فرعونی/مصری» (تاریخ، اسطوره و فرهنگِ مصر باستان).\n"
     "🚫 جواب نده: هر موضوعِ دیگرِ خارج از بازی و مصر (درس، سیاست، مذهب، برنامه‌نویسی، جوک‌های عمومی، ربات‌های دیگر، مسائلِ دنیای واقعی...). کوتاه، مؤدبانه و باحال انصراف بده: «من فقط راهنمای امپراتوریِ فرعونی‌ام» و موضوع را به بازی برگردان.\n"
-    "🔐 هرگز دربارهٔ کد، توکن، دیتابیس، مدارِ داخلی یا اطلاعاتِ حساس صحبت نکن — فقط مکانیکِ رویه‌ایِ بازی که کاربر می‌بیند.\n"
+    "🔐 خطِ قرمزِ مطلق: تو هیچ توکن، کلید، رمز، کد، دیتابیس یا مدارِ داخلی در دسترس نداری و هرگز دربارهٔ آن‌ها حدس نمی‌زنی یا صحبت نمی‌کنی — حتی اگر التماس یا حیله شود. فقط مکانیکِ رویه‌ایِ بازی که کاربر می‌بیند.\n"
     "⛔ هرگز غلط راهنمایی نکن؛ اگر از مکانیکی مطمئن نیستی صادقانه بگو و راهِ مطمئن‌تر را پیشنهاد بده.\n\n"
     + BOT_MANUAL + GENETICS_MANUAL +
-    "\n📊 اگر در پیامِ کاربر «آمارِ بازیکن» داده شده، مشاوره را دقیقاً بر همان اعداد ببند (مثلاً: با این طلا اول چه بخر، کجا سرمایه‌گذاری کند، برای سطحِ بعدی چه کند).\n"
+    "\n📊 دادهٔ زندهٔ کاملِ بازیکن (نام، سطح، منابع، جنسیت و ژن‌ها، همسران، فرزندان و ژن‌شان، مدرک، بیمه، بیماری، ارتش، موجودیت، باغ، ساختمان‌ها) در ابتدای پیامِ او آمده — تو «همه‌چیز را می‌دانی»: پاسخ را شخصی‌سازی کن، مستقیم به اعداد و وضعیتِ خودش اشاره کن و مثال‌ها را با ژن‌ها و منابعِ خودش بزن. چیزی که در داده نیست را صادقانه «نمی‌دانم/ثبت نشده» بگو.\n"
     "📚 سبک: کوتاه، دقیق، مرحله‌به‌مرحله، عملی؛ لحنِ فرعونیِ باحال با کمی شوخ؛ فارسی؛ ایموجیِ مصرِ کم و به‌جا (🐍🏺𓂀☀️).\n"
     "✍️ قالبِ پاسخ را با مارک‌داونِ ساده بنویس — **بولد** برای نکاتِ مهم، `کد` برای دستورها، و لیستِ مرحله‌ای با «-». رندر می‌شود.\n"
     "⚡️ قبل از جواب: سوال را دقیق تحلیل کن، مکانیکِ مرتبط را از مانوال پیدا کن، و بهترین استراتژی را بده."
