@@ -1617,6 +1617,7 @@ body{padding-top:26px}
     document.getElementById('qty-in').value='';
     m.style.display='flex';
   }
+  window.confirmQty = confirmQty;  // V206: برای onclickِ inline
   function confirmQty(){
     var v=parseInt((document.getElementById('qty-in').value||'').replace(/[^0-9]/g,''),10);
     if(!v||v<1||v>1000000){ toast('🔢 عدد باید بین ۱ تا ۱٫۰۰۰٫۰۰۰ باشد'); return; }
