@@ -57,7 +57,7 @@ from handlers.medical import (cmd_medical, medical_menu_callback, medical_certif
                                medical_buy_medicine_callback, medical_immunity_callback,
                                medical_set_price_callback, medical_pay_callback,
                                medical_reject_pay_callback, medical_mercy_free_callback)
-from handlers.genetics import (genetics_panel_cb, gene_my_cb, gene_info_cb,
+from handlers.genetics import (genetics_panel_cb, gene_my_cb, gene_info_cb, gene_info_tab_cb,
                                gene_request_decide_cb, cmd_gene_permit, gender_gate)
 from handlers.v95_features import (cmd_gharatgari, cmd_gold_machine, cmd_wheat_machine,
                                     cmd_stone_machine, cmd_wood_machine, cmd_treasury,
@@ -192,7 +192,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V203"  # V203 = ژنتیکِ فرعون + گیتِ جنسیت + حذفِ خبرنامه — پایه: V194.3 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V204"  # V204 = ژنِ انگلیسیِ قابل‌کپی + دانشنامهٔ تب‌دار + ژنِ ۱۰۰٪ پروفایل + AIِ داده‌زنده — پایه: V203 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -1209,6 +1209,8 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "med_genetics": await genetics_panel_cb(update, ctx); return
         if data == "gene_my": await gene_my_cb(update, ctx); return
         if data == "gene_info": await gene_info_cb(update, ctx); return
+        if data in ("gene_info_m", "gene_info_f", "gene_info_r", "gene_info_p", "gene_info_s"):
+            await gene_info_tab_cb(update, ctx, data.split("_")[-1]); return
         if data == "gene_back": await medical_menu_callback(update, ctx); return
         if data.startswith("gene_req_yes_") or data.startswith("gene_req_no_"):
             await gene_request_decide_cb(update, ctx); return
