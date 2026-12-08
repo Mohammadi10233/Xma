@@ -1151,6 +1151,14 @@ body{padding-top:26px}
     try{
       var m = STK[name]; if(!m) return null;
       px = px || m[1] || 84;
+      // V206: حالتِ عکس — همیشه تصویرِ سبک، نه ویدیو و نه پسوندِ خرابِ .i
+      if((window.PH_MEDIA||'photo') !== 'sticker'){
+        var ph=document.createElement('img');
+        ph.className='sticker'; ph.alt=''; ph.loading='lazy'; ph.style.width=px+'px';
+        ph.src=_photoFor('img/st_'+name+'.webm');
+        ph.onerror=function(){ ph.style.display='none'; };
+        return ph;
+      }
       if(m[0]==='webm'){
         var v=document.createElement('video');
         v.className='sticker'; v.autoplay=true; v.loop=true; v.muted=true;
@@ -1162,8 +1170,8 @@ body{padding-top:26px}
       }
       var im=document.createElement('img');
       im.className='sticker'; im.alt=''; im.loading='lazy'; im.style.width=px+'px';
-      im.onerror=function(){ im.remove(); };
-      im.src='img/st_'+name+'.'+m[0];
+      im.onerror=function(){ im.onerror=null; im.src='img/cat_luxury.webp'; };
+      im.src='img/st_'+name+'.'+(m[0]==='i'?'webp':m[0]);  // V206: پسوندِ خرابِ i → webp
       return im;
     }catch(e){ return null; }
   }
@@ -1589,10 +1597,12 @@ body{padding-top:26px}
         +'</div></div></div>';
       list.appendChild(d);
     });
+    var _byKey={};
+    cur.items.forEach(function(i2){ _byKey[i2.key]=i2; });
     list.querySelectorAll('.buy').forEach(function(b){
       b.addEventListener('click',function(){
         var q=b.getAttribute('data-q');
-        if(q==='custom'){ openQty(b.getAttribute('data-k'), it, b); return; }
+        if(q==='custom'){ var _i2=_byKey[b.getAttribute('data-k')]; if(_i2) openQty(b.getAttribute('data-k'), _i2, b); return; }
         doBuy(b.getAttribute('data-k'), parseInt(q,10), b);
       });
     });
