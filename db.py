@@ -1498,6 +1498,7 @@ async def enforce_caps(db, admin_id):
                 over[k] = v - cap
         if not over:
             continue
+        over = {k: min(v, 999_999_999_999_999) for k, v in over.items()}  # V206fix ضدِ سرریز
         sets = ", ".join(f"{k} = ?" for k in over)
         vals = [RESOURCE_CAPS[k] for k in over] + [uid]
         await db.execute(f"UPDATE users SET {sets} WHERE user_id = ?", vals)
@@ -1513,6 +1514,10 @@ async def enforce_caps(db, admin_id):
              "\n\n🏛 مازادِ ذخیره‌ات خرج کن — این قانون دائمی است!",
              datetime.now(timezone.utc).isoformat()))
         moved += 1
+    # V206fix: دفترِ بیت‌المال ضدِ سرریزِ int64 — سقفِ نمایشیِ هر منبع
+    await db.execute(
+        "UPDATE treasury SET gold = MIN(gold, 999999999999999), wheat = MIN(wheat, 999999999999999), "
+        "stone = MIN(stone, 999999999999999), wood = MIN(wood, 999999999999999) WHERE user_id = 0")
     await db.commit()
     return moved
 
