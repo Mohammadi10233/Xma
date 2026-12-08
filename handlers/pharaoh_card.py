@@ -664,49 +664,48 @@ def render_profile_composite(uid, world, text):
     return p
 
 async def send_profile_message(bot, chat_id, uid, world, text, keyboard=None, reply_to=None):
-    """V178: پروفایل در «یک پیام» — عکسِ مرکب (کارت بالا + متن پروفایل زیر آن) + کیبورد.
-    هر خطایی → fallback به رفتار قبلی (کارت جدا + متن جدا) تا هیچ‌وقت پروفایل از دست نرود."""
+    """V207b (فرمان مالک): اطلاعاتِ پروفایل مثل قبلِ خوانا + عکسِ کارت چسبیده بالای پیام.
+    اگر متن در کپشنِ ۱۰۲۴ جا شود → یک پیامِ «مثل رویداد» (عکس + متن + دکمه‌ها)؛
+    وگرنه عکسِ کارت با کپشنِ کوتاه بالای پیامِ متنِ کامل — دیگر هیچ‌چیز داخلِ عکسِ رندر نمی‌شود."""
+    text = text or ""
+    _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
+    d = selected_design(uid, world)
+    if d is None:
+        d = 0
+    p = None
     try:
-        d = selected_design(uid, world)
-        if d is None:
-            d = 0
-        p = render_profile_composite(uid, world, text)
-        cap = "💳 کارت بانکی «%s» — پروفایل فرعون %s" % (DESIGNS[d][0], uid)
-        kw = {}
-        if reply_to:
-            kw["reply_to_message_id"] = reply_to
+        p = gen_card(uid, d, world, _rn, _g, _s, _w, _wd, _cr)
+    except Exception as _ge:
+        logger.error("profile card render failed: %s", _ge)
+    # حالتِ یک‌پیامی: کپشن جا شود → عکس + متنِ کامل + دکمه‌ها (مثل رویداد)
+    if p and len(text) <= 1000:
+        kw = {"caption": text, "parse_mode": "HTML"}
         if keyboard is not None:
             kw["reply_markup"] = keyboard
-        with open(p, "rb") as fh:
-            await bot.send_photo(chat_id, photo=fh, caption=cap, **kw)
-        logger.info("profile composite sent: uid=%s world=%s design=%s", uid, world, d)
-        return True
-    except Exception as e:
-        logger.error("profile composite failed (%s) — fallback به دو پیام", e)
-    # V207 (فرمان مالک): هیچ‌وقت دو پیام! فال‌بک = خودِ کارتِ عکس با متنِ کامل در کپشن
-    import re as _re2
-    _plain = _re2.sub(r"<[^>]+>", "", text or "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-    _plain = _strip_emoji(_plain)[:900]
-    _rn, _g, _s, _w, _wd, _cr = _full_res(uid)
-    d2 = selected_design(uid, world)
-    if d2 is None:
-        d2 = 0
-    try:
-        p2 = gen_card(uid, d2, world, _rn, _g, _s, _w, _wd, _cr)
-        kw2 = {"caption": _plain, "parse_mode": "HTML"}
-        if keyboard is not None:
-            kw2["reply_markup"] = keyboard
+        if reply_to:
+            kw["reply_to_message_id"] = reply_to
+        try:
+            with open(p, "rb") as fh:
+                await bot.send_photo(chat_id, photo=fh, **kw)
+            return True
+        except Exception as _ce:
+            logger.error("profile photo+caption failed (%s) — عکس + متنِ جدا", _ce)
+    # عکسِ کارت بالای پیامِ پروفایل
+    if p:
+        kw2 = {}
         if reply_to:
             kw2["reply_to_message_id"] = reply_to
-        with open(p2, "rb") as fh:
-            await bot.send_photo(chat_id, photo=fh, **kw2)
-        return True
-    except Exception:
-        pass
+        try:
+            with open(p, "rb") as fh:
+                await bot.send_photo(chat_id, photo=fh, caption="💳 کارتِ فرعون %s" % uid, **kw2)
+        except Exception as _ce2:
+            logger.error("profile card photo failed: %s", _ce2)
+            p = None
+    # متنِ کاملِ پروفایل مثل قبل — خوانا و جدا
     kw = {"parse_mode": "HTML"}
     if keyboard is not None:
         kw["reply_markup"] = keyboard
     if reply_to:
         kw["reply_to_message_id"] = reply_to
     await bot.send_message(chat_id, text, **kw)
-    return False
+    return True
