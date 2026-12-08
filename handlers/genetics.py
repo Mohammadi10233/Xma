@@ -107,6 +107,20 @@ def gene_names(genes, gender):
     return " + ".join(t[g]["name"] for g in genes)
 
 
+def gene_code(genes):
+    """حروفِ انگلیسیِ ژن‌ها — کوتاه، خفن، قابلِ کپی (فرمان مالک V204)"""
+    return "".join(genes)
+
+
+def gene_breakdown(genes, gender):
+    """تجزیهٔ فارسیِ خلاصه — مثال: ماگما×۳ + اوباما"""
+    from collections import Counter
+    t = GENE_TABLES[gender]
+    c = Counter(genes)
+    return " + ".join(f"{t[g]['name']}×{to_persian_num(n)}" if n > 1 else t[g]["name"]
+                      for g, n in c.items())
+
+
 # ═══════════ جلوه‌های ژن در نبرد/پزشکی ═══════════
 async def gene_battle_bonus(db, user_id) -> float:
     """پاداشِ دائمیِ ژنِ برتر روی شانسِ نبرد (۰ تا ۰.۲۱)"""
@@ -317,8 +331,8 @@ async def _register_gender(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         text = (
             "🧬 <b>جنسیتت ثبت شد — به امپراتوری خوش آمدی!</b>\n\n"
             f"👤 جنسیت: {'🚹 مرد' if gender == 'male' else '🚺 زن'}\n"
-            f"🧬 ژن‌های تو: <b>{gene_names(genes, gender)}</b>\n"
-            f"👑 ژنِ برتر: <b>{hg['name']}</b>\n"
+            f"🧬 ژن‌های تو: <b><code>{gene_code(genes)}</code></b> ({gene_breakdown(genes, gender)})\n"
+            f"👑 ژنِ برتر: <b><code>{hi}</code></b> {hg['name']}\n"
             f"⚔️ قدرتِ دائمیِ نبرد: +{to_persian_num(hg['battle'])}٪\n\n"
             "جزئیاتِ کامل: پزشکی ← 🧬 ژنتیک ← ژن من 😌")
         try:
@@ -359,8 +373,8 @@ async def genetics_panel_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             hi = highest_gene(genes, row["gender"])
             hg = GENE_TABLES[row["gender"]][hi]
             body = (f"👤 جنسیت: {'🚹 مرد' if row['gender'] == 'male' else '🚺 زن'}\n"
-                    f"🧬 ژن‌های تو: <b>{gene_names(genes, row['gender'])}</b>\n"
-                    f"👑 ژنِ برتر: <b>{hg['name']}</b>\n\n"
+                    f"🧬 ژن‌های تو: <b><code>{gene_code(genes)}</code></b> ({gene_breakdown(genes, row['gender'])})\n"
+                    f"👑 ژنِ برتر: <b><code>{hi}</code></b> {hg['name']}\n\n"
                     "از دکمه‌های زیر استفاده کن:")
             kb = GENETICS_KB
         else:
@@ -424,15 +438,15 @@ async def gene_my_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "🧬 <b>شناسنامهٔ ژنتیکیِ تو</b>\n"
             f"{SEP}\n"
             f"👤 جنسیت: {'🚹 مرد' if gender == 'male' else '🚺 زن'}\n"
-            f"🧬 ژن‌های تو: <b>{gene_names(genes, gender)}</b>\n"
-            f"👑 ژنِ برتر: <b>{hg['name']}</b> (رتبهٔ {to_persian_num(order.index(hi) + 1)} از {to_persian_num(7)})\n"
+            f"🧬 ژن‌های تو: <b><code>{gene_code(genes)}</code></b> ({gene_breakdown(genes, gender)})\n"
+            f"👑 ژنِ برتر: <b><code>{hi}</code></b> {hg['name']} (رتبهٔ {to_persian_num(order.index(hi) + 1)} از {to_persian_num(7)})\n"
             f"{SEP}\n"
             f"⚔️ <b>جنگ:</b> قدرتِ دائمی +{to_persian_num(hg['battle'])}٪ (فقط از ژنِ برتر)\n"
             f"🏥 <b>پزشکی:</b> احتمالِ بیماریِ هفتگیِ تو {to_persian_num(hg['disease'])}٪ "
             f"(میانگینِ امپراتوری ۵۰٪)\n"
             f"💍 <b>ازدواج:</b> با {'🚺' if gender == 'male' else '🚹'} ژنِ برترِ "
-            f"<b>{marry_names}</b> سازگاری\n"
-            f"👶 <b>تولیدمثل:</b> نوزادانت از ژن‌های <b>{repro_names}</b> خواهند بود\n"
+            f"<code>{hg['marry']}</code> ({marry_names}) سازگاری\n"
+            f"👶 <b>تولیدمثل:</b> نوزادانت از <code>{hg['repro']}</code> ({repro_names}) خواهند بود\n"
             f"{SEP}\n"
             f"{permit_line}"
             "🎟️ سازگار نیستی؟ مجوزِ یک‌بارمصرفِ دکترِ سطحِ مکس بگیر: "
@@ -448,48 +462,122 @@ async def gene_my_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await db.close()
 
 
-GENE_INFO_TEXT = (
-    "🧬 <b>ژن فرعونی چیست؟ — دانشنامهٔ کامل</b>\n"
+# ═══════════ دانشنامهٔ ژنتیک — تب‌هایِ مرتب و جذاب (V204 فرمان مالک) ═══════════
+INFO_KB = InlineKeyboardMarkup([
+    [InlineKeyboardButton("🚹 ژن‌های مردان", callback_data="gene_info_m"),
+     InlineKeyboardButton("🚺 ژن‌های زنان", callback_data="gene_info_f")],
+    [InlineKeyboardButton("⚖️ قوانینِ کیهانِ ژن", callback_data="gene_info_r"),
+     InlineKeyboardButton("💍 ازدواج و مجوز", callback_data="gene_info_p")],
+    [InlineKeyboardButton("👶 تولیدمثل و به‌زودی‌ها", callback_data="gene_info_s")],
+    [InlineKeyboardButton("🧬 ژن من", callback_data="gene_my")],
+    [InlineKeyboardButton("🔙 برگشت به ژنتیک", callback_data="med_genetics")],
+])
+
+INFO_INTRO = (
+    "🧬 <b>ژن فرعونی چیست؟ — مرکزِ دانشِ خون و تاج و تخت</b>\n"
     f"{SEP}\n"
-    "🔬 در امپراتوریِ فرعون هر انسانِ تازه‌نفس با <b>۴ ژن</b> زاده می‌شود — مثل مُهرِ تاج که "
-    "چهار بار کوبیده شده. ممکن است هر ۴ ژن یک نوع باشند، یا دو‌به‌دو، سه‌به‌یک و هر ترکیبی!\n"
-    "ژن‌ها در <b>ازدواج 😌 جنگ 😌 پزشکی 😌 تولیدمثل 😌</b> حرفِ آخر را می‌زنند.\n"
+    "هر انسانِ تازه‌نفس در امپراتوری با <b>۴ ژن</b> زاده می‌شود — مُهرِ تاجی که ۴ بار کوبیده شده!\n\n"
+    "✨ ژن‌ها با <b>حروفِ انگلیسیِ</b> خودشان نامیده می‌شوند و همه‌جا <b>قابلِ کپی</b>‌اند؛ "
+    "مثال: <code>AADM</code> یا <code>ltmd</code> 😌\n\n"
+    "ژن‌ها در ۴ چیز حرفِ آخر را می‌زنند:\n"
+    "⚔️ جنگ | 🏥 پزشکی | 💍 ازدواج | 👶 تولیدمثل\n\n"
+    "👇 از تب‌های زیر همه‌چیز را کامل و مرتب ببین:")
+
+INFO_MEN = (
+    "🚹 <b>ژن‌های مردان — سلسله‌مراتبِ قدرت</b> (ضعیف ← قوی)\n"
     f"{SEP}\n"
-    "🚹 <b>ژن‌های مردان</b> (ضعیف‌ترین → قوی‌ترین):\n"
-    "• آلفا (A) — نبرد: عادی | بیماری: ۷۵٪ | ازدواج با: مونو/دی/تری | نوزاد: آلفا→اوباما\n"
-    "• بتا (B) — نبرد: +۲٪ | بیماری: ۶۷٪ | ازدواج با: مونو/دی/تری/تترا | نوزاد: آلفا→اوباما\n"
-    "• ماگما (M) — نبرد: +۵٪ | بیماری: ۶۱٪ | ازدواج با: مونو/دی/تری/تترا/طلا | نوزاد: بتا→اوباما\n"
-    "• سیگما (S) — نبرد: +۷٪ | بیماری: ۵۵٪ | ازدواج با: دی/تری/تترا/طلا/پول | نوزاد: ماگما→اوباما\n"
-    "• اوباما (O) — نبرد: +۱۱٪ | بیماری: ۵۰٪ | ازدواج با: تری/تترا/طلا/پول | نوزاد: ماگما→ناسا\n"
-    "• ناسا (N) — نبرد: +۱۵٪ | بیماری: ۴۵٪ | ازدواج با: تترا/طلا/پول/قد | نوزاد: سیگما→ناسا\n"
-    "• داعش (D) — نبرد: +۲۱٪ | بیماری: ۳۹٪ | ازدواج با: تترا/طلا/پول/قد | نوزاد: ماگما→داعش\n"
+    "<code>A</code> آلفا — ⚔️ عادی | 🏥 ۷۵٪ | 💍 <code>mdt</code> | 👶 <code>ABMSO</code>\n"
+    "<code>B</code> بتا — ⚔️ +۲٪ | 🏥 ۶۷٪ | 💍 <code>mdtl</code> | 👶 <code>ABMSO</code>\n"
+    "<code>M</code> ماگما — ⚔️ +۵٪ | 🏥 ۶۱٪ | 💍 <code>mdtla</code> | 👶 <code>BMSO</code>\n"
+    "<code>S</code> سیگما — ⚔️ +۷٪ | 🏥 ۵۵٪ | 💍 <code>dtlaf</code> | 👶 <code>MSO</code>\n"
+    "<code>O</code> اوباما — ⚔️ +۱۱٪ | 🏥 ۵۰٪ | 💍 <code>tlaf</code> | 👶 <code>MSON</code>\n"
+    "<code>N</code> ناسا — ⚔️ +۱۵٪ | 🏥 ۴۵٪ | 💍 <code>lafq</code> | 👶 <code>SON</code>\n"
+    "<code>D</code> داعش — ⚔️ +۲۱٪ | 🏥 ۳۹٪ | 💍 <code>lafq</code> | 👶 <code>MSOND</code>\n"
     f"{SEP}\n"
-    "🚺 <b>ژن‌های زنان — آینهٔ مردان:</b>\n"
-    "مونو (m) با آلفا/بتا/ماگما | دی (d) با آلفا→سیگما | تری (t) با آلفا→اوباما | "
-    "تترا (l) با بتا→داعش | طلا (a) با ماگما→داعش | پول (f) با سیگما→داعش | "
-    "قد (q) فقط با ناسا/داعش\n"
-    "(نبرد، پزشکی و تولیدمثل: دقیقاً رتبه‌به‌رتبه مثل مردان)\n"
+    "⚔️ قدرتِ دائمیِ نبرد | 🏥 احتمالِ بیماریِ هفتگی\n"
+    "💍 ژنِ برترِ زنی که می‌توانی بگیری | 👶 بانکِ ژنِ پسرانت\n\n"
+    "💡 ژنِ برترِ مردِ <code>ABOM</code> فقط <code>O</code> است — بقیه در جنگ ساکت‌اند!")
+
+INFO_WOMEN = (
+    "🚺 <b>ژن‌های زنان — آینهٔ مردان</b> (ضعیف ← قوی)\n"
     f"{SEP}\n"
-    "⚖️ <b>قانونِ ژنِ برتر:</b>\n"
-    "مردِ ABOM؟ قدرتِ جنگی‌اش فقط از O می‌آید (+۱۱٪) و بقیهٔ ژن‌ها در جنگ ساکت‌اند! "
-    "در ازدواج هم ژنِ برترِ دو طرف با هم قیاس می‌شود؛ بقیهٔ ژن‌ها شناسنامه‌اند.\n"
+    "<code>m</code> مونو — ⚔️ عادی | 🏥 ۷۵٪ | 💍 <code>ABM</code> | 👶 <code>mdtla</code>\n"
+    "<code>d</code> دی — ⚔️ +۲٪ | 🏥 ۶۷٪ | 💍 <code>ABMS</code> | 👶 <code>mdtla</code>\n"
+    "<code>t</code> تری — ⚔️ +۵٪ | 🏥 ۶۱٪ | 💍 <code>ABMSO</code> | 👶 <code>dtlaf</code>\n"
+    "<code>l</code> تترا — ⚔️ +۷٪ | 🏥 ۵۵٪ | 💍 <code>BMSOND</code> | 👶 <code>dtlaf</code>\n"
+    "<code>a</code> طلا — ⚔️ +۱۱٪ | 🏥 ۵۰٪ | 💍 <code>MSOND</code> | 👶 <code>tlafq</code>\n"
+    "<code>f</code> پول — ⚔️ +۱۵٪ | 🏥 ۴۵٪ | 💍 <code>SOND</code> | 👶 <code>tlafq</code>\n"
+    "<code>q</code> قد — ⚔️ +۲۱٪ | 🏥 ۳۹٪ | 💍 <code>ND</code> | 👶 <code>tlafq</code>\n"
     f"{SEP}\n"
-    "💍 <b>سازگار نبودید؟</b>\n"
-    "مجوزِ پزشک! فقط دکترهایِ «مدرک افسانه‌ای» (سطحِ مکس) مجوزِ ازدواج می‌دهند. مجوزِ "
-    "یک‌بارمصرف است و <b>۱ ساعت</b> بعد از صدور می‌شود با آن به شخصِ خواسته‌شده ازدواج کرد. "
-    "دستور: <code>/gene_permit</code> (با ریپلای به طرف)\n"
+    "💍 ژنِ برترِ مردی که می‌توانی بگیری | 👶 بانکِ ژنِ دخترانت\n\n"
+    "💡 زنان دقیقاً رتبه‌به‌رتبه مثل مردان‌اند — فقط در آینه: "
+    "مونو (<code>m</code>) فقط با آلفا/بتا/ماگما ازدواج می‌کند 😌")
+
+INFO_RULES = (
+    "⚖️ <b>قوانینِ کیهانِ ژن — ۴ قانونِ تغییرناپذیر</b>\n"
     f"{SEP}\n"
-    "👶 <b>تولیدمثل:</b> پسر ژن‌هایش را از بانکِ ژنِ پدر می‌گیرد، دختر از بانکِ ژنِ مادر.\n"
+    "۱️⃣ <b>چهار مُهر:</b> هر فرعونی با دقیقاً ۴ ژن زاده می‌شود — هر ۴ هم‌نوع (مثل <code>BBBB</code>) "
+    "یا کاملاً قاطی (مثل <code>AADM</code> یا <code>OMAB</code>)! جهش هنوز کشف نشده... شاید فردا؟ 🧟\n\n"
+    "۲️⃣ <b>قانونِ ژنِ برتر:</b> در جنگ و ازدواج فقط «ژنِ برتر» (بالاترین رتبه) حرف می‌زند! "
+    "مردِ <code>ABOM</code>؟ در جنگ فقط <code>O</code> حساب می‌شود (+۱۱٪) — A، B و M ساکت‌اند 🗿\n\n"
+    "۳️⃣ <b>شناسنامه:</b> بقیهٔ ژن‌ها فقط شناسنامه‌اند — به نبرد کمکی نمی‌رسند ولی هویتِ تو هستند.\n\n"
+    "۴️⃣ <b>آینه:</b> ژنِ زن و مردِ هم‌رتبه قدرتِ یکسانی دارند؛ فقط حروفشان فرق دارد "
+    "(<code>A↔m</code>، <code>D↔q</code>).\n"
+    f"{SEP}\n"
+    "🧬 ژن‌هایت را کپی کن و به رفیق‌هایت فخش بده: <code>AADM</code> 😌")
+
+INFO_MARRIAGE = (
+    "💍 <b>ازدواج ژنتیکی — قانونِ قلب و خون</b>\n"
+    f"{SEP}\n"
+    "🔥 <b>قاعده:</b> ژنِ برترِ مرد باید در فهرستِ 💍 ژنِ برترِ زن باشد (و برعکس).\n"
+    "مثال: مردِ <code>AADM</code> (برتر: <code>D</code>) با زنی که برترش "
+    "<code>q</code>/<code>l</code>/<code>a</code>/<code>f</code> است جور است ✓\n"
+    f"{SEP}\n"
+    "🚫 <b>ناسازگار بودید؟ راهِ سلطنتی:</b>\n"
+    "🏥 مجوزِ پزشک! فقط دکترهایِ <b>«مدرک افسانه‌ای»</b> (سطحِ مکس) حقِ صدور دارند.\n"
+    "🎟️ مجوزِ <b>یک‌بارمصرف</b> است — فقط برای همان شخصِ خواسته‌شده.\n"
+    "⏳ <b>۱ ساعت</b> بعد از صدور فعال می‌شود؛ بعدش با /marry برو!\n"
+    f"{SEP}\n"
+    "📝 <b>درخواست:</b> روی پیامِ طرف ریپلای کن و بنویس <code>/gene_permit</code>\n"
+    "یا: <code>/gene_permit @username</code>\n\n"
+    "💡 دکترِ افسانه‌ای بودن = قدرتِ واقعی — مردم برای مجوزِ عشقِشان به تو نیاز دارند 😌")
+
+INFO_REPRO = (
+    "👶 <b>تولیدمثل — بانکِ ژنِ خاندان</b>\n"
+    f"{SEP}\n"
+    "🧬 <b>قانون:</b> پسر ژن‌هایش را از بانکِ 👶 والدِ مرد می‌گیرد، دختر از بانکِ والدِ زن — "
+    "بر اساسِ ژنِ برترِ آن والد.\n"
+    "مثال: پدرِ <code>MMMO</code> (برتر: <code>O</code>) → پسرانش از <code>MSON</code> زاده می‌شوند.\n\n"
+    "📜 نسل به نسل، خاندانِ تو شکلِ ژنتیکیِ خاصِ خودش را می‌گیرد — سلسله‌ای واقعی! 𓂀\n"
     f"{SEP}\n"
     "🔬 <b>به‌زودی در آزمایشگاهِ فرعون:</b>\n"
-    "همانندسازی 🧪 جهشِ ژنتیکی 🧟 بیماری‌های ژنتیکی 🦠 سرطان 🎗️ اطلاعاتِ کامل و دقیقِ بدن 📊 "
-    "رونویسی و ترجمه 📜 گروهِ خونی 🩸 و... — علمِ امپراتوری هر روز جلوتر می‌رود 😌 "
-    "چه‌کسی می‌داند؟؟؟!")
+    "🧪 همانندسازی — ارتشی از خودت!\n"
+    "🧟 جهشِ ژنتیکی — ژنِ پنجمِ ممنوعه؟\n"
+    "🦠 بیماری‌های ژنتیکی — میراثِ خاندان‌های نفرین‌شده\n"
+    "🎗️ سرطان — دشمنِ پنهانِ خون\n"
+    "📊 اطلاعاتِ کامل و دقیقِ بدن\n"
+    "📜 رونویسی و ترجمه — رمزگشاییِ خون\n"
+    "🩸 گروهِ خونی — تطابقِ درمان‌ها\n\n"
+    "علمِ امپراتوری هر روز جلوتر می‌رود 😌 چه‌کسی می‌داند؟؟؟!")
+
+_INFO_PAGES = {"men": INFO_MEN, "women": INFO_WOMEN, "rules": INFO_RULES,
+               "marriage": INFO_MARRIAGE, "repro": INFO_REPRO}
+_TAB_MAP = {"m": "men", "f": "women", "r": "rules", "p": "marriage", "s": "repro"}
 
 
 async def gene_info_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.edit_message_text(GENE_INFO_TEXT, reply_markup=GENETICS_KB, parse_mode="HTML")
+    await q.edit_message_text(INFO_INTRO, reply_markup=INFO_KB, parse_mode="HTML")
+    try:
+        await q.answer()
+    except Exception:
+        pass
+
+
+async def gene_info_tab_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, tab: str):
+    q = update.callback_query
+    text = _INFO_PAGES.get(_TAB_MAP.get(tab, tab), INFO_INTRO)
+    await q.edit_message_text(text, reply_markup=INFO_KB, parse_mode="HTML")
     try:
         await q.answer()
     except Exception:
@@ -552,8 +640,8 @@ async def cmd_gene_permit(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if couple_compatible(parse_genes(man_row), parse_genes(woman_row)):
             await msg.reply_text(
                 "💖 <b>ژن‌های شما سازگارند!</b>\nمجوزِ لازم نیست — مستقیم با <code>/marry</code> برو!\n"
-                f"🧬 مرد: {gene_names(parse_genes(man_row), 'male')} | "
-                f"زن: {gene_names(parse_genes(woman_row), 'female')}", parse_mode="HTML")
+                f"🧬 مرد: <code>{gene_code(parse_genes(man_row))}</code> | "
+                f"زن: <code>{gene_code(parse_genes(woman_row))}</code>", parse_mode="HTML")
             return
         permit = await _valid_permit(db, man_id, woman_id)
         if permit and permit.get("ok"):
@@ -591,8 +679,8 @@ async def cmd_gene_permit(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await ctx.bot.send_message(
                 doctor_id,
                 "🏥 <b>درخواستِ مجوزِ ازدواجِ ژنتیکی</b>\n\n"
-                f"🚹 مرد: <b>{man_name}</b> — ژن‌ها: {gene_names(man_genes, 'male')}\n"
-                f"🚺 زن: <b>{woman_name}</b> — ژن‌ها: {gene_names(woman_genes, 'female')}\n\n"
+                f"🚹 مرد: <b>{man_name}</b> — ژن‌ها: <code>{gene_code(man_genes)}</code> ({gene_breakdown(man_genes, 'male')})\n"
+                f"🚺 زن: <b>{woman_name}</b> — ژن‌ها: <code>{gene_code(woman_genes)}</code> ({gene_breakdown(woman_genes, 'female')})\n\n"
                 "ژنِ برترِ این دو سازگار نیست؛ به‌عنوان دکترِ «مدرک افسانه‌ای» فقط تو می‌توانی "
                 "مجوزِ یک‌بارمصرف صادر کنی (۱ ساعت بعد فعال می‌شود).",
                 reply_markup=doc_kb, parse_mode="HTML")
@@ -699,11 +787,11 @@ async def profile_gene_line(db, user_id):
     try:
         row = await get_gene_row(db, user_id)
         if not row or not row["gender"]:
-            return ""
+            return " |←🧬 ژن‌ها: هنوز ثبت نشده (اولین دستور ← ثبتِ جنسیت) 😌\n"
         genes = parse_genes(row)
         hi = highest_gene(genes, row["gender"])
-        return (f" |←🧬 ژن‌ها: {gene_names(genes, row['gender'])} "
-                f"(برتر: {GENE_TABLES[row['gender']][hi]['name']}) | "
+        return (f" |←🧬 ژن‌ها: <code>{gene_code(genes)}</code> "
+                f"(برتر: <code>{hi}</code> {GENE_TABLES[row['gender']][hi]['name']}) | "
                 f"{'🚹 مرد' if row['gender'] == 'male' else '🚺 زن'}\n")
     except Exception:
         return ""
@@ -718,6 +806,6 @@ GENETICS_MANUAL = (
     "• احتمالِ بیماریِ هفتگی هم از ژنِ برتر (مشترکِ دو جنس): A/m=۷۵٪، B/d=۶۷٪، M/t=۶۱٪، S/l=۵۵٪، O/a=۵۰٪، N/f=۴۵٪، D/q=۳۹٪.\n"
     "• ازدواج: سازگاریِ ژنِ برترِ دو طرف شرط است. مرد: آلفا با مونو/دی/تری؛ بتا با مونو/دی/تری/تترا؛ ماگما با مونو/دی/تری/تترا/طلا؛ سیگما با دی/تری/تترا/طلا/پول؛ اوباما با تری/تترا/طلا/پول؛ ناسا و داعش با تترا/طلا/پول/قد. زنان عینِ آینه. ناسازگار؟ مجوزِ ازدواج: دستورِ /gene_permit با ریپلای به طرف → درخواست به یک دکترِ «مدرک افسانه‌ای» (سطح مکس، تنها مرجعِ مجوز) → صدورِ مجوزِ یک‌بارمصرف که ۱ ساعت بعد فعال می‌شود و فقط برای همان شخصِ خواسته‌شده است.\n"
     "• تولیدمثل: پسر ژن‌هایش را از بانکِ ژنِ والدِ مرد می‌گیرد، دختر از والدِ زن — بر اساسِ ژنِ برترِ آن والد. بانک‌ها: آلفا/بتا→آلفا،بتا،ماگما،سیگما،اوباما | ماگما→بتا→اوباما | سیگما→ماگما،سیگما،اوباما | اوباما→ماگما→ناسا | ناسا→سیگما،اوباما،ناسا | داعش→ماگما،سیگما،اوباما،ناسا،داعش.\n"
-    "• پنلِ ژنتیک: پزشکی ← 🧬 ژنتیک با دکمه‌های «ژن من | ژن فرعونی چیست؟ (اطلاعات کامل) | برگشت». به‌زودی: همانندسازی، جهشِ ژنتیکی، بیماری‌های ژنتیکی، سرطان، اطلاعاتِ کاملِ بدن، رونویسی و ترجمه، گروهِ خونی.\n"
+    "• نمایشِ ژن‌ها در همه‌جا (پروفایل، پنل، مجوز) با حروفِ انگلیسیِ قابلِ کپی است — مثال: MMMO؛ تجزیه‌اش: ماگما×۳ + اوباما. دانشنامه در پزشکی ← 🧬 ژنتیک ← «ژن فرعونی چیست؟» با ۵ تب: مردان، زنان، قوانین، ازدواج و مجوز، تولیدمثل و به‌زودی‌ها (همانندسازی، جهش، بیماری‌های ژنتیکی، سرطان، بدن، رونویسی، گروهِ خونی).\n"
     "══════════════════════════════════════\n"
 )
