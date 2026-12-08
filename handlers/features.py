@@ -320,9 +320,9 @@ async def do_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE, recipe_key: s
         logger.error(f"do_craft error: {e}", exc_info=True)
 
 
-# ==================== 7. خبرنامه فرعون ====================
+# ==================== 7. تیکِ روزانهٔ پیمان‌های منقضی ====================
 async def daily_news_tick(ctx):
-    """خبرنامه روزانه - هر 24 ساعت + بررسی پیمان‌های منقضی"""
+    """بررسی پیمان‌های منقضی - هر 24 ساعت (V203: خبرنامهٔ فرعون به‌کلی حذف شد — فرمان مالک)"""
     try:
         # بررسی پیمان‌های منقضی
         db = await get_db()
@@ -358,39 +358,8 @@ async def daily_news_tick(ctx):
             except:
                 pass
         await db.commit()
-        # ثروتمندترین
-        async with db.execute("SELECT first_name, gold FROM users WHERE is_blocked = 0 ORDER BY gold DESC LIMIT 1") as cur:
-            richest = await cur.fetchone()
-        # جنگجوی روز
-        async with db.execute("SELECT first_name, pure_wins FROM users WHERE is_blocked = 0 ORDER BY pure_wins DESC LIMIT 1") as cur:
-            warrior = await cur.fetchone()
-        # آمار
-        async with db.execute("SELECT COUNT(*) FROM users WHERE is_blocked = 0") as cur:
-            total_users = (await cur.fetchone())[0]
         await db.close()
-        
-        richest_name = esc(richest["first_name"]) if richest else "نامشخص"
-        richest_gold = to_persian_num(richest["gold"]) if richest else "0"
-        warrior_name = esc(warrior["first_name"]) if warrior else "نامشخص"
-        warrior_wins = to_persian_num(warrior["pure_wins"]) if warrior else "0"
-        
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        text = (
-            f"📰 <b>خبرنامه فرعون</b> - {today}\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"🏆 ثروتمندترین: {richest_name} ({richest_gold} طلا)\n"
-            f"⚔️ جنگجوی روز: {warrior_name} ({warrior_wins} پیروزی)\n"
-            f"📊 کاربران فعال: {to_persian_num(total_users)}\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"💡 /commands برای دیدن همه دستورات"
-        )
-        groups = await get_all_groups()
-        for chat_id in groups:
-            try:
-                await ctx.bot.send_message(chat_id, text, parse_mode="HTML")
-                await asyncio.sleep(0.5)
-            except:
-                pass
+
     except Exception as e:
         logger.error(f"daily_news_tick error: {e}")
 
