@@ -16,6 +16,20 @@ document.write('<scr' + 'ipt src="api_base.js?v=' + Date.now() + '"><\/scr' + 'i
     --txt:#f3ead6; --dim:#b3a486; --green:#59d98c; --red:#ff6b6b;
     --purple:#b48cff; --r:18px;
   }
+  /* ═══ V207: تم‌های ۸گانه ═══ */
+  body.t-dark{--bg:#000000;--panel:#080706;--panel2:#0d0b09;--line:#241c10}
+  body.t-light{--bg:#f1ead9;--panel:#faf5e8;--panel2:#f4eddb;--line:#d9cdb0;--gold:#a97b16;--gold2:#8a6412;--gold3:#8a6412;--txt:#2d2313;--dim:#6d5e40;--green:#1a9e57;--red:#c43b3b;--purple:#7a4fd0}
+  body.t-light code,body.t-snow code{background:#e6dcc4;border-color:#cfc2a0;color:#6b4d0d}
+  body.t-tree{--bg:#08120a;--panel:#0f1f0d;--panel2:#142a10;--line:#1e4217;--gold:#a4e06e;--gold2:#c4f19a;--gold3:#5c8a3a}
+  body.t-storm{--bg:#0a0e15;--panel:#121826;--panel2:#182033;--line:#26334d;--gold:#8fb6ff;--gold2:#b6d0ff;--gold3:#4a6da8}
+  body.t-snow{--bg:#e9f1f8;--panel:#fbfdff;--panel2:#f0f6fb;--line:#c9d9e6;--gold:#2b6ea8;--gold2:#1f5c93;--gold3:#1f5c93;--txt:#1c2a36;--dim:#54718a}
+  body.t-apoc{--bg:#140708;--panel:#1e0c0b;--panel2:#2a1210;--line:#47201a;--gold:#ff8a5c;--gold2:#ffb08a;--gold3:#a34a22}
+  body.t-ocean{--bg:#04131f;--panel:#0a1f30;--panel2:#0e2a40;--line:#1c4360;--gold:#5ec8e8;--gold2:#9ce2f5;--gold3:#2f7fa0}
+  body.t-pharaoh{--bg:#1e0c05;--panel:#2b150a;--panel2:#381c0d;--line:#5e3215;--gold:#ffb347;--gold2:#ffd08a;--gold3:#a8660f}
+  body.noanim *{animation:none!important;transition:none!important}
+  #fx-cv{position:fixed;inset:0;z-index:0;pointer-events:none}
+  body>*{position:relative;z-index:1}
+
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
     font-family:'Vazirmatn',Tahoma,'Segoe UI',sans-serif;font-size:15px;line-height:1.7}
@@ -911,8 +925,14 @@ body{padding-top:26px}
   <section class="page" id="pg-med">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="پزشکی معبد"></video>
-      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🩺 پزشکی — بیماری‌های من</div>
-      <div id="md-box"><div class="hint">در حال معاینه…</div></div>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🧬 پزشکیِ پیشرفته + ژنتیکِ ۱۰۰٪</div>
+      <div id="md-traits" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+      <div class="wt" style="margin-top:10px"><span>🧬 دی‌ان‌ایِ ۱۰۰ بازیِ تو</span><span class="fl"></span></div>
+      <div id="md-dna" style="margin-top:6px"></div>
+      <div class="wt" style="margin-top:10px"><span>🧪 ۸ ژنِ فعال — جهش: ۵۰K طلا</span><span class="fl"></span></div>
+      <div id="md-genes" style="margin-top:6px"></div>
+      <div class="wt" style="margin-top:10px"><span>🤒 بیماری‌های فعال</span><span class="fl"></span></div>
+      <div id="md-box" style="margin-top:6px"><div class="hint">در حال معاینه…</div></div>
       <button class="bigbtn dark" id="md-refresh">🔄 معاینهٔ دوباره</button>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
@@ -950,12 +970,24 @@ body{padding-top:26px}
   </section>
 
   <!-- ═══ راهنمای پیشرفته (فاز 4) — آکاردئونی دسته‌بندی‌شده ═══ -->
-  <section class="page" id="pg-guide">
+  <section class="page" id="pg-ai">
     <div class="panel">
-      <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="راهنمای معبد"></video>
-      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">📜 راهنمای کامل معبد — دسته‌بندی‌شده</div>
-      <input class="faqsearch" id="faq-q" type="search" placeholder="🔍 جستجو در راهنما… مثلاً: دوئل، سیاه‌نما، هدیه">
-      <div id="faq-box"></div>
+      <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="هوش مصنوعی فرعون"></video>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🤖 عقلِ فرعون — هوش مصنوعیِ معبد</div>
+      <div class="hint" id="ai-left" style="margin-top:4px">💬 ۴۰/۴۰ پیامِ امروز</div>
+      <div id="ai-box" style="height:min(46vh,380px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);margin-top:8px"></div>
+      <div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px">
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('چطور طلا جمع کنم؟')">💰 درآمد</button>
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('جنگ چطوره؟')">⚔️ جنگ</button>
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('ژنتیک چیه؟')">🧬 ژنتیک</button>
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('سقف‌ها چیه؟')">⚖️ سقف‌ها</button>
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('تنظیمات')">⚙️ تنظیمات</button>
+        <button class="bigbtn dark" style="flex:0 0 auto;padding:8px 12px" onclick="aiSend('رویداد')">🌍 رویداد</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="ai-in" placeholder="از عقلِ فرعون بپرس…" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--txt)">
+        <button id="ai-send" class="bigbtn" style="flex:0 0 auto;padding:12px 18px">➤</button>
+      </div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
@@ -986,6 +1018,10 @@ body{padding-top:26px}
       </div>
       <div class="wt" style="margin-top:10px"><span>🔔 جلوه‌ها و لرزش</span><span class="fl"></span></div>
       <div class="acts"><button class="bigbtn" id="st-fx">✅ جلوه‌ها روشن</button></div>
+      <div class="wt" style="margin-top:10px"><span>🎨 تمِ معبد</span><span class="fl"></span></div>
+      <div class="cats" id="st-theme"></div>
+      <div class="wt" style="margin-top:10px"><span>✨ انیمیشن‌ها</span><span class="fl"></span></div>
+      <div class="cats" id="st-anim"></div>
       <div class="wt" style="margin-top:10px"><span>🖼 رسانه — عکسِ سبک / استیکر</span><span class="fl"></span></div>
       <div class="cats" id="st-media"></div>
       <div class="wt" style="margin-top:10px"><span>🔔 اعلان‌ها</span><span class="fl"></span></div>
@@ -1208,7 +1244,7 @@ body{padding-top:26px}
     stickerInto('#pg-bank .ct','bank',40);
     stickerInto('#pg-exchange .ct','exchange',40);
     stickerInto('#pg-steal .ct','steal',40);
-    stickerInto('#pg-guide .ct','help',40);
+    stickerInto('#pg-ai .ct','help',40);  // V207
     stickerInto('#pg-admin .ct','admin',40);
     stickerInto('#pg-bite .ct','attack',40);
   }
@@ -1448,9 +1484,10 @@ body{padding-top:26px}
       {act:'bank',     img:'img/bank.webp',    t:'بانک',         s:'سود روزانهٔ سپرده', tag:'باز ✅'},
       {act:'exchange', img:'img/exch.webp',    t:'صرافی',        s:'تبدیل منابع + نمودار طلا', tag:'باز ✅'},
       {act:'steal',    img:'img/steal.webp',   t:'دزدی',         s:'غارت 10-30٪ طلا', tag:'سطح 11'},
-      {act:'med',      img:'img/medical.webp', t:'پزشکی',        s:'درمان بیماری‌ها', tag:'باز ✅'},
+      {act:'med',      img:'img/medical.webp', t:'پزشکی',        s:'پیشرفته + ژنتیکِ ۱۰۰٪ 🧬', tag:'باز ✅'},
       {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح 6'},
-      {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'}
+      {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'},
+      {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'عقلِ فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'}
     ],
   };
   var WALLET_CHIPS = {
@@ -2185,19 +2222,72 @@ body{padding-top:26px}
     });
   });
   $('an-refresh').addEventListener('click', loadAngel);
-  function loadMedical(){
-    api('/api/medical', function(j){
-      var m=j.medical||{};
-      var d=m.diseases||[];
-      if(!d.length){ $('md-box').innerHTML='<div class="metatext">✅ کاملاً سالم هستی — هیچ بیماری فعالی نداری! 💪</div>'; return; }
-      var html='<div class="result bad">🤒 '+fmt(d.length)+' بیماری فعال داری:</div>';
-      d.forEach(function(x){
-        html+='<div class="bitem"><div class="bn" style="flex:1;min-width:0"><b>'+esc(x.emoji||'🤒')+' '+esc(x.name)+'</b>'
-          +'<small>'+esc(x.desc||'')+'</small>'
-          +'<small>📉 دبیلو: '+esc(x.debuff||'—')+' · '+fmt(x.hours_left)+' ساعت مانده</small></div></div>';
-      });
-      $('md-box').innerHTML=html;
-    }, null, function(){ $('md-box').innerHTML='<div class="hint">بارگذاری نشد</div>'; });
+  window.__mdTreat = function(id) {
+    api('/api/med_treat', function(j) {
+      haptic('heavy');
+      if (j && j.ok) {
+        toast('💊 ' + (j.emoji || '') + ' ' + j.cured + ' درمان شد! هزینه: ' + fmt(j.cost) + '🪙' + (j.discount ? ' (−' + fmt(j.discount) + '٪ ژنِ بازسازی)' : ''));
+        loadMedical();
+      } else if (j && j.error === 'poor') toast('🪙 طلا کافی نیست — نیاز: ' + fmt(j.need));
+      else toast('❌ درمان نشد');
+    }, {id: parseInt(id, 10)});
+  };
+  window.__mdMut = function(gk) {
+    api('/api/genome_mutate', function(j) {
+      haptic('heavy');
+      if (j && j.ok) {
+        toast('🧬 ژنِ تازه: ' + fmt(j.v) + '/۹۵ — ' + j.grade);
+        loadMedical();
+      } else if (j && j.error === 'poor') toast('🪙 جهش = ۵۰٫۰۰۰ طلا — کافی نیست');
+      else toast('❌ جهش نشد');
+    }, {gene: gk});
+  };
+  function loadMedical() {
+    api('/api/medical', function(j1) {
+      api('/api/genome', function(j2) {
+        var g = (j2 && j2.genome) || {}, gs = g.genes || {}, tr = g.traits || {};
+        var trh = '';
+        [['power_mult', '💪 قدرت', tr.power_mult ? Math.round((tr.power_mult - 1) * 100) : 0],
+         ['loot_mult', '🍀 غنیمت', tr.loot_mult ? Math.round((tr.loot_mult - 1) * 100) : 0],
+         ['prod_mult', '🔥 تولید', tr.prod_mult ? Math.round((tr.prod_mult - 1) * 100) : 0],
+         ['disease_res', '🛡 ایمنی', tr.disease_res || 0],
+         ['heal_disc', '❤️ درمان', -(tr.heal_disc || 0)]].forEach(function(x) {
+          trh += '<span style="background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;color:var(--dim)">' + x[1] + ': <b style="color:' + (x[2] >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (x[2] >= 0 ? '+' : '') + fmt(x[2]) + '٪</b></span>';
+        });
+        var tm = document.getElementById('md-traits');
+        if (tm) tm.innerHTML = trh;
+        var seq = g.seq || '', dnah = '';
+        var cols = {A: '#7ee08a', C: '#7ec3e0', G: '#e0c97e', T: '#e07e9e'};
+        for (var i = 0; i < seq.length; i++) {
+          dnah += '<span style="display:inline-block;width:8px;height:17px;margin:1px;border-radius:4px;background:' + (cols[seq[i]] || '#888') + ';opacity:.85"></span>';
+        }
+        var dn = document.getElementById('md-dna');
+        if (dn) dn.innerHTML = '<div style="line-height:1;word-break:break-all">' + dnah + '</div><div class="hint" style="margin-top:4px">۱۰۰ بازیِ ACGT — رشتهٔ میراثیِ تو؛ ۸ ژنِ طلاییِ وسطش اثرِ واقعی دارند</div>';
+        var gh = '';
+        Object.keys(gs).forEach(function(k) {
+          var x = gs[k], v = x.v || 50;
+          gh += '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0">'
+            + '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;color:var(--gold2)">' + esc(x.name) + '</b>'
+            + '<span style="font-size:12px;color:var(--dim)">' + esc(x.grade) + '</span>'
+            + '<button onclick="__mdMut(\'' + k + '\')" style="background:#2b5c3d;color:#bdf3d2;border:1px solid #2b5c3d;border-radius:8px;padding:4px 10px;font-size:12px">🔁 جهش</button></div>'
+            + '<div style="height:8px;background:rgba(255,255,255,.08);border-radius:99px;margin-top:6px;overflow:hidden"><div style="height:100%;width:' + v + '%;background:linear-gradient(90deg,var(--gold3),var(--gold))"></div></div>'
+            + '<div style="font-size:11.5px;color:var(--dim);margin-top:4px">' + fmt(v) + '/۹۵ · ' + esc(x.target) + ' — ' + esc(x.effect) + '</div></div>';
+        });
+        var gm = document.getElementById('md-genes');
+        if (gm) gm.innerHTML = gh;
+        var d = ((j1.medical || {}).diseases) || [];
+        var box = document.getElementById('md-box');
+        if (!box) return;
+        if (!d.length) { box.innerHTML = '<div class="metatext">✅ کاملاً سالم — هیچ بیماریِ فعالی نداری! 💪</div>'; return; }
+        var html = '<div class="result bad">🤒 ' + fmt(d.length) + ' بیماریِ فعال:</div>';
+        d.forEach(function(x) {
+          html += '<div class="bitem"><div class="bn" style="flex:1;min-width:0"><b>' + esc(x.emoji || '🤒') + ' ' + esc(x.name) + '</b>'
+            + '<small>' + esc(x.desc || '') + '</small><small>📉 ' + esc(x.debuff || '—') + ' · ' + fmt(x.hours_left) + ' ساعت مانده</small></div>'
+            + '<button onclick="__mdTreat(' + parseInt(x.id, 10) + ')" style="background:#2b5c3d;color:#bdf3d2;border-radius:8px;padding:6px 12px;border:1px solid #2b5c3d">💊 درمان</button></div>';
+        });
+        box.innerHTML = html;
+      }, null, function() { var b2 = document.getElementById('md-box'); if (b2) b2.innerHTML = '<div class="hint">ژنوم لود نشد</div>'; });
+    }, null, function() { var b2 = document.getElementById('md-box'); if (b2) b2.innerHTML = '<div class="hint">بارگذاری نشد</div>'; });
   }
   $('md-refresh').addEventListener('click', loadMedical);
   function loadWill(){
@@ -2248,72 +2338,52 @@ body{padding-top:26px}
   var EMORE_ITEMS = [];
 
   // ═════════ V161: کتاب مردگان شخصی ═════════
-var FAQ = [
-    {id:'start', title:'🚪 شروع و امنیت', items:[
-      {q:'معبد فرعون چیست و از کجا وارد شوم؟', ic:'🏛', a:'<p><b>معبد فرعون</b> مینی‌اپ رسمی امپراتوری فراعنه است — یک وب‌اپلیکیشن کامل داخل خود تلگرام که همه‌چیزِ بازی را بدون نوشتن حتی یک دستور در اختیارت می‌گذارد. فروشگاه با عکس اختصاصی هر آیتم، ساختمان تولید، میدان نبرد، شکار، دوئل، لیدربورد زنده و راهنما — همه از یک جا.</p><ul><li>دکمهٔ <b>«PHARAOH»</b> کنار ورودیِ متنِ چت (منوی چت) را بزن — همیشه آنجاست.</li><li>یا در منوی دموهای تلگرام، دکمهٔ وب‌اپ بات را پیدا کن.</li></ul><p>همه‌چیز یک‌جا و فرعونی است — هیچ شلوغی و هیچ دکمهٔ بی‌ربطی وجود ندارد.</p>'},
-      {q:'هویتم چطور تأیید می‌شود؟ امن است؟', ic:'🔐', a:'<p>صددرصد امن و بدون رمز. اپ از سازوکار رسمی <b>امضای HMAC-SHA256 تلگرام</b> استفاده می‌کند: تلگرام خودش یک امضای ریاضی غیرقابل جعل می‌سازد و سرور آن را با توکن مخفی بات بررسی می‌کند.</p><ul><li>هیچ پسوردی وارد نمی‌کنی و هیچ داده‌ای تایپ نمی‌کنی.</li><li>امضا فقط برای اکانت تلگرام تو معتبر است — جعل هویت ریاضی‌شده غیرممکن است.</li><li>امضای قدیمی‌تر از 72 ساعت به‌طور خودکار رد می‌شود.</li><li>هر اقدام خرید/نبرد/برداشت مستقیم روی همان حساب ربات تو انجام می‌شود.</li></ul><div class="fbox">💡 اگه پیام «امضای امن رد شد» دیدی، اپ را ببند و دوباره باز کن — initData تازه می‌شود.</div>'},
-      {q:'دکمهٔ معبد را ندارم / اپ باز نمی‌شود!', ic:'🛠', a:'<p>دکمهٔ <b>«PHARAOH»</b> چند ثانیه بعد از استارت بات تنظیم می‌شود. اگر ندیدی:</p><ul><li>یک بار <b>/start</b> بزن و چند ثانیه صبر کن، بعد چت را ببند و باز کن.</li><li>تلگرام را به آخرین نسخه آپدیت کن — دکمهٔ وب‌اپ در نسخه‌های قدیمی نیست.</li></ul><p>اگر اپ باز می‌شود ولی صفحه سفید است یا «اتصال برقرار نشد» می‌بینی، یعنی تونل اینترنت در لحظه قطع بوده — چند لحظه بعد دوباره امتحان کن. بات هر بار استارت شود تونل تازه بالا می‌آید و دکمه خودکار به آدرس جدید به‌روزرسانی می‌شود.</p>'}
-    ]},
-    {id:'mortal', title:'🏺 امپراتوری فراعنه', items:[
-      {q:'ارزها و منابع فرعونی چه کاربردی دارند؟', ic:'💰', a:'<p>پنج منبع اصلی امپراتوری فراعنه:</p><table class="ftable"><tr><th>منبع</th><th>کاربرد</th></tr><tr><td>🪙 طلا</td><td>خرید همه‌چیز از فروشگاه، ارتقای ساختمان، قربانی</td></tr><tr><td>🌾 گندم</td><td>غذای لشکر، خرید ارتشی، پاداش‌ها</td></tr><tr><td>🪨 سنگ</td><td>ساخت لشکر و ساختمان‌ها</td></tr><tr><td>🪵 چوب</td><td>ساخت ساختمان‌ها و تجهیزات</td></tr><tr><td>⭐ اعتبار</td><td>ارز کمیاب پیشرفته — آیتم‌های ویژه</td></tr></table><p>هر یک را در کیف پول لمس کنی، عدد کپی می‌شود. همهٔ منابع از برداشت ساختمان‌ها، نبردها، هدیهٔ روزانه و فعالیت‌های ربات به دست می‌آیند.</p>'},
-      {q:'ساختمان (تولید و برداشت) چطور کار می‌کند؟', ic:'🏗️', a:'<p>چهار ساختمانِ <b>مزرعه، معدن، کارگاه چوببری و کارخانهٔ طلا</b> هر دقیقه تولید می‌کنند و در انبارشان ذخیره می‌شود:</p><ul><li>مزرعه سطح 1: 20 گندم در دقیقه — معدن: 18 سنگ — کارگاه: 18 چوب — کارخانهٔ طلا: 2 طلا</li><li>انبار هر ساختمان سقف دارد (سطح × 200، حداکثر 10٬000) — پر شود دیگر ذخیره نمی‌شود و هدر می‌رود!</li><li>دکمهٔ <b>«برداشت همه»</b> یک ضرب همهٔ انبارها را خالی می‌کند.</li><li>ارتقا تا سطح 50 — هزینهٔ هر سطح 1٫5 برابر سطح قبل و تولید هر سطح 20 واحد بیشتر.</li></ul><p>دقیقاً همان اعداد و هزینه‌های دکمهٔ «ساختوساز» ربات است — برداشت در اپ = برداشت در ربات.</p>'},
-      {q:'میدان نبرد: قانون غنیمت و شمشیر', ic:'⚔️', a:'<p>هر حمله <b>1 شمشیر</b> مصرف می‌کند و با حریفی تصادفی (غیرادمین، سالم، سپردار نه) می‌جنگی:</p><ul><li>شانس پایهٔ برد <b>55٪</b> است.</li><li>برد: پول نبرد 20-50 طلا + غنیمت واقعی (طلا/گندم/سنگ/چوب به اندازهٔ دارایی حریف) + 20 XP + 10 امتیاز لیدربورد.</li><li>باخت: 20 طلا و 2 XP از دست می‌رود و رکورد باختت بالا می‌رود.</li><li>حریفِ برنده هم جایزه می‌گیرد — مبارزه دوطرفه است!</li></ul><div class="fbox">⚔️ انیمیشن نبرد در اپ دقیقاً نتیجهٔ واقعی را بازی می‌کند — نمایشی نیست، همان ضربه‌ای که در دیتابیس ثبت شده!</div>'},
-      {q:'فروشگاه معبد: تخفیف‌ها و خرید واقعی', ic:'🛒', a:'<p>فروشگاه اپ آینهٔ کامل فروشگاه ربات است با <b>عکس اختصاصی هر آیتم</b>:</p><ul><li>قیمت‌ها با تورم و تخفیف‌های فعالِ ربات همگام‌اند — درصد تخفیف زنده نمایش داده می‌شود.</li><li>خرید 1 یا 10 — پول مستقیم از کیف فرعونی کم می‌شود و آیتم فوراً تحویل می‌شود.</li><li>شمشیرها به شمارش شمشیر اضافه می‌شوند (سوخت نبرد)، حیوانات به حیوانات مقدس، آیتم‌های ارتشی به لشکر.</li><li>سپرها فقط از ربات به‌فروش می‌رسند چون منطق وضعیت فعال دارند.</li></ul><p>وقتی شمشیر می‌خری، انیمیشن آهنگری با جرقه می‌بینی — آهن تازه آبدیدگی شد! 🔥</p>'},
-      {q:'هدیهٔ روزانهٔ معبد چیست؟', ic:'🎁', a:'<p>هر <b>20 ساعت</b> می‌توانی از بنر هدیه در خانهٔ معبد یک بستهٔ کامل بگیری: <b>5٬000 طلا + 500 گندم + 200 سنگ + 50 اعتبار</b>.</p><ul><li>وقتی آماده باشد، بنر با درخشش طلایی می‌درخشد و شمارش معکوس تا هدیهٔ بعدی زنده‌است.</li><li>هدیه در سراسر امپراتوری فراعنه معنا دارد — بنر فقط وقتی می‌درخشد که آماده باشد.</li><li>کول‌داون از دیتابیس مشترک خوانده می‌شود — از ربات بگیری، در اپ هم همان تایمر را می‌بینی.</li></ul>'},
-      {q:'لیدربورد 30 روزه چطور امتیاز می‌دهد؟', ic:'🏆', a:'<p>دورهٔ لیدربورد <b>30 روزه</b> است و امتیاز فرعونی این‌طور جمع می‌شود:</p><ul><li>ارتقای هر سطح فرعونی: <b>50</b> امتیاز</li><li>هر نبرد برده: <b>10</b> امتیاز</li><li>هر ساعت فعالیت: <b>2</b> امتیاز</li><li>هر برداشت ساختمان (ساعتی): <b>1</b> امتیاز</li></ul><p>نفرات 1 تا 3 پایان دوره جایزهٔ نقدی بزرگ + لقب می‌گیرند (جزییات جایزه در خود صفحهٔ لیدربورد نوشته شده). رتبهٔ خودت با پس‌زمینهٔ طلایی مشخص است و روزهای باقی‌مانده دوره همیشه نمایش داده می‌شود.</p>'},
-      {q:'دیگر بخش‌ها (قبیله، فرشته‌ها، سایه‌ها و…) از کجا؟', ic:'📂', a:'<p>بخش‌های مکالمه‌ای — قبیله، حکومت، جنگ قبیله‌ای، فرشته‌ها، سایه‌های نیل، پزشکی، وصیت‌نامه، پیمان، بانک و صرافی — جریان چت می‌خواهند (تایپ اسم، ریپلای، تأیید) و در خود ربات عالی اجرا می‌شوند.</p><p>در صفحهٔ <b>«دیگر بخش‌ها»</b> معبد، هر بخش توضیح کوتاه دارد و دکمهٔ «رفتن به ربات» تو را مستقیم به چت @Pharaohsofegbot می‌برد.</p>'}
-    ]},
-    {id:'entities', title:'🧬 موجودیت‌ها و آیین‌های فراعنه', items:[
-      {q:'چطور موجودیت شوم؟ — گرگینه، خون‌آشام یا جادوگر', ic:'🧬', a:'<p>موجودیت‌ها فرماندهانِ مرگبار امپراتوری فراعنه‌اند — قدرت، شکار و اقتصادِ مخصوص خودشان را دارند.</p><ul><li>از سطح 30 در ربات، منوی موجودیت را باز کن و نژادت را <b>دائمی</b> انتخاب کن: <b>🐺 گرگینه</b> (نبرد و شکار قوی‌تر)، <b>🦇 خون‌آشام</b> (اقتصاد +20٪، شب‌ها مرگبار) یا از سطح 15 <b>🧙 جادوگر</b> (انرژی و قدرت تا 200٪).</li><li>انتخابِ موجودیت برمی‌گردد؟ هرگز — دائمی است، مثل تاج! 🗿</li></ul>'},
-      {q:'سازه‌های تولید و معدن سیاه‌نما', ic:'🏛️', a:'<p>سازه‌های تولید هر ساعت کار می‌کنند: معدن طلا، تالار اعتبار، معدن سنگ الهی، باغ درخت، محراب‌های هوا/آب/آتش و <b>معدن سیاه‌نما</b>:</p><ul><li>ضریب تولید تو = نژاد + ماعت (مبارک ×1٫2 / ملعون ×0٫8) + تولید اضافهٔ Mystery + تاج (×2) + برکت معبد (+2٪ هر سطح).</li><li><b>سیاه‌نما نایاب‌ترین گنج امپراتوری است</b> — هر 48 ساعت یکی در انبار می‌افتد (سقف 10) و تاج‌های موجودیت، شمشیر سیاه‌نما و آیتم‌های افسانه‌ای با آن خریده می‌شود. قابل ارتقا نیست — راز کیمیاگری!</li><li>ارتقای بقیه تا سطح 15: هزینه طلا + سنگ هر سطح ×2.</li><li>برداشت کامل = +2 امتیاز لیدربورد + 5 XP.</li></ul>'},
-      {q:'دوئل فراعنه: قدرت، شمشیر، طلسم، غنیمت', ic:'⚔️', a:'<p>دوئل کلاسیک <b>10 راندی</b> با حریف انتخابی — کول‌داون ندارد!</p><ul><li>قدرت پایه = 100 + سطح × 25، سپس ضریب نژاد (گرگینه ×1٫7 / خون‌آشام ×1٫52)، شب/روز (شب برای گرگینه +30٪!)، ماعت، تاج (×1٫5) و سطح 50 (×2).</li><li>قبل از نبرد <b>شمشیر زرادخانه</b> (×2 تا ×15) و <b>حداکثر یک طلسم</b> انتخاب کن: قدرت ×1٫5، مرگ (+25٪ کریتیکال)، پوست‌سنگی (دفاع حریف)، روح (نصف غنیمت نجات).</li><li>هر راند شانس کریتیکال 10٪ (×2٫2) — انیمیشن راند به راند با جرقه و لرزش صفحه پخش می‌شود!</li><li>برنده: <b>30٪ خزانهٔ بازنده</b> (طلا + سنگ) + 5 امتیاز + 50 XP. بازنده 10 XP تجربه.</li><li>حریفِ سپر ابدیت‌دار کل غنیمت را نجات می‌دهد (سپر یک‌بارمصرف می‌سوزد).</li></ul><div class="fbox">💀 دوئل روسی مرگبار و شرط‌بندی، چالش زندهٔ دو نفره می‌خواهند — از داخل ربات با ریپلای «دوئل».</div>'},
-      {q:'جادوگر: موجودیت سوم', ic:'🧙', a:'<p><b>جادوگر</b> از سطح 15 در کنار گرگینه و خون‌آشام قابل انتخاب است — انرژی و قدرت هر دو تا <b>200٪</b>:</p><ul><li>فرمان «جادو» با ریپلای روی کاربر — عین آیین گاز گرفتن، 6 اتفاق می‌سازد.</li><li>مصرف بر حسب موجودیتِ هدف: فرعونی 0٫2/0٫6 — خون‌آشام 36٫7/59٫8 — گرگینه 33٫9/55٫8 (+پلهٔ هر سطح).</li><li>قدرت هر دقیقه +0٫5٪ خودکار؛ انرژی فقط از فروشگاه ربات — دستهٔ «🧬 موجودیت» (پک انرژی 50٪/100٪).</li><li>غارت فرعونی: 4٪ طلا + 7٪ گندم + 4٪ سنگ + 5٪ چوب + جوایز الهی (طلا 2M-7M و...) — روی خون‌آشام/گرگینه هر سطح بالاتر = 1٪ جایزهٔ بیشتر.</li></ul>'},
-      {q:'آیین پایان هفتهٔ سایه‌های نیل', ic:'🌙', a:'<p>پایان هر هفته (V178) آیین کامل برگزار می‌شود:</p><ul><li>اگر سایه‌ای تا آخر هفته لو نرفته باشد → <b>سایه‌ها پیروزند</b>: جایزهٔ بزرگ (طلا + سنگ الهی + اعتبار) + لقب ابدی «سایهٔ بی‌آلایش».</li><li>اگر همهٔ سایه‌ها شکار شوند → <b>امپراتوری پیروز است</b>: جشن + هدیه به همهٔ فراعنه.</li><li>اعلام رسمی هر دو حالت در گروه اصلی زده می‌شود — دیگر هیچ خلأئی نیست 🗿</li></ul>'},
-      {q:'آیین‌های معبد: دعا، قربانی و ماعت', ic:'🕯️', a:'<p>سه آیین روزانه:</p><ul><li><b>دعا</b> هر 20 ساعت: پاداش تصادفی (تا 8M طلا / 500K سنگ / 5K اعتبار) + 20 XP.</li><li><b>قربانی</b>: 1M طلا + 20K سنگ = 40 XP + شانس 10٪ <b>مبارکی ماعت 3 روزه</b>.</li><li><b>ترازوی ماعت</b> هر 30 روز وزن‌کشی می‌شود: برد دوئل 3+، شکار موفق 2+، برد دادگاه 8+؛ شکست‌ها و غیبت منفی. مبارک = تولید ×1٫2 و شکار خوش‌شانس‌تر؛ ملعون = ×0٫8 و شانس کمتر.</li></ul><p>اگر عضو معبد گروهی باشی، دعایت امتیاز لیدربورد هم می‌دهد.</p>'},
-      {q:'صعود، Mystery و تاج فراعنه', ic:'⬆️', a:'<p>صعود سه‌شرطی است: XP + طلا + سنگِ همان سطح را می‌سوزانی تا یک سطح بالا بروی (تا 70).</p><ul><li>در <b>سطوح مرموز</b> جایزهٔ Mystery می‌گیری: قدرت تولید دائمی، شمشیر افسانه‌ای 15 نبرده‌ای یا گنج سیاه‌نما/اعتبار.</li><li>سطح 70 = <b>قدرت ×2</b> دائمی و جعبهٔ تاج: تولید ×2.</li><li>اولین فرعونی که به 70 برسد (به‌جز خود فرعون اعظم) <b>تاج فراعنه</b> را بر سر می‌گذارد و XP بقیه 10٪ می‌سوزد — رقابت باز است! 👑</li></ul>'},
-      {q:'شکار نژادها چطور است؟', ic:'🏹', a:'<p>شکار انفرادی هر ساعت یک بار (سه تا هفت دقیقه طول می‌کشد):</p><ul><li>شانس پایه 55٪ + چشم آنوبیس +15٪ + شب +10٪ (روز −10٪) + ماعت مبارک +5٪.</li><li>خونِ شکار (از فروشگاه) موفقیت را قطعی می‌کند.</li><li>گرگینه: سنگ و درخت بیشتر — خون‌آشام: طلا و هوا بیشتر. پاداش‌ها با سطح بزرگ می‌شوند (×0٫25 هر سطح).</li></ul><p>وقتی در حال شکار هستی، نوار دویدن شبانه با خفاش و گرگ در صفحه اجرا می‌شود — شب یا روز بودن هم نشان داده می‌شود! 🌙</p>'}
-    ]},
-    {id:'wallet', title:'💼 کیف پول فراعنه', items:[
-      {q:'ارزهای امپراتوری: طلا، سنگ، اعتبار، سیاه‌نما، درخت، هوا، آب، آتش', ic:'💎', a:'<p>اقتصاد امپراتوری هفت‌ارزه است:</p><table class="ftable"><tr><th>ارز</th><th>کاربرد</th></tr><tr><td>💰 طلا</td><td>ارتقای سازه‌ها، صعود، قربانی، فروشگاه</td></tr><tr><td>🪨 سنگ</td><td>ارتقا + صعود + قربانی</td></tr><tr><td>⭐ اعتبار</td><td>آیتم‌های کمیاب و رتبه‌بندی</td></tr><tr><td>💎 سیاه‌نما</td><td>نایاب‌ترین — تاج‌ها و شمشیر افسانه‌ای</td></tr><tr><td>🌳 درخت / 💨 هوا / 💧 آب / 🔥 آتش</td><td>منابع محراب‌ها برای پیشرفت‌های ویژه</td></tr></table><p>هر عدد را لمس کنی کپی می‌شود. همه‌چیزِ مالِ تو همین‌جاست، فرعون!</p>'}
-    ]},
-    {id:'trouble', title:'🛠 سؤالات و مشکلات رایج', items:[
-      {q:'نقشهٔ مصر — خانه‌ام را گم می‌کنم!', ic:'🗺️', a:'<p>نقشهٔ امپراتوری بزرگ است و قصرها فاصلهٔ واقعی دارند — هیچ‌وقت گم نمی‌شوی:</p><ul><li>دکمهٔ <b>🏠 زیر دکمه‌های زوم</b> — هر وقت بزنی، نقشه نرم برمی‌گردد به قصرِ خودت.</li><li>زوم با <b>پینچ، چرخ ماوس یا دکمه‌های ＋−</b> تا 4٫5 برابر؛ با کشیدنِ انگشت جابه‌جا شو.</li><li>حمله سه‌صفحه‌ای: اطلاعات دشمن ← ترتیب و تعداد لشکر (بنویس یا ± بزن) ← برنامهٔ کامل زمان‌ها و تأیید.</li><li>مارس، نبرد و بازگشت <b>بر اساس نوع و تعداد لشکرِ دو طرف</b> است: فیل کند و باشکوه، گرگ چون باد!</li><li>مسیرها <b>منحنی و فرعونی‌اند</b> و هیچ‌وقت از داخل قصرها رد نمی‌شوند.</li></ul>'},
-      {q:'خرید نکرد / کم شد ولی چیزی نیامد!', ic:'💸', a:'<p>نگران نباش — همهٔ خریدها <b>تراکنش اتمی</b> هستند: یا هم پول کم می‌شود هم آیتم تحویل، یا هیچ‌کدام. اگر پیام خطا دیدی پول تو برنگشته چون اصلاً برداشته نشده.</p><ul><li>«طلا کافی نیست»: نیاز و موجودیت هر دو نوشته شده — برداشت کن یا بجنگ!</li><li>«آروم‌تر فرعون»: ضد اسپم چند ثانیه‌ای — کمی صبر کن.</li><li>خرید سپر: از خود ربات انجام بده (منطق وضعیت فعال).</li></ul>'},
-      {q:'کول‌داون‌ها و تایمرها', ic:'⏳', a:'<p>همهٔ کول‌داون‌ها از دیتابیس مشترک خوانده می‌شوند — از ربات انجام بدهی، در اپ همان تایمر را می‌بینی و برعکس:</p><table class="ftable"><tr><th>اقدام</th><th>کول‌داون</th></tr><tr><td>هدیهٔ معبد</td><td>20 ساعت</td></tr><tr><td>دعای معبد</td><td>20 ساعت</td></tr><tr><td>شکار نژاد</td><td>1 ساعت</td></tr><tr><td>ضربه به باس جهانی</td><td>30 دقیقه</td></tr><tr><td>حمله به باس شخصی</td><td>6 ساعت (بعد از باخت)</td></tr><tr><td>دوئل</td><td>ندارد!</td></tr></table>'},
-      {q:'اپ بدون فیلترشکن باز نمی‌شود — چرا؟', ic:'🌐', a:'<p>معبد روی <b>سرورهای امنِ بازی</b> بالا می‌آید و دکمهٔ <b>PHARAOH</b> کنار ورودی متنِ چت همیشه مستقیم اپ را باز می‌کند. اگر لحظه‌ای لود نشد، چند ثانیه صبر کن یا اپ را ببند و باز کن — گاهی ری‌استارتِ کوتاهِ سرور طبیعی است و دیتایِ تو محفوظ می‌ماند. (اگر شبکهٔ شما محدود کرده باشد، یک بار با اینترنت موبایل امتحان کن.)</p>'},
-      {q:'استیکر و ویدئو هم در معبد هست؟', ic:'🎬', a:'<p>بله! زیرساخت استیکر از همین نسخه فعال است: اگر فایل استیکر <code>webp</code> با نام درست در پوشهٔ عکس‌های معبد بگذاریم، همان لحظه در نتیجهٔ نبردها، دوئل‌ها، شکارها، دزدی و خریدها نمایش داده می‌شود (مثل استیکرهای خود ربات).</p><p>ویدئو هم قابل پخش است — پلیر HTML5 داخل تلگرام کار می‌کند (کم‌صدا و inline). قرار است انیمیشن‌های نبردِ دست‌ساز مالک این‌جا پخش شوند! 🎬</p>'},
-      {q:'عددها انگلیسی‌اند / قالب عجیب است', ic:'🔢', a:'<p>عددها برای خوانایی با پسوند K (هزار)، M (میلیون) و B (میلیارد) خلاصه می‌شوند — مثلاً 2.5M یعنی دو و نیم میلیون. این سبک بین همهٔ بازیکنان یکسان است تا مقایسه راحت باشد. عدد کامل را می‌خواهی؟ در کیف پول روی عدد بزن تا کپی شود.</p>'}
-    ]},
-    {id:'rules', title:'⚖️ قوانین امپراتوری', items:[
-      {q:'قوانین طلایی فراعنه', ic:'📜', a:'<ul><li><b>احترام متقابل</b> — توهین، فحش و تهدید = زندان معبد.</li><li><b>بدون کلاهبرداری</b> — اکانت دوم، سوءاستفاده از باگ یا ابزار خودکار = انجماد کامل دارایی‌ها.</li><li><b>دادگاه</b> — هر اختلافی ریپلای + کلمهٔ «دادگاه» حل می‌شود؛ محکوم جریمهٔ سنگین می‌دهد.</li><li><b>معاملهٔ بی‌ضمانت ممنوع</b> — طلا قرض بدهی؟ کاغذش در بانک است.</li></ul><p>قانون کامل در دکمهٔ «قوانین» ربات است. قضات از میان فراعنهٔ سطح 20+ قرعه‌کشی می‌شوند و رأیِ ماعت بر همه حاکم است.</p>'},
-      {q:'زندان، انجماد و آزادی', ic:'⛓', a:'<p>مجرمان در زندان معبد حبس می‌شوند: در زندان <b>نبرد و خرید نمی‌توانی</b> بکنی؛ انجماد کل حساب را فریز می‌کند. آزادی با پرداخت وثیقه (از پنل ربات) یا حکم دادگاه است. اگر در اپ پیام «تو در زندان/انجمادی» دیدی یعنی همین — به فرعون اعظم یا دادگاه مراجعه کن.</p>'}
-    ]}
-  ];
-
-  function faqRender(filter){
-    var q = (filter||'').trim().toLowerCase();
-    var box=$('faq-box'); if(!box || typeof FAQ==='undefined' || !FAQ.length) return; box.innerHTML='';
-    FAQ.forEach(function(cat){
-      var items = cat.items.filter(function(it){
-        if(!q) return true;
-        return (it.q+' '+it.a).toLowerCase().indexOf(q)>=0;
-      });
-      if(!items.length) return;
-      var sec=document.createElement('div'); sec.className='faqcat';
-      var title = q ? (cat.title+' — '+items.length+' مورد') : cat.title;
-      sec.innerHTML='<div class="fct"><span>'+esc(cat.title.split(' ')[0])+'</span><span style="font-size:12.5px">'+esc(title)+'</span><span class="bar"></span></div>';
-      items.forEach(function(it){
-        var de=document.createElement('details'); de.className='faq';
-        de.innerHTML='<summary><span class="qic">'+it.ic+'</span><span>'+esc(it.q)+'</span><span class="chev">▼</span></summary>'
-          +'<div class="ans">'+it.a+'</div>';
-        de.addEventListener('toggle', function(){ if(de.open){ haptic('light'); } });
-        sec.appendChild(de);
-      });
-      box.appendChild(sec);
-    });
-    if(!box.children.length) box.innerHTML='<div class="hint">🔎 چیزی پیدا نشد — کلمهٔ دیگری امتحان کن (مثلاً «دوئل» یا «سیاه‌نما»)</div>';
+var AI = {left: 40, limit: 40, busy: false};
+  window.aiSend = aiSend;  // V207: برای onclickهای چipها
+  function aiPush(who, html) {
+    var box = document.getElementById('ai-box');
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = 'ai-msg ' + (who === 'me' ? 'ai-me' : 'ai-bot');
+    d.style.cssText = (who === 'me' ? 'align-self:flex-start;background:#2b5c3d;color:#bdf3d2' : 'align-self:flex-end;background:var(--panel);border:1px solid var(--line);color:var(--txt)') + ';max-width:86%;border-radius:14px;padding:8px 12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word';
+    d.innerHTML = html;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
   }
-  $('faq-q').addEventListener('input', function(){ faqRender(this.value); });
+  function aiSend(txt) {
+    var inp = document.getElementById('ai-in');
+    var t = (txt !== undefined && txt !== null ? String(txt) : (inp ? inp.value : '')).trim();
+    if (!t || AI.busy) return;
+    if (inp) inp.value = '';
+    aiPush('me', esc(t).replace(/\n/g, '<br>'));
+    AI.busy = true;
+    var sb = document.getElementById('ai-send');
+    if (sb) { sb.disabled = true; sb.textContent = '…'; }
+    api('/api/ai_chat', function(j) {
+      AI.busy = false;
+      if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+      if (j && j.ok) {
+        AI.left = j.remaining; AI.limit = j.limit;
+        var c = document.getElementById('ai-left');
+        if (c) c.textContent = '💬 ' + fmt(j.remaining) + '/' + fmt(j.limit) + ' پیامِ امروز';
+        aiPush('bot', String(j.reply || '').replace(/\n/g, '<br>'));
+        haptic('light');
+      } else if (j && j.error === 'limit') {
+        aiPush('bot', '🚫 سقفِ امروز (' + fmt(j.limit || 40) + ' پیام) پر شد — فردا بیا ای فرعون!');
+      } else {
+        aiPush('bot', '⚠️ موقتاً نمی‌توانم جواب بدهم — دوباره تلاش کن');
+      }
+    }, {text: t}, function() {
+      AI.busy = false;
+      if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+      aiPush('bot', '📡 اتصال قطع شد — دوباره بفرست');
+    });
+  }
+  (function() {
+    var ib = document.getElementById('ai-in'), sb = document.getElementById('ai-send');
+    if (sb) sb.addEventListener('click', function() { aiSend(); });
+    if (ib) ib.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); aiSend(); } });
+  })();
 
   // ═════════ رویدادهای کلی و شروع ═════════
   document.addEventListener('click', function(ev){
@@ -2322,7 +2392,7 @@ var FAQ = [
     var b = ev.target.closest('.card'); if(b){
       haptic('medium');
       var act = b.getAttribute('data-act');
-      if(act==='guide'){ go('pg-guide'); return; }
+      if(act==='ai'){ go('pg-ai'); return; }  // V207
       if(act==='shop'){ go('pg-shop'); loadShop(false); return; }
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
       if(act==='battle'){ go('pg-battle'); renderBattleTop(); refreshInsurance(); return; }
@@ -2991,6 +3061,14 @@ var FAQ = [
   }
   function _drawCurve(ctx, a, b, style){
     var mid=_curveP(a,b,0.5);
+    try{  // V207 (فرمان مالک): قوسِ مسیر از قلعه‌ها دور می‌شود — دیگر از هیچ قلعه‌ای رد نمی‌شود
+      var _cs=(MAPD&&MAPD.castles)||[];
+      for(var _i=0;_i<_cs.length;_i++){
+        var _c=_cs[_i];
+        var _dx=mid.cx-_c.x, _dy=mid.cy-_c.y, _dd=Math.sqrt(_dx*_dx+_dy*_dy);
+        if(_dd<52 && _dd>0.5){ mid.cx=_c.x+_dx/_dd*52; mid.cy=_c.y+_dy/_dd*52; }
+      }
+    }catch(e){}
     ctx.strokeStyle=style; ctx.lineWidth=3.5; ctx.beginPath();
     ctx.moveTo(a.x,a.y); ctx.quadraticCurveTo(mid.cx,mid.cy,b.x,b.y); ctx.stroke();
   }
@@ -3089,12 +3167,20 @@ var FAQ = [
     MAP3.ox=Math.min(W*.85, Math.max(W*.15-WW*MAP3.zoom, MAP3.ox));
     MAP3.oy=Math.min(H*.85, Math.max(H*.15-WH*MAP3.zoom, MAP3.oy));
   }
-  function mapZoom(f, cx, cy){
-    var cv=$('mapCv'); var z2=Math.min(4.5, Math.max(.5, MAP3.zoom*f));
+  function mapZoom(f, cx, cy){  // V207: زومِ روانِ فیلمی + بازهٔ ۳۵٪ تا ۶۰۰٪
+    var cv=$('mapCv');
     if(cx===undefined){ cx=cv.width/2; cy=cv.height/2; }
-    MAP3.ox = cx - (cx-MAP3.ox)*(z2/MAP3.zoom);
-    MAP3.oy = cy - (cy-MAP3.oy)*(z2/MAP3.zoom);
-    MAP3.zoom=z2; clampView(); drawMap();
+    var zt=Math.min(6, Math.max(.35, MAP3.zoom*f));
+    cancelAnimationFrame(MAP3.zanim);
+    var z0=MAP3.zoom, ox0=MAP3.ox, oy0=MAP3.oy, t0=performance.now();
+    (function anim(ts){
+      var k=Math.min(1,(ts-t0)/240); k=1-Math.pow(1-k,3);
+      var z2=z0+(zt-z0)*k;
+      MAP3.ox = cx - (cx-ox0)*(z2/z0);
+      MAP3.oy = cy - (cy-oy0)*(z2/z0);
+      MAP3.zoom=z2; clampView(); drawMap();
+      if(k<1) MAP3.zanim=requestAnimationFrame(anim);
+    })(t0);
   }
   function centerHome(instant){
     if(!MAPD) return;
@@ -3355,7 +3441,73 @@ var FAQ = [
   })();
 
   window.addEventListener('resize', function(){ if($('pg-map').classList.contains('on')) drawMap(); });
-  if(typeof renderSettings==='function'){ var _rs=renderSettings; renderSettings=function(){ _rs(); if(window.__st188) window.__st188(); }; }
+    // ═══ V207: تنظیماتِ کامل — تم‌ها + انیمیشن + اعلان‌ها + رسانه ═══
+    var THEMES = [['dark', '🌑 تاریکیِ مطلق'], ['light', '☀️ روشناییِ مطلق'], ['tree', '🌳 درختی'],
+                  ['storm', '⛈ رعد و برق'], ['snow', '❄️ برفی'], ['apoc', '💀 آخر زمانی'],
+                  ['ocean', '🌊 اقیانوسی'], ['pharaoh', '🏺 فرعونی']];
+    window.__themecur = 'dark'; window.__animcur = 'on';
+    function applyTheme(th, anim) {
+      th = th || 'dark'; anim = anim || 'on';
+      window.__themecur = th; window.__animcur = anim;
+      var b = document.body;
+      b.className = (b.className.replace(/t-\w+/g, '') + ' t-' + th).replace(/\s+/g, ' ');
+      b.classList.toggle('noanim', anim === 'off');
+      FX.theme = th; FX.on = (anim !== 'off');
+      try { localStorage.setItem('ph_theme', th); localStorage.setItem('ph_anim', anim); } catch (e) { }
+      if (!FX.cv) fxInit();
+      if (FX.on) fxStart(); else fxStop();
+    }
+    function stSet(k, v) { api('/api/settings_set', function() { }, {key: k, value: v}, function() { }); }
+    function renderSettings207() {
+      api('/api/settings_get', function(j) {
+        var s = (j && j.settings) || {};
+        applyTheme(s.theme || 'dark', s.anim || 'on');
+        var tw = document.getElementById('st-theme');
+        if (tw) {
+          tw.innerHTML = '';
+          THEMES.forEach(function(t) {
+            var b = document.createElement('button');
+            b.className = 'tchip' + ((s.theme || 'dark') === t[0] ? ' on' : '');
+            b.textContent = t[1];
+            b.onclick = function() {
+              stSet('theme', t[0]);
+              applyTheme(t[0], window.__animcur);
+              tw.querySelectorAll('.tchip').forEach(function(x) { x.classList.remove('on'); });
+              b.classList.add('on');
+              haptic('light'); toast('🎨 تم اعمال شد: ' + t[1]);
+            };
+            tw.appendChild(b);
+          });
+        }
+        var aw = document.getElementById('st-anim');
+        if (aw) {
+          aw.innerHTML = '';
+          [['on', '✨ روشن'], ['off', '🔇 خاموش — گوشیِ ضعیف']].forEach(function(o) {
+            var b = document.createElement('button');
+            b.className = 'tchip' + ((s.anim || 'on') === o[0] ? ' on' : '');
+            b.textContent = o[1];
+            b.onclick = function() {
+              stSet('anim', o[0]);
+              aw.querySelectorAll('.tchip').forEach(function(x) { x.classList.remove('on'); });
+              b.classList.add('on');
+              applyTheme(window.__themecur, o[0]);
+              haptic('light');
+              toast(o[0] === 'off' ? '🔇 انیمیشن خاموش شد — سبک و خنک' : '✨ انیمیشن روشن شد');
+            };
+            aw.appendChild(b);
+          });
+        }
+      }, null, function() { });
+    }
+    window.renderSettings207 = renderSettings207;
+    if (typeof renderSettings === 'function') {
+      var _rs = renderSettings;
+      renderSettings = function() { try { renderSettings207(); } catch (e) { } _rs(); if (window.__st188) window.__st188(); };
+    }
+    document.addEventListener('click', function(ev) {
+      var b = ev.target.closest && ev.target.closest('[data-jump="pg-settings"]');
+      if (b) setTimeout(function() { try { renderSettings207(); } catch (e) { } if (window.__st188) window.__st188(); }, 260);
+    }, true);
 
   // ═══════════ V205 — رویداد + نشنالِ سینمایی + ادمینِ کامل + قلعه‌هایِ خفن + رسانهٔ سبک ═══════════
   var STK_PHOTO = {mprofile:'img/profile.webp', card:'img/card.webp', daily:'img/gift.webp',
@@ -3616,7 +3768,7 @@ var FAQ = [
       if(mh && !mh.dataset.v206){
         mh.dataset.v206 = '1';
         mh.innerHTML = _hubCard('pg-wallet', 'img/exch.webp', '👛 کیف پول', 'خزانهٔ شخصیِ تو', 'باز ✅')
-          + _hubCard('pg-guide', 'img/map_hero.jpg', '📖 راهنما', 'همه‌چیز دربارهٔ معبد', 'باز ✅')
+          + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'عقلِ فرعون — ۴۰ پیام/روز', 'زنده 🧠')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
           + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
@@ -3637,6 +3789,173 @@ var FAQ = [
   }
   setTimeout(buildHubs206, 400);
   setTimeout(buildHubs206, 1800);
+
+  // ═══ V207: موتورِ جلوه‌ها — ۶ تمِ زنده + خاموشِ کامل ═══
+  var FX = {cv: null, cx: null, raf: null, last: 0, theme: 'dark', on: true, t: 0,
+            drops: [], flakes: [], leaves: [], bubbles: [], flash: 0, face: 0, faceT: 0,
+            whale: -320, sand: []};
+  function fxInit() {
+    if (FX.cv) return;
+    var cv = document.createElement('canvas');
+    cv.id = 'fx-cv';
+    document.body.appendChild(cv);
+    FX.cv = cv; FX.cx = cv.getContext('2d');
+    function rs() { cv.width = innerWidth; cv.height = innerHeight; }
+    rs(); window.addEventListener('resize', rs);
+  }
+  function fxStart() { if (!FX.raf) fxLoop(); }
+  function fxStop() {
+    if (FX.raf) { cancelAnimationFrame(FX.raf); FX.raf = null; }
+    if (FX.cx && FX.cv) FX.cx.clearRect(0, 0, FX.cv.width, FX.cv.height);
+  }
+  function fxLoop() {
+    FX.raf = requestAnimationFrame(fxLoop);
+    var now = Date.now();
+    if (now - FX.last < 33) return;
+    FX.last = now;
+    var cx = FX.cx, W = FX.cv.width, H = FX.cv.height;
+    if (!W || !FX.on) { if (cx) cx.clearRect(0, 0, W, H); return; }
+    FX.t += 0.033;
+    cx.clearRect(0, 0, W, H);
+    var th = FX.theme;
+    if (th === 'dark' || th === 'light') return;
+    var i, x, y;
+    if (th === 'storm') {
+      cx.fillStyle = 'rgba(140,170,220,.45)';
+      if (FX.drops.length < 130) FX.drops.push({x: Math.random() * W, y: -10, v: 9 + Math.random() * 7});
+      cx.beginPath();
+      FX.drops.forEach(function(d) { d.y += d.v; d.x -= d.v * .18; cx.moveTo(d.x, d.y); cx.lineTo(d.x - 3, d.y + 13); });
+      cx.strokeStyle = 'rgba(150,180,230,.5)'; cx.lineWidth = 1.4; cx.stroke();
+      FX.drops = FX.drops.filter(function(d) { return d.y < H + 14; });
+      FX.flT -= 0.033;
+      if (FX.flT <= 0) { FX.flash = 1; FX.flT = 3.5 + Math.random() * 5; FX.bolt = {x: Math.random() * W, seg: []};
+        var by = 0; while (by < H * .7) { FX.bolt.seg.push([FX.bolt.x + (Math.random() - .5) * 70, by]); by += 40 + Math.random() * 40; } }
+      if (FX.flash > 0) {
+        cx.fillStyle = 'rgba(200,220,255,' + (FX.flash * .28) + ')'; cx.fillRect(0, 0, W, H);
+        cx.strokeStyle = 'rgba(240,248,255,' + (FX.flash * .9) + ')'; cx.lineWidth = 2.5;
+        cx.beginPath(); (FX.bolt.seg || []).forEach(function(p, k) { k ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1]); }); cx.stroke();
+        FX.flash -= 0.07;
+      }
+    } else if (th === 'snow') {
+      if (FX.flakes.length < 90) FX.flakes.push({x: Math.random() * W, y: -8, v: .7 + Math.random() * 1.4, r: 1.5 + Math.random() * 2.6, ph: Math.random() * 6});
+      cx.fillStyle = 'rgba(255,255,255,.85)';
+      FX.flakes.forEach(function(f) { f.y += f.v; f.x += Math.sin(FX.t * 1.3 + f.ph) * .7; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.3); cx.fill(); });
+      FX.flakes = FX.flakes.filter(function(f) { return f.y < H + 10; });
+    } else if (th === 'tree') {
+      [[W * .16, H, 1], [W * .84, H, -1]].forEach(function(tr, k) {
+        var sway = Math.sin(FX.t * 1.15 + k * 2) * 9;
+        cx.strokeStyle = '#3a2a14'; cx.lineWidth = 13;
+        cx.beginPath(); cx.moveTo(tr[0], tr[1]); cx.quadraticCurveTo(tr[0] + sway * .4, tr[1] - 90, tr[0] + sway, tr[1] - 170); cx.stroke();
+        cx.fillStyle = 'rgba(58,120,48,.82)';
+        [[0, -210, 46], [-38, -170, 36], [40, -172, 34], [-12, -258, 32]].forEach(function(o) {
+          cx.beginPath(); cx.arc(tr[0] + sway + o[0], tr[1] + o[1], o[2], 0, 6.3); cx.fill();
+        });
+      });
+      if (Math.random() < .045 && FX.leaves.length < 14) FX.leaves.push({x: W * .1 + Math.random() * W * .8, y: H * .2, v: .8 + Math.random(), ph: Math.random() * 6});
+      cx.fillStyle = 'rgba(140,200,90,.8)';
+      FX.leaves.forEach(function(l) { l.y += l.v; l.x += Math.sin(FX.t * 2 + l.ph) * 1.1; l.ph += .05;
+        cx.save(); cx.translate(l.x, l.y); cx.rotate(l.ph); cx.beginPath(); cx.ellipse(0, 0, 6, 3, 0, 0, 6.3); cx.fill(); cx.restore(); });
+      FX.leaves = FX.leaves.filter(function(l) { return l.y < H + 10; });
+    } else if (th === 'apoc') {
+      var g = cx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#1a0505'); g.addColorStop(.7, '#2a0c08'); g.addColorStop(1, '#0d0303');
+      cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+      cx.fillStyle = '#0a0202';
+      for (i = 0; i < 12; i++) {
+        x = (i * 97 + 13) % W; var hh = 60 + ((i * 53) % 130);
+        cx.fillRect(x, H - hh, 44, hh);
+        cx.fillRect(x + 10, H - hh - 18, 8, 18);
+      }
+      cx.fillStyle = 'rgba(255,90,40,' + (.10 + .06 * Math.sin(FX.t * 1.7)) + ')';
+      cx.beginPath(); cx.arc(W * .3, H - 40, 60, Math.PI, 0); cx.fill();
+      FX.faceT -= 0.033;
+      if (FX.faceT <= 0 && Math.random() < .012) { FX.face = 1; FX.faceT = 6 + Math.random() * 9; }
+      if (FX.face > 0) {
+        var a2 = FX.face * .85, fx2 = W * (0.25 + 0.5 * ((FX.faceT % 5) / 5)), fy2 = H * .38, rr = 74;
+        cx.fillStyle = 'rgba(240,236,230,' + a2 + ')';
+        cx.beginPath(); cx.arc(fx2, fy2, rr, 0, 6.3); cx.fill();
+        cx.fillStyle = 'rgba(10,4,4,' + a2 + ')';
+        cx.beginPath(); cx.ellipse(fx2 - rr * .38, fy2 - rr * .25, rr * .18, rr * .30, 0, 0, 6.3); cx.fill();
+        cx.beginPath(); cx.ellipse(fx2 + rr * .38, fy2 - rr * .25, rr * .18, rr * .30, .2, 0, 6.3); cx.fill();
+        cx.beginPath(); cx.moveTo(fx2 - rr * .5, fy2 + rr * .45);
+        for (i = 0; i <= 8; i++) cx.lineTo(fx2 - rr * .5 + i * rr * .125, fy2 + rr * .45 + (i % 2 ? rr * .16 : 0));
+        cx.lineTo(fx2 + rr * .5, fy2 + rr * .45); cx.fill();
+        FX.face -= 0.05;
+      }
+    } else if (th === 'ocean') {
+      var og = cx.createLinearGradient(0, 0, 0, H);
+      og.addColorStop(0, 'rgba(4,32,54,.35)'); og.addColorStop(1, 'rgba(2,14,26,.55)');
+      cx.fillStyle = og; cx.fillRect(0, 0, W, H);
+      cx.strokeStyle = 'rgba(110,200,232,.30)'; cx.lineWidth = 2;
+      for (var wv = 0; wv < 3; wv++) {
+        cx.beginPath();
+        for (x = 0; x <= W; x += 12) { y = H - 46 - wv * 26 + Math.sin(x / 70 + FX.t * (1.1 + wv * .35) + wv) * 9; x ? cx.lineTo(x, y) : cx.moveTo(x, y); }
+        cx.stroke();
+      }
+      if (FX.bubbles.length < 26) FX.bubbles.push({x: Math.random() * W, y: H + 10, v: .6 + Math.random() * 1.3, r: 2 + Math.random() * 4});
+      cx.strokeStyle = 'rgba(160,225,245,.5)';
+      FX.bubbles.forEach(function(b2) { b2.y -= b2.v; b2.x += Math.sin(FX.t * 1.6 + b2.y / 30) * .5;
+        cx.beginPath(); cx.arc(b2.x, b2.y, b2.r, 0, 6.3); cx.stroke(); });
+      FX.bubbles = FX.bubbles.filter(function(b2) { return b2.y > -12; });
+      FX.whale += 1.15;
+      if (FX.whale > W + 260) FX.whale = -320;
+      var wy = H * .34 + Math.sin(FX.t * .8) * 14;
+      cx.fillStyle = 'rgba(24,66,96,.78)';
+      cx.beginPath(); cx.ellipse(FX.whale, wy, 84, 30, Math.sin(FX.t * .5) * .06, 0, 6.3); cx.fill();
+      cx.beginPath(); cx.moveTo(FX.whale - 78, wy - 6); cx.quadraticCurveTo(FX.whale - 118, wy - 34, FX.whale - 128, wy - 6);
+      cx.quadraticCurveTo(FX.whale - 112, wy + 12, FX.whale - 78, wy + 6); cx.closePath(); cx.fill();
+      cx.beginPath(); cx.moveTo(FX.whale + 4, wy - 24); cx.quadraticCurveTo(FX.whale + 30, wy - 44, FX.whale + 44, wy - 20); cx.closePath(); cx.fill();
+      cx.fillStyle = 'rgba(210,240,250,.85)'; cx.beginPath(); cx.arc(FX.whale + 58, wy - 8, 3.4, 0, 6.3); cx.fill();
+    } else if (th === 'pharaoh') {
+      var pg2 = cx.createLinearGradient(0, 0, 0, H);
+      pg2.addColorStop(0, 'rgba(120,20,10,.42)'); pg2.addColorStop(.55, 'rgba(190,80,20,.30)'); pg2.addColorStop(1, 'rgba(60,16,6,.5)');
+      cx.fillStyle = pg2; cx.fillRect(0, 0, W, H);
+      cx.fillStyle = 'rgba(14,6,3,.88)';
+      cx.beginPath(); cx.moveTo(W * .06, H); cx.lineTo(W * .3, H * .46); cx.lineTo(W * .54, H); cx.closePath(); cx.fill();
+      cx.beginPath(); cx.moveTo(W * .42, H); cx.lineTo(W * .62, H * .58); cx.lineTo(W * .82, H); cx.closePath(); cx.fill();
+      var vg = 1 - Math.min(1, Math.abs(Math.sin(FX.t * .5))) * .5;
+      cx.fillStyle = 'rgba(255,120,30,' + (.25 * vg) + ')';
+      cx.beginPath(); cx.arc(W * .08, H - 10, 54, Math.PI, 0); cx.fill();
+      var sx = W * .78, sy = H;
+      cx.fillStyle = 'rgba(10,4,2,.92)';
+      cx.beginPath(); cx.moveTo(sx - 60, sy); cx.lineTo(sx - 46, sy - 150); cx.lineTo(sx - 30, sy - 208);
+      cx.quadraticCurveTo(sx + 6, sy - 244, sx + 44, sy - 206); cx.lineTo(sx + 58, sy - 150); cx.lineTo(sx + 66, sy); cx.closePath(); cx.fill();
+      cx.fillRect(sx - 72, sy - 268, 142, 64);
+      cx.fillStyle = 'rgba(255,179,71,.16)';
+      cx.fillRect(sx - 72, sy - 250, 142, 10);
+      cx.strokeStyle = 'rgba(232,193,90,.25)'; cx.lineWidth = 3;
+      cx.beginPath(); cx.moveTo(sx - 52, sy - 236); cx.lineTo(sx + 56, sy - 236); cx.stroke();
+      if (FX.sand.length < 150) FX.sand.push({x: Math.random() * W, y: H * .3 + Math.random() * H * .7, v: 2 + Math.random() * 3.4, r: .8 + Math.random() * 1.6});
+      cx.fillStyle = 'rgba(226,180,110,.55)';
+      FX.sand.forEach(function(s2) { s2.x += s2.v; s2.y += Math.sin(FX.t * 2 + s2.x / 40) * .5; cx.beginPath(); cx.arc(s2.x, s2.y, s2.r, 0, 6.3); cx.fill(); });
+      FX.sand = FX.sand.filter(function(s2) { return s2.x < W + 8; });
+    }
+  }
+  (function() {
+    var th = 'dark', an = 'on';
+    try { th = localStorage.getItem('ph_theme') || 'dark'; an = localStorage.getItem('ph_anim') || 'on'; } catch (e) { }
+    applyTheme(th, an);
+    api('/api/settings_get', function(j) {
+      var s = (j && j.settings) || {};
+      applyTheme(s.theme || th, s.anim || an);
+      if (window.renderSettings207) window.renderSettings207();
+    }, null, function() { });
+  })();
+
+  // ═══ V207: دابل‌تپِ زوم روی نقشه ═══
+  (function() {
+    var cv = document.getElementById('mapCv');
+    if (!cv) return;
+    var lastTap = 0;
+    cv.addEventListener('pointerdown', function(e) {
+      var now = Date.now();
+      if (now - lastTap < 300) {
+        var sc = cv.getBoundingClientRect();
+        mapZoom(1.6, (e.clientX - sc.left) * (cv.width / sc.width), (e.clientY - sc.top) * (cv.height / sc.height));
+        lastTap = 0;
+      } else lastTap = now;
+    });
+  })();
 
   setTimeout(loadEvent, 1000);
   setTimeout(loadTicker, 1700);
