@@ -1848,8 +1848,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "forbidden"}, 403)
             try:  # V206: بیت‌المال در آمار
                 _c9 = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=8)
-                _r9 = _c9.execute("SELECT COALESCE(SUM(gold),0), COALESCE(SUM(wheat),0), "
-                                  "COALESCE(SUM(stone),0), COALESCE(SUM(wood),0) FROM treasury").fetchone()
+                _r9 = _c9.execute("SELECT COALESCE(gold,0), COALESCE(wheat,0), "
+                                  "COALESCE(stone,0), COALESCE(wood,0) FROM treasury WHERE user_id=0").fetchone()
                 _c9.close()
                 st["bait_almal"] = {"gold": _r9[0], "wheat": _r9[1], "stone": _r9[2], "wood": _r9[3]}
             except Exception:
