@@ -45,7 +45,7 @@ _WKEY = {WORLD_FA: "fa"}
 
 # ---------- قیمت پله‌ای (فرمان مالک — بر اساس زیبایی) — V181: فقط طلا+سنگ ----------
 PRICES_MORTAL = [  # V188 (فرمان مالک): طلا ۵۰K تا ۳M / سنگ ۵K تا ۴۵K بر اساس ارزش
-    (50_000, 5_000),       # کارت ۱ لاجورد سلطنتی
+    (0, 0),                # کارت ۱ لاجورد سلطنتی — V206: رایگان و پیش‌فرضِ همه (فرمان مالک)
     (90_000, 8_000),       # کارت ۲ طلای اورئوس
     (150_000, 12_000),     # کارت ۳ زمرد نیل
     (250_000, 17_000),     # کارت ۴ گرانیت هرم
@@ -330,6 +330,14 @@ def buy_design(uid, world, d_i):
     try:
         con.execute("BEGIN IMMEDIATE")
         pg, ps = PRICES_MORTAL[d_i]
+        if pg <= 0:
+            # V206: طرحِ رایگان — بدونِ پرداخت، مستقیم مالکیت
+            con.execute("INSERT OR IGNORE INTO pharaoh_cards(user_id, world, design, first_at) VALUES(?,?,?,?)",
+                        (uid, world, d_i, _now()))
+            con.execute("UPDATE pharaoh_cards SET first_at=? WHERE user_id=? AND world=? AND design=?",
+                        (_now(), uid, world, d_i))
+            con.commit()
+            return {"ok": True, "free": True}
         row = con.execute("SELECT gold, stone FROM users WHERE user_id=?", (uid,)).fetchone()
         if not row or (row[0] or 0) < pg or (row[1] or 0) < ps:
             con.rollback()
@@ -357,6 +365,8 @@ def buy_design(uid, world, d_i):
 
 def _price_txt(d_i, world):
     pg, ps = PRICES_MORTAL[d_i]
+    if pg <= 0:
+        return "رایگان 🎁"
     return "%s💰 + %s🪨" % (_big(pg), _big(ps))
 
 
@@ -621,7 +631,7 @@ async def send_profile_message(bot, chat_id, uid, world, text, keyboard=None, re
         with open(p, "rb") as fh:
             await bot.send_photo(chat_id, photo=fh, caption=cap, **kw)
         logger.info("profile composite sent: uid=%s world=%s design=%s", uid, world, d)
-        return
+        return True
     except Exception as e:
         logger.error("profile composite failed (%s) — fallback به دو پیام", e)
     try:
@@ -634,3 +644,4 @@ async def send_profile_message(bot, chat_id, uid, world, text, keyboard=None, re
     if reply_to:
         kw["reply_to_message_id"] = reply_to
     await bot.send_message(chat_id, text, **kw)
+    return False
