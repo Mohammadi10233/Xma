@@ -1625,8 +1625,13 @@ BUILDING_MAX_LEVEL = 50  # V113: from 300 to 50
 
 
 def production_rate(btype, level):
-    """V113: double production per level"""
-    return {"farm": level * 20, "mine": level * 18, "woodshop": level * 18, "goldfactory": level * 2}.get(btype, 0)
+    """V113: double production per level — V205: ضریبِ رویدادِ ماه"""
+    base = {"farm": level * 20, "mine": level * 18, "woodshop": level * 18, "goldfactory": level * 2}.get(btype, 0)
+    try:
+        from handlers.events import event_prod_mult
+        return int(base * event_prod_mult())
+    except Exception:
+        return base
 
 
 def storage_capacity(level):
@@ -2396,8 +2401,17 @@ async def get_price_with_discount(db, item_name):
     percent, _ = await get_discount(db, item_name)
     if percent > 0:
         final_price = int(base_price * (100 - percent) / 100)
+        try:
+            from handlers.events import event_shop_final
+            final_price = event_shop_final(item_name, final_price)
+        except Exception:
+            pass
         return final_price, percent
-    return base_price, 0
+    try:
+        from handlers.events import event_shop_final
+        return event_shop_final(item_name, base_price), 0
+    except Exception:
+        return base_price, 0
 
 
 async def get_all_active_discounts(db):
