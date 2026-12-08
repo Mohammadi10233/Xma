@@ -986,13 +986,12 @@ body{padding-top:26px}
       </div>
       <div class="wt" style="margin-top:10px"><span>🔔 جلوه‌ها و لرزش</span><span class="fl"></span></div>
       <div class="acts"><button class="bigbtn" id="st-fx">✅ جلوه‌ها روشن</button></div>
-      <div class="wt" style="margin-top:10px"><span>🖼 رسانهٔ نبردها — پیش‌فرض برای گوشی ضعیف</span><span class="fl"></span></div>
+      <div class="wt" style="margin-top:10px"><span>🖼 رسانه — عکسِ سبک / استیکر</span><span class="fl"></span></div>
       <div class="cats" id="st-media"></div>
-      <div class="wt" style="margin-top:10px"><span>🔔 اعلان‌های ربات</span><span class="fl"></span></div>
+      <div class="wt" style="margin-top:10px"><span>🔔 اعلان‌ها</span><span class="fl"></span></div>
       <div class="cats" id="st-notif"></div>
-      <div class="hint">🖼 «عکس سبک» روی هر گوشی روان است؛ «استیکر کامل» برای گوشی‌های قوی. تنظیم‌های رسانه و اعلان روی حسابِ فرعونی‌ات ذخیره می‌شود.</div>
-      <div class="wt" style="margin-top:10px"><span>ℹ️ وضعیت</span><span class="fl"></span></div>
-      <div id="st-info"></div>
+      <div class="hint">تنظیم‌ها روی حسابِ فرعونی‌ات ذخیره می‌شود.</div>
+      <div id="st-info" style="display:none"></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
@@ -1017,6 +1016,17 @@ body{padding-top:26px}
     <div style="text-align:center;font-weight:800;color:#ffd97a;font-size:17px;margin:10px 0 4px">📰 فرعون نشنال — تابلویِ رسمیِ امپراتوری</div>
     <div id="ph-nat-list"></div>
     <button onclick="document.getElementById('ph-nat').style.display='none'" class="bigbtn dark" style="width:100%">✖ بستنِ تالارِ اخبار</button>
+  </div>
+</div>
+
+<!-- V206: مودالِ تعدادِ دلخواه -->
+<div id="qty-modal" style="display:none;position:fixed;inset:0;z-index:10001;background:rgba(4,2,8,.9);align-items:center;justify-content:center" dir="rtl">
+  <div style="width:min(88vw,360px);background:#160d26;border:1px solid rgba(255,215,122,.4);border-radius:16px;padding:16px">
+    <div style="font-weight:800;color:#ffd97a;margin-bottom:6px" id="qty-title">🔢 تعدادِ دلخواه</div>
+    <div style="font-size:12px;color:#bbb;margin-bottom:10px" id="qty-price"></div>
+    <input id="qty-in" inputmode="numeric" placeholder="مثلاً 250" style="width:100%;padding:12px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,122,.35);color:#ffe9a8;font-size:16px">
+    <button class="bigbtn" onclick="confirmQty()" style="width:100%;margin-top:10px">🛒 خرید</button>
+    <button class="bigbtn dark" onclick="document.getElementById('qty-modal').style.display='none'" style="width:100%">✖ انصراف</button>
   </div>
 </div>
 
@@ -1269,21 +1279,19 @@ body{padding-top:26px}
 
   // منوی پایین و ناوبری — دنیا-آگاه
   var NAVS = {
-    mortal: [
+    mortal: [  // V206: پنجِ منظم — بقیه در «📂 دیگر»
       {pg:'pg-home', ic:'i-home', t:'خانه'},
       {pg:'pg-shop', ic:'i-gold', t:'فروشگاه'},
-      {pg:'pg-games', ic:'i-swords', t:'بازی'},
       {pg:'pg-map', ic:'i-map', t:'نقشه'},
-      {pg:'pg-guide', ic:'i-book', t:'راهنما'},
-      {pg:'pg-wallet', ic:'i-wallet', t:'کیف پول'}
+      {pg:'pg-games', ic:'i-swords', t:'بازی'},
+      {pg:'pg-more', ic:'i-gear', t:'دیگر'}
     ],
   };
   function buildNav(){
     var nav=$('nav'); nav.innerHTML='';
     var items = NAVS.mortal.slice();
     if(typeof MY_LV !== 'undefined' && MY_LV < 6) items = items.filter(function(i){ return i.pg !== 'pg-map'; });  // V205
-    if(ADMIN) items.push({pg:'pg-admin', ic:'i-admin', t:'پنل ادمین'});
-    items.push({pg:'pg-settings', ic:'i-gear', t:'تنظیمات'});  // V183: تنظیمات آخر نوار پایین (فرمان مالک)
+    if(ADMIN) items.push({pg:'pg-admin', ic:'i-admin', t:'ادمین'});  // V206: تنظیمات به «دیگر» رفت
     items.forEach(function(it){
       var b=document.createElement('button');
       b.setAttribute('data-pg', it.pg);
@@ -1462,7 +1470,7 @@ body{padding-top:26px}
     var g=$('gates'); g.innerHTML='';
     GATES.mortal.forEach(function(c){
       var b=document.createElement('button'); b.className='card'; b.setAttribute('data-act', c.act);
-      var _sk=stkVid(c.act,'cart vst');  // V178: استیکر مخصوص هر دکمه
+      var _sk=(window.PH_MEDIA==='sticker')?stkVid(c.act,'cart vst'):null;  // V206: عکسِ اختصاصی در حالتِ عکس
       b.innerHTML=(_sk?_sk:'<img class="cart" src="'+c.img+'" loading="lazy" alt="'+esc(c.t)+'">')
         +'<span class="lock" style="color:#bdf3d2;border-color:#2b5c3d">'+c.tag+'</span>'
         +'<div class="ct">'+esc(c.t)+'</div><div class="cs">'+esc(c.s)+'</div>';
@@ -1577,14 +1585,33 @@ body{padding-top:26px}
         +'<div class="sp">'
         +'<button class="buy" data-k="'+it.key+'" data-q="1">خرید 1</button>'
         +'<button class="buy" data-k="'+it.key+'" data-q="10">خرید 10 — '+fmt(it.price*10)+'</button>'
+        +'<button class="buy" data-k="'+it.key+'" data-q="custom" style="background:#2b5c3d">🔢 دلخواه</button>'
         +'</div></div></div>';
       list.appendChild(d);
     });
     list.querySelectorAll('.buy').forEach(function(b){
       b.addEventListener('click',function(){
-        doBuy(b.getAttribute('data-k'), parseInt(b.getAttribute('data-q'),10), b);
+        var q=b.getAttribute('data-q');
+        if(q==='custom'){ openQty(b.getAttribute('data-k'), it, b); return; }
+        doBuy(b.getAttribute('data-k'), parseInt(q,10), b);
       });
     });
+  }
+  // ───── V206: مودالِ تعدادِ دلخواه (تا ۱٫۰۰۰٫۰۰۰) ─────
+  var QTY={key:null, btn:null};
+  function openQty(key, it, btn){
+    QTY={key:key, btn:btn};
+    var m=document.getElementById('qty-modal');
+    document.getElementById('qty-title').textContent='🔢 '+it.name;
+    document.getElementById('qty-price').textContent='قیمتِ واحد: '+fmt(it.price)+' 🪙';
+    document.getElementById('qty-in').value='';
+    m.style.display='flex';
+  }
+  function confirmQty(){
+    var v=parseInt((document.getElementById('qty-in').value||'').replace(/[^0-9]/g,''),10);
+    if(!v||v<1||v>1000000){ toast('🔢 عدد باید بین ۱ تا ۱٫۰۰۰٫۰۰۰ باشد'); return; }
+    document.getElementById('qty-modal').style.display='none';
+    doBuy(QTY.key, v, QTY.btn||document.createElement('button'));
   }
   function loadShop(force){
     if(SHOP && !force){ renderShop(); return; }
@@ -2913,14 +2940,14 @@ var FAQ = [
 
   // ═══ صحنهٔ مصر — پس‌زمینهٔ واقعی جنگ اهرامی + سایه‌نما ═══
   function _egyptScene(ctx,W,H){
-    ctx.fillStyle='#120a1e'; ctx.fillRect(0,0,W,H);
-    if(MAP3.bg){
+    ctx.fillStyle='#000000'; ctx.fillRect(0,0,W,H);  // V206 (فرمان مالک): سیاهِ مطلق — بدونِ هیچ عکس
+    if(false){
       ctx.save();
       ctx.drawImage(MAP3.bg, MAP3.ox, MAP3.oy, MAPD.size[0]*MAP3.zoom, MAPD.size[1]*MAP3.zoom);
       ctx.restore();
       ctx.fillStyle='rgba(8,4,18,.42)'; ctx.fillRect(0,0,W,H);
     } else {
-      var g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#2a1a4a'); g.addColorStop(1,'#c98a4b');
+      var g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#000000'); g.addColorStop(1,'#000000');
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     }
     ctx.save(); ctx.globalAlpha=.10; ctx.strokeStyle='#ffd97a';
@@ -3208,14 +3235,20 @@ var FAQ = [
     for(var k in PREP.comp){ if(PREP.comp[k]>0){comp[k]=PREP.comp[k];any=true;} }
     if(!any){ toast('🪖 حداقل یک واحد لازم است!'); return; }
     api('/api/map_attack', function(j){
-      if(j.ok){
-        haptic('heavy'); closePrep();
-        toast('⚔️ لشکر حرکت کرد! مارس '+fmtDur(j.travel)+' — جنگ '+fmtDur(j.battle)+' — بازگشت '+fmtDur(j.ret||0));
-        loadMap();
-      } else if(j.error==='already_flying') toast('⏳ یک لشکر در میدان است — اول برگردد!');
-      else if(j.error==='not_enough') toast('🪖 لشکر کافی نداری!');
-      else toast('❌ حمله شروع نشد');
-    }, {target:PREP.c.uid, comp:comp}, function(){ toast('❌ اتصال قطع شد'); });
+      haptic('heavy'); closePrep();
+      toast('⚔️ لشکر حرکت کرد! مارس '+fmtDur(j.travel)+' — جنگ '+fmtDur(j.battle)+' — بازگشت '+fmtDur(j.ret||0));
+      loadMap();
+    }, {target:PREP.c.uid, comp:comp}, function(j){
+      var e = j && j.error;  // V206: پیامِ راستگو برای هر خطا — دیگر «اتصال قطع» الکی نمی‌آید
+      if(e==='already_flying') toast('⏳ یک لشکر در میدان است — اول برگردد!');
+      else if(e==='not_enough') toast('🪖 لشکرِ کافی نداری — موجودی را چک کن');
+      else if(e==='bad_army') toast('🪖 ترکیبِ لشکر نامعتبر است');
+      else if(e==='self') toast('🗿 نمیشه به قلعهٔ خودت حمله کرد!');
+      else if(e==='no_target') toast('🚫 هدف روی نقشه نیست');
+      else if(e==='level_locked') toast('🔒 نقشه از سطحِ ۶ باز می‌شود');
+      else if(!e) toast('📡 اتصال واقعاً قطع شد — دوباره تلاش کن');
+      else toast('❌ حمله شروع نشد ('+e+')');
+    });
   }
 
   // ═══ نظرسنجی زنده + سینمای نبرد ═══
@@ -3314,7 +3347,12 @@ var FAQ = [
   if(typeof renderSettings==='function'){ var _rs=renderSettings; renderSettings=function(){ _rs(); if(window.__st188) window.__st188(); }; }
 
   // ═══════════ V205 — رویداد + نشنالِ سینمایی + ادمینِ کامل + قلعه‌هایِ خفن + رسانهٔ سبک ═══════════
-  var STK_PHOTO = {shop:'img/shop.webp', garden:'img/cat_pets.webp', battle:'img/cat_army.webp',
+  var STK_PHOTO = {mprofile:'img/profile.webp', card:'img/card.webp', daily:'img/gift.webp',
+                   lb_m:'img/lb.webp', craft:'img/craft.webp', bank:'img/bank.webp',
+                   exchange:'img/exch.webp', steal:'img/steal.webp', med:'img/medical.webp',
+                   clan:'img/clan.webp', will:'img/will.webp', attack:'img/cat_army.webp',
+                   rank:'img/lb.webp', war:'img/cat_army.webp', pets:'img/cat_pets.webp',
+                   shop:'img/shop.webp', garden:'img/cat_pets.webp', battle:'img/cat_army.webp',
                    adv:'img/cat_luxury.webp', bank:'img/cat_luxury.webp', exchange:'img/cat_luxury.webp',
                    steal:'img/cat_luxury.webp', guide:'img/map_hero.jpg', admin:'img/shop.webp',
                    settings:'img/shop.webp', loan:'img/cat_luxury.webp', help:'img/shop.webp',
@@ -3355,41 +3393,77 @@ var FAQ = [
 
   function drawCastle(ctx, c, x, y, cs){
     var t = Date.now() / 1000;
-    var r = (c.me ? 30 : 20 + Math.min(14, (c.level || 1) * 0.35)) * Math.max(.65, Math.min(1.7, cs));
+    var r = (c.me ? 40 : 24 + Math.min(18, (c.level || 1) * 0.5)) * Math.max(.7, Math.min(1.8, cs));
+    var wob = Math.sin(t * 1.7 + (c.x || 0)) * r * .015;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath(); ctx.ellipse(x, y + r*.55, r*1.05, r*.4, 0, 0, 6.3); ctx.fill();
-    if(c.me || c.level >= 40){
-      var gl = ctx.createRadialGradient(x, y, r*.6, x, y, r*2);
-      gl.addColorStop(0, c.me ? 'rgba(255,217,122,.45)' : 'rgba(255,157,92,.35)');
-      gl.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, r*2, 0, 6.3); ctx.fill();
-    }
-    var g = ctx.createLinearGradient(x, y - r, x, y + r);
-    g.addColorStop(0, c.me ? '#ffe9a8' : '#d9b47c'); g.addColorStop(1, c.me ? '#c98f2e' : '#7c5a2e');
-    ctx.fillStyle = g; ctx.fillRect(x - r*.62, y - r*.35, r*1.24, r*.85);
-    [[-r*.62, r*.52], [r*.02, r*.52]].forEach(function(p){
-      ctx.fillStyle = g; ctx.fillRect(x + p[0], y - p[1], r*.6, p[1] + r*.5);
-      ctx.fillStyle = '#5b3d1e'; ctx.fillRect(x + p[0], y - p[1] - r*.12, r*.6, r*.12);
+    ctx.translate(x + wob, y);
+    // پایهٔ سایه + هالهٔ قدرت
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.beginPath(); ctx.ellipse(0, r*.6, r*1.15, r*.42, 0, 0, 6.3); ctx.fill();
+    var aura = c.me ? 'rgba(255,217,122,' : (c.level >= 40 ? 'rgba(255,120,60,' : (c.level >= 20 ? 'rgba(150,200,255,' : 'rgba(140,180,215,'));
+    var pulse = .22 + .12 * Math.sin(t * 2.2 + (c.y || 0));
+    var gl = ctx.createRadialGradient(0, 0, r*.5, 0, 0, r*2.3);
+    gl.addColorStop(0, aura + (c.me ? .5 : pulse) + ')');
+    gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, r*2.3, 0, 6.3); ctx.fill();
+    // دیوارِ دژ با کنگره
+    var g = ctx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, c.me ? '#ffe9a8' : '#d9b47c'); g.addColorStop(.55, c.me ? '#d9a940' : '#a9834e'); g.addColorStop(1, c.me ? '#8f6a1e' : '#5e4322');
+    ctx.fillStyle = g; ctx.fillRect(-r*.78, -r*.2, r*1.56, r*.78);
+    ctx.fillStyle = '#4a3117';
+    for(var i = 0; i < 5; i++){ ctx.fillRect(-r*.78 + i*r*.34, -r*.3, r*.2, r*.12); }
+    // سه برج + گنبدِ طلایی
+    var towers = [[-r*.78, r*.62], [0, r*.95], [r*.38, r*.62]];
+    towers.forEach(function(p, ti){
+      ctx.fillStyle = g; ctx.fillRect(p[0], r*.5 - p[1], r*.4, p[1] + r*.3);
+      ctx.fillStyle = '#4a3117'; ctx.fillRect(p[0], r*.5 - p[1] - r*.1, r*.4, r*.1);
+      var dome = ctx.createRadialGradient(p[0] + r*.2, r*.5 - p[1] - r*.22, 1, p[0] + r*.2, r*.5 - p[1] - r*.22, r*.26);
+      dome.addColorStop(0, '#ffe9a8'); dome.addColorStop(1, c.me ? '#c98f2e' : '#7a5a30');
+      ctx.fillStyle = dome;
+      ctx.beginPath(); ctx.arc(p[0] + r*.2, r*.5 - p[1] - r*.2, r*.24, Math.PI, 0); ctx.fill();
+      // مشعلِ سوسوزن
+      var fx = p[0] + r*.2, fy = r*.5 - p[1] + r*.14;
+      var fl = .5 + .5 * Math.sin(t * 7 + ti * 2.1 + (c.x || 0));
+      ctx.fillStyle = 'rgba(255,' + Math.round(120 + 90 * fl) + ',40,' + (.55 + .35 * fl) + ')';
+      ctx.beginPath(); ctx.arc(fx, fy, r * (.07 + .035 * fl), 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#3a250f'; ctx.fillRect(fx - r*.025, fy, r*.05, r*.1);
     });
-    ctx.fillStyle = '#5b3d1e';
-    for(var i = 0; i < 4; i++){ ctx.fillRect(x - r*.62 + i*r*.34, y - r*.42, r*.18, r*.1); }
-    ctx.fillStyle = '#3a250f';
-    ctx.beginPath(); ctx.arc(x, y + r*.32, r*.2, Math.PI, 0); ctx.fill();
-    ctx.fillRect(x - r*.2, y + r*.32, r*.4, r*.22);
-    var fh = Math.sin(t*3 + (c.x||0)) * r*.12;
-    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x, y - r*.62); ctx.lineTo(x, y - r*1.05); ctx.stroke();
-    ctx.fillStyle = c.me ? '#ffd97a' : (c.level >= 40 ? '#ff9d5c' : '#bfe3ff');
-    ctx.beginPath(); ctx.moveTo(x, y - r*1.05); ctx.lineTo(x + r*.42, y - r*.98 + fh); ctx.lineTo(x, y - r*.9); ctx.closePath(); ctx.fill();
+    // دروازهٔ نیم‌دایره + پلکان
+    ctx.fillStyle = '#2a1808';
+    ctx.beginPath(); ctx.arc(0, r*.35, r*.22, Math.PI, 0); ctx.fill();
+    ctx.fillRect(-r*.22, r*.35, r*.44, r*.2);
+    ctx.fillStyle = 'rgba(255,233,168,.25)';
+    for(var s = 0; s < 3; s++){ ctx.fillRect(-r*.3 + s*r*.04, r*.4 + s*r*.08, r*.6 - s*r*.08, r*.05); }
+    // پرچمِ بزرگِ اهتزازی + نشانِ خورشید
+    var fh = Math.sin(t * 3 + (c.x || 0)) * r*.16;
+    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(2, r*.04);
+    ctx.beginPath(); ctx.moveTo(0, r*.5 - r*.95); ctx.lineTo(0, r*.5 - r*1.5); ctx.stroke();
+    ctx.fillStyle = c.me ? '#ffd97a' : (c.level >= 40 ? '#ff9d5c' : (c.level >= 20 ? '#bfe3ff' : '#9db9d4'));
+    ctx.beginPath();
+    ctx.moveTo(0, r*.5 - r*1.5);
+    ctx.quadraticCurveTo(r*.5, r*.5 - r*1.45 + fh, r*.62, r*.5 - r*1.28 + fh * 1.4);
+    ctx.quadraticCurveTo(r*.4, r*.5 - r*1.12 + fh, 0, r*.5 - r*1.16);
+    ctx.closePath(); ctx.fill();
+    if(c.me || c.level >= 40){
+      ctx.fillStyle = 'rgba(20,10,0,.75)';
+      ctx.beginPath(); ctx.arc(r*.3, r*.5 - r*1.32 + fh, r*.1, 0, 6.3); ctx.fill();
+    }
+    // پلاکِ نام + مدالِ سطح و خزانه
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(10,6,20,.6)';
-    var nw = ctx.measureText(c.name).width;
-    ctx.fillRect(x - nw/2 - 8, y - r*1.18 - 14, nw + 16, 17);
-    ctx.fillStyle = c.me ? '#fff2c4' : '#dfeeff'; ctx.font = (c.me ? 'bold ' : '') + '12px sans-serif';
-    ctx.fillText((c.me ? '👑 ' : '') + c.name, x, y - r*1.18);
-    ctx.fillStyle = 'rgba(255,235,180,.95)'; ctx.font = '10px sans-serif';
-    ctx.fillText('L' + c.level + (c.gold ? ' · ' + fmtShort(c.gold) : ''), x, y + r + 16);
+    var label = (c.me ? '👑 ' : '') + c.name;
+    ctx.font = (c.me ? 'bold ' : '') + Math.max(11, Math.round(r*.34)) + 'px sans-serif';
+    var nw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(8,4,14,.72)';
+    ctx.fillRect(-nw/2 - 10, -r*1.72 - 16, nw + 20, Math.max(18, r*.44));
+    ctx.fillStyle = c.me ? '#fff2c4' : '#e8f2ff';
+    ctx.fillText(label, 0, -r*1.72);
+    ctx.font = Math.max(10, Math.round(r*.3)) + 'px sans-serif';
+    var sub2 = 'L' + c.level + (c.gold ? ' · ' + fmtShort(c.gold) : '');
+    var sw2 = ctx.measureText(sub2).width;
+    ctx.fillStyle = 'rgba(8,4,14,.6)';
+    ctx.fillRect(-sw2/2 - 7, r*.78, sw2 + 14, Math.max(15, r*.36));
+    ctx.fillStyle = 'rgba(255,235,180,.95)';
+    ctx.fillText(sub2, 0, r*.78 + Math.max(12, r*.3));
     ctx.restore();
   }
 
@@ -3403,7 +3477,15 @@ var FAQ = [
       var L = {users:'👥 فرعون‌ها', active:'🔥 فعالِ امروز', jailed:'⛓️ زندانی', blocked:'🚫 مسدود',
                frozen:'🧊 فریز', gold:'🪙 طلای کل', online:'👁 آنلاین', new_users:'🌱 تازه‌نفس', battles:'⚔️ نبردها'};
       var html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0">';
+      if(a.bait_almal){
+        var _ba = a.bait_almal;
+        html += '<div style="background:rgba(120,200,255,.08);border:1px solid rgba(120,200,255,.3);border-radius:12px;padding:10px;margin:8px 0">'
+          + '<div style="font-size:12px;color:#9fd4ff;font-weight:700">🏛 بیت‌المالِ فرعون (مازادِ سقف‌ها)</div>'
+          + '<div style="font-size:13px;color:#cfe8ff">🪙 ' + fmt(_ba.gold||0) + ' · 🌾 ' + fmt(_ba.wheat||0)
+          + ' · 🪨 ' + fmt(_ba.stone||0) + ' · 🪵 ' + fmt(_ba.wood||0) + '</div></div>';
+      }
       for(var k in a){
+        if(k === 'bait_almal' || k === 'top_rich') continue;
         if(typeof a[k] === 'number' || typeof a[k] === 'string'){
           html += '<div style="background:rgba(255,215,122,.08);border:1px solid rgba(255,215,122,.2);border-radius:10px;padding:8px">'
             + '<div style="font-size:11px;color:#bbb">' + esc(L[k] || k) + '</div>'
@@ -3510,6 +3592,41 @@ var FAQ = [
       }
     }, null, function(){});
   }
+  // ═══ V206: هاب‌هایِ خالی — «دیگر» و «پیشرفته» پر می‌شوند ═══
+  function _hubCard(act, img, t, s, tag){
+    return '<button class="card" ' + (act.indexOf('pg-') === 0 ? 'data-jump="' + act + '"' : 'data-act="' + act + '"') + '>'
+      + '<img class="cart" src="' + img + '" loading="lazy" alt="' + esc(t) + '" onerror="this.style.display=\'none\'">'
+      + '<span class="lock" style="color:#bdf3d2;border-color:#2b5c3d">' + tag + '</span>'
+      + '<div class="ct">' + esc(t) + '</div><div class="cs">' + esc(s || '') + '</div></button>';
+  }
+  function buildHubs206(){
+    try{
+      var mh = document.getElementById('more-hub');
+      if(mh && !mh.dataset.v206){
+        mh.dataset.v206 = '1';
+        mh.innerHTML = _hubCard('pg-wallet', 'img/exch.webp', '👛 کیف پول', 'خزانهٔ شخصیِ تو', 'باز ✅')
+          + _hubCard('pg-guide', 'img/map_hero.jpg', '📖 راهنما', 'همه‌چیز دربارهٔ معبد', 'باز ✅')
+          + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
+          + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
+          + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
+        mh.querySelectorAll('[data-jump="nat"]').forEach(function(b){ b.addEventListener('click', openNat); });
+      }
+      var ah = document.getElementById('adv-hub');
+      if(ah && !ah.dataset.v206){
+        ah.dataset.v206 = '1';
+        ah.innerHTML = _hubCard('bank', 'img/bank.webp', '🏦 بانک', 'سودِ روزانهٔ سپرده', 'باز ✅')
+          + _hubCard('exchange', 'img/exch.webp', '💱 صرافی', 'تبدیلِ منابع', 'باز ✅')
+          + _hubCard('med', 'img/medical.webp', '🩺 پزشکی', 'درمانِ بیماری‌ها', 'باز ✅')
+          + _hubCard('clan', 'img/clan.webp', '🏺 قبیله', 'خزانه + پیام‌رسان', 'سطح ۶')
+          + _hubCard('craft', 'img/craft.webp', '⚒ ساخت', 'کارگاهِ آهنگری', 'سطح ۱۲')
+          + _hubCard('steal', 'img/steal.webp', '🗡 دزدی', 'غارتِ طلا', 'سطح ۱۱')
+          + _hubCard('will', 'img/will.webp', '📜 وصیت‌نامه', 'میراثِ فرعونی', 'سطح ۲');
+      }
+    }catch(e){ console.error('hub206', e); }
+  }
+  setTimeout(buildHubs206, 400);
+  setTimeout(buildHubs206, 1800);
+
   setTimeout(loadEvent, 1000);
   setTimeout(loadTicker, 1700);
   setTimeout(gateMapUI, 1300);
