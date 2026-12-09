@@ -591,6 +591,8 @@ body{padding-top:26px}
         <svg><use href="#i-gold"/></svg><div class="rn">موجودی تو<small id="g-bal">—</small></div>
       </div>
       <div id="g-list"></div>
+      <div class="wt" style="margin-top:10px"><span>🌿 باغِ فرعونی — کرت‌های تو</span><span class="fl"></span></div>
+      <div id="gw-box"><div class="hint">در حال نگاه‌کردن به باغ…</div></div>
       <div class="acts"><button class="bigbtn" id="g-colall">🧺 برداشت همه</button></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
@@ -821,6 +823,7 @@ body{padding-top:26px}
         <div class="zoombar"><button id="mzIn">＋</button><button id="mzOut">−</button><button id="mzReset">⟲</button><button id="mzHome" title="قصر من">🏠</button></div>
         <div class="maphud" id="mapHud">🏛 در حال نقشه‌خوانی…</div>
       </div>
+      <div id="mapBridge" style="margin:10px auto 0;max-width:780px"><div class="hint">🌉 در حال خواندنِ وضعیتِ پلِ نیل…</div></div>
       <div class="hint" id="mapInfo">📍 روی قصرِ حریف بزن → سه صفحهٔ اطلاعات → تأیید → لشکر با هولوگرام روی مسیرِ منحنیِ فرعونی حرکت می‌کند! 🤏 پینچ/چرخ برای زوم قوی (تا 4٫5×) · ✋ بکش برای گشتن · 🏠 همیشه برمی‌گردد به قصرِ خودت 😌</div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
   </section>
@@ -929,7 +932,7 @@ body{padding-top:26px}
       <div id="md-traits" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
       <div class="wt" style="margin-top:10px"><span>🧬 دی‌ان‌ایِ ۱۰۰ بازیِ تو</span><span class="fl"></span></div>
       <div id="md-dna" style="margin-top:6px"></div>
-      <div class="wt" style="margin-top:10px"><span>🧪 ۸ ژنِ فعال — جهش: ۵۰K طلا</span><span class="fl"></span></div>
+      <div class="wt" style="margin-top:10px"><span>🧪 ۸ ژنِ فعال — میراثِ خونِ فرعونی</span><span class="fl"></span></div>
       <div id="md-genes" style="margin-top:6px"></div>
       <div class="wt" style="margin-top:10px"><span>🤒 بیماری‌های فعال</span><span class="fl"></span></div>
       <div id="md-box" style="margin-top:6px"><div class="hint">در حال معاینه…</div></div>
@@ -970,55 +973,89 @@ body{padding-top:26px}
   </section>
 
   <!-- ═══ راهنمای پیشرفته (فاز 4) — آکاردئونی دسته‌بندی‌شده ═══ -->
-    <section class="page" id="pg-ai">
+      <section class="page" id="pg-ai">
     <div class="panel">
       <style>
-        #ai-box .ai-row{display:flex;gap:8px;align-items:flex-start}
-        #ai-box .ai-av{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,#1a2f6e,#0a0c28);border:1.5px solid var(--gold2);display:flex;align-items:center;justify-content:center;font-size:15px;margin-top:2px}
-        #ai-box .ai-bub{max-width:86%;border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.75;word-break:break-word}
-        #ai-box .ai-bot .ai-bub{background:var(--panel);border:1px solid var(--line);color:var(--txt)}
-        #ai-box .ai-me{justify-content:flex-end}
-        #ai-box .ai-me .ai-bub{background:linear-gradient(135deg,#8a6d1f,#6b4d10);border:1px solid rgba(255,224,120,.35);color:#ffe9b0}
-        #ai-box .ai-bub b{color:var(--gold2)}
-        #ai-box .ai-bub .ai-h2{font-weight:800;color:var(--gold2);font-size:14.5px;margin:8px 0 4px}
-        #ai-box .ai-bub .ai-h3{font-weight:700;color:var(--gold2);font-size:13.5px;margin:6px 0 3px}
-        #ai-box .ai-bub .ai-p{margin:3px 0}
-        #ai-box .ai-bub ul.ai-ls,#ai-box .ai-bub ol.ai-ls{margin:4px 16px 4px 0;padding:0}
-        #ai-box .ai-bub li{margin:2px 0}
-        #ai-box .ai-bub .ai-quote{border-right:3px solid var(--gold2);padding-right:8px;color:var(--dim);margin:4px 0}
-        #ai-box .ai-bub hr{border:none;border-top:1px dashed var(--line);margin:7px 0}
-        #ai-box .ai-bub table.ai-tb{border-collapse:collapse;margin:6px 0;width:100%;font-size:12.5px}
-        #ai-box .ai-bub .ai-tb th{background:rgba(212,175,55,.14);color:var(--gold2);font-weight:700}
-        #ai-box .ai-bub .ai-tb th,#ai-box .ai-bub .ai-tb td{border:1px solid var(--line);padding:4px 8px;text-align:right}
-        #ai-box .ai-bub .ai-tb tr:nth-child(2n) td{background:rgba(255,255,255,.03)}
-        #ai-box .ai-bub code{background:rgba(212,175,55,.12);color:#ffe9b0;border-radius:6px;padding:1px 6px;direction:ltr;unicode-bidi:embed;font-size:12.5px}
-        #ai-box .ai-bub pre.ai-pre{background:#0a0c14;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;overflow-x:auto;direction:ltr;text-align:left}
-        #ai-box .ai-bub pre.ai-pre code{background:none;padding:0;color:#c9f3d9}
-        #ai-box .ai-bub a{color:#8fc7ff;text-decoration:underline}
+        #ai-box .ai-h2{font-weight:800;color:var(--gold2);font-size:14.5px;margin:8px 0 4px}
+        #ai-box .ai-h3{font-weight:700;color:var(--gold2);font-size:13.5px;margin:6px 0 3px}
+        #ai-box .ai-p{margin:3px 0}
+        #ai-box ul.ai-ls,#ai-box ol.ai-ls{margin:4px 16px 4px 0;padding:0}
+        #ai-box li{margin:2px 0}
+        #ai-box .ai-quote{border-right:3px solid var(--gold2);padding-right:8px;color:var(--dim);margin:4px 0}
+        #ai-box hr{border:none;border-top:1px dashed var(--line);margin:7px 0}
+        #ai-box table.ai-tb{border-collapse:collapse;margin:6px 0;width:100%;font-size:12.5px}
+        #ai-box .ai-tb th{background:rgba(212,175,55,.14);color:var(--gold2);font-weight:700}
+        #ai-box .ai-tb th,#ai-box .ai-tb td{border:1px solid var(--line);padding:4px 8px;text-align:right}
+        #ai-box .ai-tb tr:nth-child(2n) td{background:rgba(255,255,255,.03)}
+        #ai-box code{background:rgba(212,175,55,.12);color:#ffe9b0;border-radius:6px;padding:1px 6px;direction:ltr;unicode-bidi:embed;font-size:12.5px}
+        #ai-box pre.ai-pre{background:#0a0c14;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;overflow-x:auto;direction:ltr;text-align:left}
+        #ai-box pre.ai-pre code{background:none;padding:0;color:#c9f3d9}
+        #ai-box a{color:#8fc7ff;text-decoration:underline}
         #ai-typing .ai-dots::after{content:'…';animation:aiBlink 1.2s steps(4) infinite}
         @keyframes aiBlink{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'…'}}
         .ai-chip{flex:0 0 auto;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}
         .ai-chip:active{background:rgba(212,175,55,.18)}
+        #game-ov iframe{background:#0a0c14}
       </style>
       <div style="display:flex;align-items:center;gap:10px;padding:2px 2px 0">
-        <div style="flex:0 0 auto;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#1a2f6e,#0a0c28);border:2px solid var(--gold2);display:flex;align-items:center;justify-content:center;font-size:24px">𓂀</div>
+        <img src="img/ai_brain.webp" alt="عقلِ فرعون" style="width:52px;height:52px;border-radius:16px;border:2px solid var(--gold2);object-fit:cover;flex:0 0 auto">
         <div style="flex:1;min-width:0">
           <div style="color:var(--gold2);font-weight:800;font-size:15.5px">عقلِ فرعون <span style="font-size:11px;color:#7fe3a8">● آنلاین</span></div>
           <div class="hint" id="ai-left" style="margin-top:2px">💬 ۴۰/۴۰ پیامِ امروز · هوشِ مصنوعیِ زندهٔ معبد</div>
         </div>
       </div>
       <div id="ai-chips" style="display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding:2px 2px 4px;-webkit-overflow-scrolling:touch"></div>
-      <div id="ai-box" style="height:min(50vh,430px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);margin-top:6px"></div>
-      <div id="ai-typing" style="display:none;margin-top:8px;color:var(--dim);font-size:12.5px">𓂀 عقلِ فرعون در حالِ فکرِ عمیق است<span class="ai-dots"></span></div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <input id="ai-in" placeholder="از عقلِ فرعون بپرس…" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--txt)">
-        <button id="ai-send" class="bigbtn" style="flex:0 0 auto;padding:12px 18px">➤</button>
+      <div class="chatbox" id="ai-box" style="height:min(62vh,520px)"><div class="hint">𓂀 از عقلِ فرعون بپرس…</div></div>
+      <div class="chatrow">
+        <input class="inp" id="ai-in" maxlength="500" placeholder="از عقلِ فرعون بپرس…">
+        <button class="buy" id="ai-send" style="padding:8px 16px">ارسال</button>
       </div>
+      <div id="ai-typing" style="display:none;margin-top:8px;color:var(--dim);font-size:12.5px">𓂀 عقلِ فرعون در حالِ فکرِ عمیق است<span class="ai-dots"></span></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
 
-  <!-- ═══ پنل ادمین (فاز 4 — فقط فرعون اعظم) ═══ -->
+    <!-- ═══ V209: پنلِ ادمینِ مینی‌اپ — فقط فرعونِ اعظم ═══ -->
+  <section class="page" id="pg-admin">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:800">🗿 کنسولِ فرعونِ اعظم — فول‌دسترسی</div>
+      <div class="cats" id="ad-tabs" style="margin-top:8px">
+        <button class="cat on" data-t="user">👤 کاربران</button>
+        <button class="cat" data-t="eco">💰 اقتصاد</button>
+        <button class="cat" data-t="bridge">🌉 پل</button>
+        <button class="cat" data-t="stats">📊 آمار</button>
+      </div>
+      <div id="ad-user">
+        <input class="inp" id="ad-uid" inputmode="numeric" placeholder="آیدیِ عددیِ فرعون…">
+        <div class="acts"><button class="bigbtn" id="ad-look">🔍 دیدنِ کامل</button></div>
+        <div id="ad-ures"></div>
+        <div class="cats" id="ad-res-btns"></div>
+        <div class="cats" id="ad-flags" style="margin-top:6px"></div>
+      </div>
+      <div id="ad-eco" style="display:none">
+        <input class="inp" id="ad-item" placeholder="کلیدِ آیتم (مثل pet_dragon یا shield_golden)">
+        <input class="inp" id="ad-price" inputmode="numeric" placeholder="قیمتِ تازه (طلا)">
+        <input class="inp" id="ad-disc" inputmode="numeric" placeholder="تخفیف ٪ (۰ تا ۹۰)">
+        <div class="acts"><button class="bigbtn" id="ad-price-go">🏷 ثبتِ قیمت/تخفیف</button></div>
+        <div class="hint">قیمت‌ها بلافاصله در فروشگاهِ ربات و مینی‌اپ اعمال می‌شود.</div>
+      </div>
+      <div id="ad-bridge" style="display:none">
+        <div id="ad-bstat">…</div>
+        <div class="cats">
+          <button class="cat" id="ad-bclear">🧹 پاکسازیِ کاملِ پل</button>
+          <button class="cat" id="ad-btoll">⚖️ عوارضِ صفر</button>
+        </div>
+        <input class="inp" id="ad-san" inputmode="numeric" placeholder="آیدی برای تحریم/آزادسازی">
+        <div class="cats">
+          <button class="cat" id="ad-san-on">🚫 تحریم</button>
+          <button class="cat" id="ad-san-off">🕊 آزاد</button>
+        </div>
+      </div>
+      <div id="ad-stats" style="display:none">…</div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+<!-- ═══ پنل ادمین (فاز 4 — فقط فرعون اعظم) ═══ -->
   <section class="page" id="pg-admin">
     <div class="panel">
       <video class="pimg vst" src="img/st_admin.webm" autoplay loop muted playsinline preload="metadata" alt="پنل ادمین"></video>
@@ -1798,6 +1835,7 @@ body{padding-top:26px}
   // ───── ساختمان فرعونی (آینهٔ دقیق «ساختمان» ربات — با انیمیشن برداشت) ─────
   var ESTATE=null;
   function loadEstate(force){
+    try { loadGarden(); } catch (e) {}
     if(ESTATE && !force){ renderEstate(); return; }
     $('g-list').innerHTML='<div class="hint">در حال بیدار کردن ساختمان‌ها…</div>';
     api('/api/estate', function(j){
@@ -2258,16 +2296,7 @@ body{padding-top:26px}
       else toast('❌ درمان نشد');
     }, {id: parseInt(id, 10)});
   };
-  window.__mdMut = function(gk) {
-    api('/api/genome_mutate', function(j) {
-      haptic('heavy');
-      if (j && j.ok) {
-        toast('🧬 ژنِ تازه: ' + fmt(j.v) + '/۹۵ — ' + j.grade);
-        loadMedical();
-      } else if (j && j.error === 'poor') toast('🪙 جهش = ۵۰٫۰۰۰ طلا — کافی نیست');
-      else toast('❌ جهش نشد');
-    }, {gene: gk});
-  };
+  
   function loadMedical() {
     api('/api/medical', function(j1) {
       api('/api/genome', function(j2) {
@@ -2295,7 +2324,7 @@ body{padding-top:26px}
           gh += '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0">'
             + '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;color:var(--gold2)">' + esc(x.name) + '</b>'
             + '<span style="font-size:12px;color:var(--dim)">' + esc(x.grade) + '</span>'
-            + '<button onclick="__mdMut(\'' + k + '\')" style="background:#2b5c3d;color:#bdf3d2;border:1px solid #2b5c3d;border-radius:8px;padding:4px 10px;font-size:12px">🔁 جهش</button></div>'
+            + '</div>'
             + '<div style="height:8px;background:rgba(255,255,255,.08);border-radius:99px;margin-top:6px;overflow:hidden"><div style="height:100%;width:' + v + '%;background:linear-gradient(90deg,var(--gold3),var(--gold))"></div></div>'
             + '<div style="font-size:11.5px;color:var(--dim);margin-top:4px">' + fmt(v) + '/۹۵ · ' + esc(x.target) + ' — ' + esc(x.effect) + '</div></div>';
         });
@@ -2372,13 +2401,23 @@ var AI_PRESETS = [
   {t:'🏹 گزارشِ امپراتوری',   p:'گزارشِ کامل و ساختارمندِ امپراتوریِ من را بده: جدولِ منابع، جدولِ ساختمان‌ها با نرخِ تولید، و سه توصیهٔ عملیِ همین امروز.'},
   {t:'💰 پولِ سریع',          p:'بهترین نقشهٔ پولِ سریع برای سطحِ من چیه؟ با جدولِ مقایسهٔ راه‌های درآمد و عددِ دقیق، و قدمِ بعدیِ همین الان.'},
   {t:'⚔️ استراتژیِ جنگ',      p:'استراتژیِ کاملِ جنگِ نقشه برای سطحِ من — کی حمله کنم، چه لشکری، و ریسکِ شکست چقدره؟ ساختارمند و با جدول.'},
-  {t:'🧬 تحلیلِ ژن‌ها',        p:'ژن‌های من را تحلیل کن: کدام‌ها قوی‌اند، کدام ضعیف، و کدام را اول جهش بدهم که بیشترین اثر عملی را بگیرم؟'},
+  {t:'🧬 تحلیلِ ژن‌ها',        p:'ژن‌های من را تحلیل کن: کدام‌ها قوی‌اند و کدام ضعیف؟ با جدول و توصیهٔ عملیِ بهبود.'},
   {t:'🏗 ارتقای ساختمان',     p:'کدام ساختمان را اول ارتقا بدهم؟ با جدولِ مقایسهٔ نرخِ تولیدِ فعلی و بعد از ارتقا و زمانِ بازگشتِ سرمایه.'},
   {t:'⚖️ سقف‌ها و بیت‌المال', p:'قانونِ سقفِ منابع و بیت‌المال را کامل توضیح بده و بگو الان خزانه‌ی من چقدر به سقف نزدیکه و چی کار کنم.'},
   {t:'🏦 بانک یا فروشگاه؟',   p:'پولم را کجا بگذارم؟ بانک، صرافی یا فروشگاه — با جدولِ مقایسه برای وضعیتِ فعلیِ من.'},
   {t:'🩺 تحلیلِ سلامتی',      p:'وضعیتِ سلامتیِ من را تحلیل کن: بیماری‌های فعال، ریسک‌ها، هزینهٔ درمان و پیشگیریِ دقیق.'},
   {t:'🌍 رویدادِ نیل',        p:'رویدادِ نیل فرعون را کامل توضیح بده: همهٔ تخفیف‌ها، هدیه‌ها و بهترین روشِ استفاده ازش برای من.'},
-  {t:'🗿 قصهٔ حماسی',         p:'یک قصهٔ حماسیِ فرعونیِ کوتاه اما باشکوه از امپراتوریِ من بنویس — با اسمِ من، سطحِ من و خزانه‌ام.'}
+  {t:'🗿 قصهٔ حماسی',         p:'یک قصهٔ حماسیِ فرعونیِ کوتاه اما باشکوه از امپراتوریِ من بنویس — با اسمِ من، سطحِ من و خزانه‌ام.'},
+  {t:'🌑 آخرِ زمان‌ها',       p:'آخرِ زمان‌های فرعونی: فرض کن همهٔ سقف‌ها بشکنند، نیل خشک شود و ستاره‌ها بر زمین افتند — سناریوی بقای امپراتوریِ من را با جدولِ مراحل بساز.'},
+  {t:'🐉 لشکرِ اساطیر',       p:'لشکرِ اسطوره‌ایِ من را طراحی کن: اگر بتوانی از موجوداتِ افسانه‌ایِ مصرِ باستان سه موجود برایم انتخاب کنی، کدام‌ها و با چه توانِ جنگی؟ جدولِ قدرت بده.'},
+  {t:'🔮 پیشگوییِ نیل',       p:'به‌عنوان پیشگویِ اعظمِ معبد، هفتهٔ آیندهٔ امپراتوریِ من را پیشگویی کن: طلا، جنگ، عشق و یک فالِ بد — با لحنِ رمزآلود و جدول.'},
+  {t:'⚡ ابرقدرتِ فرعونی',    p:'کدام ابرقدرتِ فرعونی به شخصیتِ بازیِ من می‌خورد؟ سه گزینه با جدولِ قدرت و دلیلِ دقیق بر اساس آمارِ من.'},
+  {t:'🏛 معبدِ آینده',        p:'معبدِ من را در سالِ ۳۰۰۰ تصور کن: تکنولوژی، معماری، نگهبانانِ مکانیکی — توصیفِ سینمایی و ساختارمند.'},
+  {t:'🎭 گفتگو با آنوبیس',    p:'یک گفتگوی فرعونیِ کوتاه بین من و آنوبیس دربارهٔ دزدی‌ها، جریمه‌ها و سرنوشتم بنویس — دیالوگِ باشکوه.'},
+  {t:'🌊 طوفانِ صحرا',        p:'طوفانِ شن به کلِ نقشه آمده! راهنمای بقا: با منابع، سپرها و لشکرم دقیقاً چه کنم؟ چک‌لیستِ قدم‌به‌قدم بده.'},
+  {t:'♟ شطرنجِ فرعون',       p:'امپراتوریِ من را مثل یک بازیِ شطرنج تحلیل کن: مهره‌هایم، حریف‌ها، و مات در چند حرکت؟ با نمودارِ جدولی.'},
+  {t:'🌟 سنگ‌نوشتهٔ میراث',   p:'سنگ‌نوشتهٔ جاودانهٔ من را بنویس: کارنامهٔ واقعیِ من تا امروز با اعداد، یک لعنِ فرعونی و یک ستایشِ باشکوه.'},
+  {t:'🚀 فرعونِ کیهانی',      p:'اگر امپراتوریِ من به فضا برود: سفینهٔ هرم‌شکل، کهکشانِ نیل، کاشتِ گندمِ مریخی — طرحِ جامعِ کیهانی با جدول بده!'}
 ];
 
 // ═══ رندرِ مارک‌داونِ کامل (امن — همه‌چیز اول escape می‌شود) ═══
@@ -2453,14 +2492,14 @@ function aiCounter() {
 function aiPush(who, inner) {
   var box = document.getElementById('ai-box');
   if (!box) return;
-  var row = document.createElement('div');
-  row.className = 'ai-row ' + (who === 'me' ? 'ai-me' : 'ai-bot');
-  if (who === 'me') {
-    row.innerHTML = '<div class="ai-bub">' + inner + '</div>';
-  } else {
-    row.innerHTML = '<div class="ai-av">𓂀</div><div class="ai-bub">' + inner + '</div>';
-  }
-  box.appendChild(row);
+  var d = document.createElement('div');
+  d.className = 'cmsg' + (who === 'me' ? ' me' : '');
+  var t = '';
+  try { t = new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}); } catch (e) {}
+  d.innerHTML = (who === 'me'
+    ? '<div class="cu">👑 من <small>' + t + '</small></div>' + inner
+    : '<div class="cu">𓂀 عقلِ فرعون <small>' + t + '</small></div>' + inner);
+  box.appendChild(d);
   box.scrollTop = box.scrollHeight;
 }
 function aiTyping(on) {
@@ -2533,7 +2572,8 @@ function aiSend(txt) {
     var b = ev.target.closest('.card'); if(b){
       haptic('medium');
       var act = b.getAttribute('data-act');
-      if(act==='ai'){ go('pg-ai'); aiGreet(); return; }  // V207
+      if(act==='ai'){ go('pg-ai'); aiGreet(); return; }
+          if(act==='admin'){ go('pg-admin'); loadAdmin(); return; }  // V207
       if(act==='shop'){ go('pg-shop'); loadShop(false); return; }
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
       if(act==='battle'){ go('pg-battle'); renderBattleTop(); refreshInsurance(); return; }
@@ -2842,7 +2882,25 @@ function aiSend(txt) {
   // ───── نقشهٔ امپراتوری (V181 تک‌دنیایی) ─────
   function renderGamesStats(){
     var prof=window.PH_PROF||{}; var s=prof.sands||{};
-    var el=$('gm-sands-stats');
+function openGame(which) {
+  try { sessionStorage.setItem('ph_init', (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || ''); } catch (e) {}
+  var ov = document.getElementById('game-ov'), fr = document.getElementById('game-fr'), tl = document.getElementById('game-ttl');
+  fr.src = API_BASE + (which === 'sands' ? '/game_sands.html' : '/game_m.html');
+  tl.textContent = which === 'sands' ? '🏜️ شن‌های فرعون' : '🗿 امپراتوری فرعون M';
+  ov.style.display = 'flex';
+  haptic('light');
+}
+window.__gmClose = function() {
+  var ov = document.getElementById('game-ov'), fr = document.getElementById('game-fr');
+  fr.src = 'about:blank';
+  ov.style.display = 'none';
+};
+(function() {
+  var b1 = document.getElementById('gm-sands'), b2 = document.getElementById('gm-m1');
+  if (b1) b1.addEventListener('click', function() { openGame('sands'); });
+  if (b2) b2.addEventListener('click', function() { openGame('m'); });
+})();
+    var el = $('gm-sands-stats');
     if(el && (s.plays>0)){
       el.innerHTML='<div class="fbox">🏜️ رکورد انبار بازی تو: <b>'+fmt(s.best_bank)+'</b> · '+fmt(s.plays)+' نشست بازی — سکه‌ها را از «صرافی» معبد به طلای واقعی تبدیل کن! 😎</div>';
     }
@@ -3061,6 +3119,7 @@ function aiSend(txt) {
   try{ if(tg && tg.initData) sessionStorage.setItem('ph_init', tg.initData); }catch(e0){}
   api('/api/validate', function(j){
     setConn(true,'اتصال امن تأیید شد ✅');
+    window.__MYID = (j && j.user && j.user.id) || 0;
     api('/api/profile', function(p){
       var prof = (p && p.profile) || {};
       var m = prof.mortal||{};
@@ -3138,7 +3197,163 @@ function aiSend(txt) {
       battle:Math.min(3600,Math.max(120,bs)) };
   }
 
+
+  // ═════════ V209 (فرمان مالک): پلِ نیل + باغ + کنسولِ ادمین ═════════
+  function loadBridge() {
+    var box = document.getElementById('mapBridge');
+    if (!box) return;
+    api('/api/bridge', function(j) {
+      if (!j || !j.ok) { box.innerHTML = '<div class="hint">🌉 پل در دسترس نیست.</div>'; return; }
+      window.__BRIDGE_CTRL = j.controller ? { me: j.controller === (window.__MYID || 0),
+        name: (j.names && j.names[j.controller]) || 'فرعون' } : null;
+      var cn = j.controller ? ((j.names && j.names[j.controller]) || 'فرعون') : 'آزاد — بدونِ کنترل';
+      var h = '<div class="panel" style="margin-top:0;padding:10px 12px">'
+        + '<div style="color:var(--gold2);font-weight:800">🌉 پلِ نیل — کنترل: ' + esc(cn) + '</div>';
+      if (j.controller && j.toll_pct > 0) h += '<div class="hint">⚖️ عوارضِ عبور: ' + fmt(j.toll_pct) + '٪ (از غنیمتِ حمله‌ها)</div>';
+      if (j.controller && (j.sanctions || []).length) {
+        h += '<div class="hint">🚫 تحریم‌شده‌ها: ' + j.sanctions.map(function(s) { return esc((j.names && j.names[s]) || s); }).join(' · ') + '</div>';
+      }
+      (j.armies || []).forEach(function(a) {
+        var nm = (j.names && j.names[a.user_id]) || a.user_id;
+        var mins = 0;
+        try { mins = Math.max(0, 5 - Math.floor((Date.now() - new Date(a.at).getTime()) / 60000)); } catch (e) {}
+        h += '<div class="fbox">🛡 ' + esc(nm) + ' — قدرت: <b>' + fmt(a.power) + '</b>'
+          + (mins > 0 ? ' · ⏳ ' + mins + ' دقیقه تا استقرار' : ' · ✅ مستقر') + '</div>';
+      });
+      if (!(j.armies || []).length) h += '<div class="hint">پل بی‌مدافع است — اولین فاتح، فرمانروای نیل می‌شود!</div>';
+      var mine = j.my;
+      if (mine) {
+        h += '<div class="hint">لشکرِ تو روی پل مستقر است — قدرت: ' + fmt(mine.power) + '</div>';
+      } else {
+        h += '<div class="hint">هزینهٔ فتح: ۵٫۰۰۰ 🐘 + ۲۵٫۰۰۰ ⚔️ + ۵۰٫۰۰۰ 🐺 + ۷۵٫۰۰۰ 📿 (بعد از ۵ دقیقه استقرار، پل مالِ توست)</div>'
+          + '<div class="acts"><button class="bigbtn" id="br-go">🌉 فتحِ پل با لشکرِ کامل</button></div>';
+      }
+      if (j.controller === (window.__MYID || 0)) {
+        h += '<div class="wt"><span>👑 فرمانرواییِ پل</span><span class="fl"></span></div>'
+          + '<div class="cats"><input class="inp" id="br-toll" inputmode="numeric" placeholder="عوارض ٪ (۰-۱۰)" style="max-width:130px">'
+          + '<button class="cat" id="br-toll-go">⚖️ ثبتِ عوارض</button></div>'
+          + '<input class="inp" id="br-san" inputmode="numeric" placeholder="آیدیِ تحریم/آزادی">'
+          + '<div class="cats"><button class="cat" id="br-san-on">🚫 تحریم</button><button class="cat" id="br-san-off">🕊 آزاد</button></div>';
+      }
+      h += '</div>';
+      box.innerHTML = h;
+      var go = document.getElementById('br-go');
+      if (go) go.addEventListener('click', function() {
+        haptic('medium');
+        api('/api/bridge_send', function(r) {
+          if (r && r.ok) { toast(r.msg || 'انجام شد'); loadBridge(); }
+          else if (r && r.error === 'not_enough') toast('🚫 لشکرِ کافی نداری: ' + r.unit + ' لازم=' + fmt(r.need) + ' داری=' + fmt(r.have));
+          else toast('❌ نشد');
+        }, {}, function() { toast('📡 اتصال قطع'); });
+      });
+      var tg = document.getElementById('br-toll-go');
+      if (tg) tg.addEventListener('click', function() {
+        var v = parseFloat((document.getElementById('br-toll').value || '0').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }));
+        api('/api/bridge_toll', function(r) { toast(r && r.ok ? '⚖️ عوارض: ' + r.toll_pct + '٪' : '❌ نشد'); if (r && r.ok) loadBridge(); }, { pct: v || 0 });
+      });
+      ['br-san-on', 'br-san-off'].forEach(function(id, ix) {
+        var btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', function() {
+          var t = parseInt((document.getElementById('br-san').value || '').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }), 10);
+          if (!t) return toast('آیدی؟');
+          api('/api/bridge_sanction', function(r) { toast(r && r.ok ? '✅ ثبت شد' : '❌ نشد'); if (r && r.ok) loadBridge(); }, { target: t, on: ix === 0 });
+        });
+      });
+    });
+  }
+  function loadGarden() {
+    var box = document.getElementById('gw-box');
+    if (!box) return;
+    api('/api/garden', function(j) {
+      if (!j || !j.ok) { box.innerHTML = '<div class="hint">🌿 باغ هنوز کاشته نشده — با /garden در ربات شروع کن!</div>'; return; }
+      var icons = {};
+      (j.products || []).forEach(function(x) { icons[x.k] = x.icon; });
+      var h = '<div class="cats">';
+      Object.keys(j.plot_list || {}).forEach(function(i) {
+        var v = j.plot_list[i];
+        if (!v) { h += '<button class="cat">🕳 کرتِ ' + fmt(i) + ' — خالی</button>'; return; }
+        if (v.sick) { h += '<button class="cat">☣️ کرتِ ' + fmt(i) + ' — آفت‌زده!</button>'; return; }
+        var ready = false;
+        try { ready = v.ready_at && (new Date(v.ready_at).getTime() <= Date.now()); } catch (e) {}
+        h += '<button class="cat">' + (icons[v.product] || '🌱') + ' کرتِ ' + fmt(i) + (ready ? ' — ✅ آمادِ برداشت' : ' — ⏳ در حالِ رشد') + '</button>';
+      });
+      h += '</div>';
+      var sd = [];
+      Object.keys(j.seeds || {}).forEach(function(k) { if (j.seeds[k] > 0) sd.push((icons[k] || '🌱') + ' تخم: ' + fmt(j.seeds[k])); });
+      if (sd.length) h += '<div class="hint">🌾 ' + sd.join(' · ') + '</div>';
+      h += '<div class="hint">✅ آماده: ' + fmt(j.ready) + ' · ⏳ در حالِ رشد: ' + fmt(j.growing) + ' · ☣️ آفت: ' + fmt(j.sick) + ' — کاشت/برداشت/سم‌پاشی از ربات: <b>/garden</b></div>';
+      box.innerHTML = h;
+    });
+  }
+  function loadAdmin() {
+    var isAd = (window.__MYID || 0) === 8221980557;
+    if (!isAd) { toast('🗿 فقط فرعونِ اعظم'); return; }
+    api('/api/admin_stats', function(j) {
+      if (!(j && j.ok)) return;
+      var st = document.getElementById('ad-stats');
+      st.innerHTML = '<div class="fbox">👥 فرعون‌ها: <b>' + fmt(j.users) + '</b> · 🪙 طلاِ کل: <b>' + fmt(j.gold_sum) + '</b></div>'
+        + '<div class="fbox">🌾 گندمِ کل: <b>' + fmt(j.wheat_sum) + '</b> · 🐾 حیوانات: <b>' + fmt(j.pets) + '</b> · 💍 ازدواج‌ها: <b>' + fmt(j.marriages) + '</b></div>'
+        + '<div class="fbox">🌉 پل: کنترل=' + (j.bridge.controller || '—') + ' · لشکرها=' + fmt(j.bridge.armies) + ' · عوارض=' + j.bridge.toll + '٪ · تحریم=' + fmt(j.bridge.sanctions) + '</div>';
+      var bs = document.getElementById('ad-bstat');
+      bs.innerHTML = '<div class="fbox">🌉 کنترل: <b>' + (j.bridge.controller || 'آزاد') + '</b> · عوارض: <b>' + j.bridge.toll + '٪</b> · تحریم: <b>' + fmt(j.bridge.sanctions) + '</b></div>';
+    });
+  }
+  (function() {
+    var tabs = document.getElementById('ad-tabs');
+    if (!tabs) return;
+    tabs.addEventListener('click', function(e) {
+      var b = e.target.closest('.cat'); if (!b) return;
+      ['user', 'eco', 'bridge', 'stats'].forEach(function(t) {
+        document.getElementById('ad-' + (t === 'user' ? 'user' : t)).style.display = (b.dataset.t === t) ? 'block' : 'none';
+      });
+      tabs.querySelectorAll('.cat').forEach(function(x) { x.classList.toggle('on', x === b); });
+      if (b.dataset.t === 'stats' || b.dataset.t === 'bridge') loadAdmin();
+    });
+    var look = document.getElementById('ad-look');
+    if (look) look.addEventListener('click', function() {
+      var t = parseInt((document.getElementById('ad-uid').value || '').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }), 10);
+      if (!t) return toast('آیدی؟');
+      api('/api/admin_user', function(j) {
+        if (!(j && j.ok)) return toast('فرعونی با این آیدی نیست');
+        var u = j.user;
+        document.getElementById('ad-ures').innerHTML = '<div class="fbox">👤 <b>' + esc(u.first_name || '') + '</b> (' + u.user_id + ') · L' + fmt(u.player_level) + ' · 🪙' + fmt(u.gold) + ' · 🪨' + fmt(u.stone) + ' · 🌾' + fmt(u.wheat) + ' · 🪵' + fmt(u.wood) + ' · ⭐' + fmt(u.credit) + '</div>';
+        var rb = document.getElementById('ad-res-btns');
+        rb.innerHTML = '';
+        ['gold', 'stone', 'wheat', 'wood', 'credit'].forEach(function(r) {
+          var b = document.createElement('button');
+          b.className = 'cat'; b.textContent = '+۱۰۰K ' + r;
+          b.addEventListener('click', function() { api('/api/admin_setres', function(x) { toast(x && x.ok ? '✅ ' + r : '❌'); }, { target: u.user_id, res: r, amount: 100000, mode: 'add' }); });
+          rb.appendChild(b);
+        });
+        var fb = document.getElementById('ad-flags');
+        fb.innerHTML = '';
+        [['is_jailed', '⛓ زندان'], ['is_frozen', '🧊 فریز'], ['is_blocked', '🚫 بلاک']].forEach(function(f, ix) {
+          ['off', 'on'].forEach(function(sw, iy) {
+            var b = document.createElement('button');
+            b.className = 'cat';
+            b.textContent = f[1] + (iy ? ' ✋' : ' 🕊');
+            b.addEventListener('click', function() { api('/api/admin_flag', function(x) { toast(x && x.ok ? '✅' : '❌'); }, { target: u.user_id, flag: f[0], on: iy === 1 }); });
+            fb.appendChild(b);
+          });
+        });
+      }, { target: t });
+    });
+    var pg = document.getElementById('ad-price-go');
+    if (pg) pg.addEventListener('click', function() {
+      var it = document.getElementById('ad-item').value.trim();
+      var pr = parseInt((document.getElementById('ad-price').value || '').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }), 10);
+      var di = parseInt((document.getElementById('ad-disc').value || '0').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }), 10) || 0;
+      if (!it || !pr) return toast('آیتم و قیمت؟');
+      api('/api/admin_price', function(r) { toast(r && r.ok ? '🏷 ثبت شد' : '❌ نشد'); }, { item: it, price: pr, discount: di });
+    });
+    var bc = document.getElementById('ad-bclear');
+    if (bc) bc.addEventListener('click', function() { api('/api/admin_bridge_force', function(r) { toast(r && r.ok ? '🧹 پل پاک شد' : '❌'); loadAdmin(); }, { action: 'clear' }); });
+    var bt = document.getElementById('ad-btoll');
+    if (bt) bt.addEventListener('click', function() { api('/api/bridge_toll', function(r) { toast(r && r.ok ? '⚖️ صفر شد' : '❌'); loadAdmin(); }, { pct: 0 }); });
+  })();
+
   function loadMap(){
+    try { loadBridge(); } catch (e) {}
     _warProtect();
     api('/api/map', function(j){
       try{
@@ -3189,31 +3404,63 @@ function aiSend(txt) {
     ctx.fillStyle=MAP3._vg; ctx.fillRect(0,0,W,H);
   }
 
-  // مسیر منحنی فرعونی — هیچ‌وقت از داخل قصرها رد نمی‌شود
-  function _curveP(a, b, t){
-    var dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1;
-    var sgn=(((a.uid||0)+(b.uid||0))%2)?1:-1;
-    var cx=(a.x+b.x)/2 - (dy/L)*L*0.22*sgn;
-    var cy=(a.y+b.y)/2 + (dx/L)*L*0.22*sgn;
-    var u=1-t;
-    return { x: u*u*a.x + 2*u*t*cx + t*t*b.x,
-             y: u*u*a.y + 2*u*t*cy + t*t*b.y,
-             cx:cx, cy:cy };
-  }
-  function _drawCurve(ctx, a, b, style){
-    var mid=_curveP(a,b,0.5);
-    try{  // V207 (فرمان مالک): قوسِ مسیر از قلعه‌ها دور می‌شود — دیگر از هیچ قلعه‌ای رد نمی‌شود
-      var _cs=(MAPD&&MAPD.castles)||[];
-      for(var _i=0;_i<_cs.length;_i++){
-        var _c=_cs[_i];
-        var _dx=mid.cx-_c.x, _dy=mid.cy-_c.y, _dd=Math.sqrt(_dx*_dx+_dy*_dy);
-        if(_dd<52 && _dd>0.5){ mid.cx=_c.x+_dx/_dd*52; mid.cy=_c.y+_dy/_dd*52; }
+  // V209 (فرمان مالک): مسیرِ واقعی — خط راست/کجِ چندقطعه‌ای که از کنارِ قلعه‌ها می‌گذرد
+  // و همیشه از 🌉 پلِ نیل عبور می‌کند؛ مثل جاده‌های دنیای واقعی در هر نقطه می‌تواند بپیچد.
+  function _routePtsW(a, b) {
+    var cs = (MAPD && MAPD.castles) || [];
+    var z = MAP3.zoom || 1, ox = MAP3.ox || 0, oy = MAP3.oy || 0;
+    var css = cs.map(function (cc) { return { x: cc.x * z + ox, y: cc.y * z + oy }; });
+    var pts = [{ x: a.x, y: a.y }];
+    var way = [];
+    if (window.__BRIDGE) way.push({ x: window.__BRIDGE.sx, y: window.__BRIDGE.sy });
+    way.push({ x: b.x, y: b.y });
+    var prev = pts[0];
+    for (var w = 0; w < way.length; w++) {
+      var tgt = way[w];
+      for (var k = 0; k < 4; k++) {
+        var blocker = null, bd = 0, bx = 0, by = 0;
+        for (var i = 0; i < css.length; i++) {
+          var cc = css[i];
+          var dx = tgt.x - prev.x, dy = tgt.y - prev.y, L2 = dx * dx + dy * dy || 1;
+          var t = ((cc.x - prev.x) * dx + (cc.y - prev.y) * dy) / L2;
+          if (t <= 0.03 || t >= 0.97) continue;
+          var cxp = prev.x + dx * t, cyp = prev.y + dy * t;
+          var dd = Math.hypot(cc.x - cxp, cc.y - cyp);
+          if (dd < 62 && (!blocker || dd < bd)) { blocker = cc; bd = dd; bx = cxp; by = cyp; }
+        }
+        if (!blocker) break;
+        var dx2 = tgt.x - prev.x, dy2 = tgt.y - prev.y, L = Math.hypot(dx2, dy2) || 1;
+        var ddx = blocker.x - bx, ddy = blocker.y - by, dd2 = Math.hypot(ddx, ddy) || 1;
+        var sgn = ((ddx * dy2 - ddy * dx2) >= 0) ? 1 : -1;
+        var off = (62 - bd) + 36;
+        var wpt = { x: bx + (-dy2 / L) * sgn * off, y: by + (dx2 / L) * sgn * off };
+        pts.push(wpt); prev = wpt;
       }
-    }catch(e){}
-    ctx.strokeStyle=style; ctx.lineWidth=3.5; ctx.beginPath();
-    ctx.moveTo(a.x,a.y); ctx.quadraticCurveTo(mid.cx,mid.cy,b.x,b.y); ctx.stroke();
+      pts.push({ x: tgt.x, y: tgt.y }); prev = pts[pts.length - 1];
+    }
+    return pts;
   }
-
+  function _curveP(a, b, t) {
+    var pts = _routePtsW(a, b);
+    var L = 0, segs = [];
+    for (var i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y); segs.push(d); L += d; }
+    var want = L * t, acc = 0;
+    for (var i2 = 1; i2 < pts.length; i2++) {
+      if (acc + segs[i2-1] >= want) {
+        var f = (want - acc) / (segs[i2-1] || 1);
+        return { x: pts[i2-1].x + (pts[i2].x - pts[i2-1].x) * f, y: pts[i2-1].y + (pts[i2].y - pts[i2-1].y) * f };
+      }
+      acc += segs[i2-1];
+    }
+    return pts[pts.length - 1];
+  }
+  function _drawCurve(ctx, a, b, style) {
+    var pts = _routePtsW(a, b);
+    ctx.strokeStyle = style; ctx.lineWidth = 3.5; ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
   function _warPhaseOf(a){
     var now=Date.now();
     function t(x){ if(!x) return null; return new Date(x).getTime(); }
@@ -3246,6 +3493,34 @@ function aiSend(txt) {
     var ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
     ctx.save(); ctx.clearRect(0,0,W,H);
     _egyptScene(ctx,W,H);
+    // ═══ V209: 🌊 رودِ نیل + 🌉 پلِ کنترلی (فرمان مالک) ═══
+    if (MAPD && MAPD.castles && MAPD.castles.length) {
+      var _sx=0, _sy=0, _ymin=1e9, _ymax=-1e9;
+      MAPD.castles.forEach(function(cc){ _sx+=cc.x; _sy+=cc.y; _ymin=Math.min(_ymin,cc.y); _ymax=Math.max(_ymax,cc.y); });
+      var bx=_sx/MAPD.castles.length, by=_sy/MAPD.castles.length;
+      window.__BRIDGE={x:bx, y:by, sx:bx*cs+ox, sy:by*cs+oy};
+      var top=py(_ymin-130), bot=py(_ymax+130), bxp=px(bx), byp=py(by);
+      ctx.save();
+      ctx.strokeStyle='rgba(26,110,150,.72)'; ctx.lineWidth=30; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(bxp-90, top);
+      ctx.quadraticCurveTo(bxp-180, (top+byp)/2, bxp, byp);
+      ctx.quadraticCurveTo(bxp+180, (byp+bot)/2, bxp+50, bot);
+      ctx.stroke();
+      ctx.strokeStyle='rgba(96,196,235,.45)'; ctx.lineWidth=8; ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(bxp, byp);
+      ctx.fillStyle='#6b4a1f'; ctx.fillRect(-38,-17,76,34);
+      ctx.strokeStyle='#8a6226'; ctx.lineWidth=2;
+      for(var pk=-30;pk<=30;pk+=8){ ctx.beginPath(); ctx.moveTo(pk,-17); ctx.lineTo(pk,17); ctx.stroke(); }
+      var bc=window.__BRIDGE_CTRL;
+      ctx.fillStyle= bc ? (bc.me ? '#2b8a3e' : '#c0392b') : '#8a8a8a';
+      ctx.beginPath(); ctx.arc(0,-27,7,0,7); ctx.fill();
+      ctx.fillStyle='rgba(255,240,200,.95)'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🌉 پلِ نیل', 0, 34);
+      if (bc && bc.name) { ctx.fillText('👑 ' + bc.name, 0, 48); }
+      ctx.restore();
+    }
     var me=null, pts={};
     MAPD.castles.forEach(function(c){ pts[c.uid]=c; if(c.me) me=c; });
     var cs=MAP3.zoom, ox=MAP3.ox, oy=MAP3.oy;
@@ -3910,6 +4185,7 @@ function aiSend(txt) {
         mh.dataset.v206 = '1';
         mh.innerHTML = _hubCard('pg-wallet', 'img/exch.webp', '👛 کیف پول', 'خزانهٔ شخصیِ تو', 'باز ✅')
           + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'عقلِ فرعون — ۴۰ پیام/روز', 'زنده 🧠')
+          + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
           + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
@@ -4117,6 +4393,14 @@ function aiSend(txt) {
   if(_pn) _pn.addEventListener('click', openNat);
 })();
 </script>
+
+<div id="game-ov" style="display:none;position:fixed;inset:0;background:#000;z-index:9999;flex-direction:column">
+  <div style="display:flex;gap:8px;align-items:center;padding:8px 10px;background:#120a1e;border-bottom:1px solid rgba(255,215,122,.3)">
+    <b style="color:var(--gold2);flex:1" id="game-ttl">🎮 بازی فرعونی</b>
+    <button onclick="__gmClose()" style="background:#3a1e1e;color:#ffb3b3;border:1px solid #ff8080;border-radius:10px;padding:6px 14px;font-weight:800">✕ خروج</button>
+  </div>
+  <iframe id="game-fr" style="flex:1;border:none;width:100%" allow="autoplay; fullscreen"></iframe>
+</div>
 </body>
 </html>
 
