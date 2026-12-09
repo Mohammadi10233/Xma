@@ -3039,7 +3039,11 @@ def admin_stats():
     con = _db_rw()
     try:
         cur = con.cursor()
-        q = lambda s: cur.execute(s).fetchone()[0]
+        def q(s, dv=0):
+            try:
+                return cur.execute(s).fetchone()[0]
+            except Exception:
+                return dv
         st = _bridge_resolve(cur)
         con.commit()
         return {"ok": True, "users": q("SELECT COUNT(*) FROM users"),
