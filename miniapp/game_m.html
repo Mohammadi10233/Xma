@@ -232,7 +232,7 @@ function gmSync(force){
   if(!force && now-_gmLastUp<25000) return;
   _gmLastUp=now;
   try{
-    var IN=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)||"";
+    var IN=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)||(function(){try{return sessionStorage.getItem('ph_init')||''}catch(e){return ''}})();
     if(!IN) return;
     fetch("/api/gm_save",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({initData:IN,bank:Math.floor(save.bank||0),diamonds:Math.floor(save.diamonds||0)})}).catch(function(){});
