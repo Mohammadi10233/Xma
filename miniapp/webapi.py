@@ -1458,8 +1458,16 @@ def steal_do(uid: int, hidden_id):
             b = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
             return {"ok": True, "won": True, "victim": (v["first_name"] or "قربانی")[:24],
                     "stolen": stolen, "balances": {"gold": b["gold"]}}
-        cur.execute("UPDATE users SET gold=MAX(0, gold-?), credit=MAX(0, credit-?), last_steal=?"
-                    " WHERE user_id=?", (STEAL_FAIL_GOLD, STEAL_FAIL_CRED, now_iso, int(uid)))
+        # V209 (فرمان مالک): جریمهٔ دزدیِ ناموفق = ۵ تا ۱۵٪ از کلِ اموالِ دزد → قربانی
+        t2 = cur.execute("SELECT gold, stone, wheat, wood, credit FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        pct = random.uniform(0.05, 0.15)
+        take = {k: int((t2[k] or 0) * pct) for k in ("gold", "stone", "wheat", "wood", "credit")}
+        cur.execute("UPDATE users SET gold=MAX(0, gold-?), stone=MAX(0, stone-?), wheat=MAX(0, wheat-?),"
+                    " wood=MAX(0, wood-?), credit=MAX(0, credit-?), last_steal=? WHERE user_id=?",
+                    (take["gold"], take["stone"], take["wheat"], take["wood"], take["credit"], now_iso, int(uid)))
+        cur.execute("UPDATE users SET gold=gold+?, stone=stone+?, wheat=wheat+?, wood=wood+?, credit=credit+?"
+                    " WHERE user_id=?",
+                    (take["gold"], take["stone"], take["wheat"], take["wood"], take["credit"], v["user_id"]))
         con.commit()
         b = cur.execute("SELECT gold, credit FROM users WHERE user_id=?", (int(uid),)).fetchone()
         return {"ok": True, "won": False, "victim": (v["first_name"] or "قربانی")[:24],
@@ -1919,16 +1927,55 @@ class Handler(BaseHTTPRequestHandler):
         # ═══ V207: ژنتیک + درمان + هوش مصنوعی ═══
         if path == "/api/genome":
             return self._json(genome_of(uid))
-        if path == "/api/genome_mutate":
-            gk = data.get("gene")
-            if not isinstance(gk, str):
-                return self._json({"ok": False, "error": "bad_request"}, 400)
-            return self._json(genome_mutate(uid, gk))
         if path == "/api/med_treat":
             did = data.get("id")
             if not isinstance(did, int):
                 return self._json({"ok": False, "error": "bad_request"}, 400)
             return self._json(med_treat(uid, did))
+        # ═══ V209 (فرمان مالک): باغ + پلِ نیل + ادمینِ مینی‌اپ ═══
+        if path == "/api/garden":
+            return self._json(garden_of(uid))
+        if path == "/api/bridge":
+            return self._json(bridge_of(uid))
+        if path == "/api/bridge_send":
+            return self._json(bridge_send(uid))
+        if path == "/api/bridge_toll":
+            if not _admin_guard(uid):
+                return self._json({"ok": False, "error": "forbidden"}, 403)
+            return self._json(bridge_toll(uid, data.get("pct", 0)))
+        if path == "/api/bridge_sanction":
+            if not _admin_guard(uid):
+                return self._json({"ok": False, "error": "forbidden"}, 403)
+            t = data.get("target")
+            if not isinstance(t, int):
+                return self._json({"ok": False, "error": "bad_request"}, 400)
+            return self._json(bridge_sanction(uid, t, bool(data.get("on"))))
+        if path.startswith("/api/admin_") and path != "/api/admin_me":
+            if not _admin_guard(uid):
+                return self._json({"ok": False, "error": "forbidden"}, 403)
+            if path == "/api/admin_user":
+                t = data.get("target")
+                return self._json(admin_user_info(int(t))) if isinstance(t, int) else \
+                    self._json({"ok": False, "error": "bad_request"}, 400)
+            if path == "/api/admin_setres":
+                t, rs, am = data.get("target"), data.get("res"), data.get("amount")
+                if not isinstance(t, int) or not isinstance(rs, str) or not isinstance(am, int):
+                    return self._json({"ok": False, "error": "bad_request"}, 400)
+                return self._json(admin_set_res(t, rs, am, "set" if data.get("mode") == "set" else "add"))
+            if path == "/api/admin_flag":
+                t, fl = data.get("target"), data.get("flag")
+                if not isinstance(t, int) or not isinstance(fl, str):
+                    return self._json({"ok": False, "error": "bad_request"}, 400)
+                return self._json(admin_flag(uid, t, fl, bool(data.get("on"))))
+            if path == "/api/admin_price":
+                it, pr = data.get("item"), data.get("price")
+                if not isinstance(it, str) or not isinstance(pr, int):
+                    return self._json({"ok": False, "error": "bad_request"}, 400)
+                return self._json(admin_price(it, pr, data.get("discount") or 0))
+            if path == "/api/admin_bridge_force":
+                return self._json(admin_bridge_force(str(data.get("action", ""))))
+            if path == "/api/admin_stats":
+                return self._json(admin_stats())
         if path == "/api/ai_chat":
             tx = data.get("text")
             if not isinstance(tx, str) or not tx.strip():
@@ -2593,43 +2640,6 @@ def genome_of(uid):
         con.close()
 
 
-def genome_mutate(uid, gene):
-    if gene not in GENE_KEYS:
-        return {"ok": False, "error": "bad_gene"}
-    cost = 50_000
-    con = _db_rw()
-    try:
-        cur = con.cursor()
-        _genome_ensure(cur)
-        con.commit()
-        cur.execute("BEGIN IMMEDIATE")
-        r = cur.execute("SELECT gold, genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
-        if not r or (r[0] or 0) < cost:
-            con.rollback()
-            return {"ok": False, "error": "poor", "need": cost}
-        import json as _j
-        import random as _rd
-        g = _genome_get(cur, int(uid))
-        con.commit()
-        cur.execute("BEGIN IMMEDIATE")
-        bonus = _gene_traits(g["genes"])["mut_bonus"]
-        roll = _rd.randint(5, 95)
-        if _rd.randint(1, 100) <= 10 + bonus // 2:  # جهشِ درخشان
-            roll = _rd.randint(85, 99)
-        g["genes"][gene] = roll
-        g["seq"] = "".join(_rd.choice("ACGT") for _ in range(100))
-        cur.execute("UPDATE users SET gold=gold-?, genome=? WHERE user_id=?",
-                    (cost, _j.dumps(g), int(uid)))
-        con.commit()
-        tr = _gene_traits(g["genes"])
-        return {"ok": True, "gene": gene, "v": roll,
-                "grade": "افسانه‌ای ✨" if roll >= 90 else ("درخشان 🔥" if roll >= 75 else
-                          ("قوی ⚡" if roll >= 55 else ("معمولی" if roll >= 35 else "ضعیف 😴"))),
-                "traits": tr, "cost": cost}
-    finally:
-        con.close()
-
-
 def _gene_mult(uid, key, span):
     """ضریبِ ژنی برای محاسباتِ جنگ/غنیمت"""
     try:
@@ -2709,6 +2719,339 @@ def _ai_norm(t):
     for ch in ("؟", "?", ".", "!", "،", ",", "؛"):
         t = t.replace(ch, " ")
     return t
+
+
+# ═════════════ V209 (فرمان مالک): باغ + پلِ نیل + پنلِ ادمینِ مینی‌اپ ═════════════
+
+
+def _bridge_ensure(cur):
+    cur.execute("CREATE TABLE IF NOT EXISTS bridge_state ("
+                " id INTEGER PRIMARY KEY CHECK (id=1), controller_id INTEGER, toll_pct REAL DEFAULT 0,"
+                " sanctions TEXT DEFAULT '[]', updated_at TEXT)")
+    cur.execute("CREATE TABLE IF NOT EXISTS bridge_army ("
+                " user_id INTEGER PRIMARY KEY, units TEXT, power INTEGER, stationed_at TEXT)")
+
+
+def _bridge_resolve(cur):
+    """کنترلِ فعلیِ پل — با چکِ تنبلیِ ۵ دقیقه (فرمان مالک: استقرارِ ۵ دقیقه‌ای)"""
+    _bridge_ensure(cur)
+    s = cur.execute("SELECT controller_id, toll_pct, sanctions FROM bridge_state WHERE id=1").fetchone()
+    rows = cur.execute("SELECT user_id, units, power, stationed_at FROM bridge_army ORDER BY stationed_at").fetchall()
+    armies = []
+    for r in rows:
+        try:
+            import json as _j
+            armies.append({"user_id": r[0], "units": _j.loads(r[1]), "power": r[2], "at": r[3]})
+        except Exception:
+            pass
+    ctrl = s[0] if s else None
+    # اگر ارتشِ کنترل‌کننده دیگر روی پل نیست → پل آزاد می‌شود
+    if ctrl and not any(a["user_id"] == ctrl for a in armies):
+        ctrl = None
+        cur.execute("UPDATE bridge_state SET controller_id=NULL, updated_at=datetime('now') WHERE id=1")
+    if ctrl is None:
+        for a in armies:
+            el = 0
+            try:
+                from datetime import datetime as _dt, timezone as _tz
+                el = (_dt.now(_tz.utc) - _dt.fromisoformat(str(a["at"]))).total_seconds()
+            except Exception:
+                pass
+            if el >= 300 and a["power"] > 0:
+                cur.execute("UPDATE bridge_state SET controller_id=?, updated_at=datetime('now') WHERE id=1",
+                            (a["user_id"],))
+                ctrl = a["user_id"]
+                break
+    try:
+        con_commit()
+    except Exception:
+        pass
+    return {"controller": ctrl, "toll_pct": float(s[1] or 0) if s else 0.0,
+            "sanctions": __import__("json").loads(s[2] or "[]") if s else [], "armies": armies}
+
+
+def con_commit():
+    pass
+
+
+def bridge_of(uid: int):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        st = _bridge_resolve(cur)
+        con.commit()
+        names = {}
+        ids = [st["controller"]] if st["controller"] else []
+        ids += [a["user_id"] for a in st["armies"]]
+        for i in ids:
+            r = cur.execute("SELECT first_name FROM users WHERE user_id=?", (i,)).fetchone()
+            names[i] = (r[0] if r else "فرعون")[:20]
+        my = next((a for a in st["armies"] if a["user_id"] == int(uid)), None)
+        return {"ok": True, **st, "names": names, "my": my,
+                "need": {"elephant": 5000, "soldier": 25000, "wolf": 50000, "priest": 75000}}
+    finally:
+        con.close()
+
+
+def bridge_send(uid: int):
+    """ارسالِ لشکرِ فتحِ پل — دقیقاً ۵۰۰۰ فیل + ۲۵۰۰۰ سرباز + ۵۰۰۰۰ گرگ + ۷۵۰۰۰ کاهن.
+    اگر لشکری روی پل باشد اول باید نابودش کند (قدرت: فیل ۵۰، کاهن ۵، سرباز/گرگ ۱)"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        _bridge_ensure(cur)
+        need = {"elephant": 5000, "soldier": 25000, "wolf": 50000, "priest": 75000}
+        have = {}
+        for ut, cnt in cur.execute("SELECT unit_type, count FROM army_units WHERE user_id=?", (int(uid),)).fetchall():
+            have[ut] = int(cnt or 0)
+        for k, v in need.items():
+            if have.get(k, 0) < v:
+                con.rollback()
+                return {"ok": False, "error": "not_enough", "unit": k, "need": v, "have": have.get(k, 0)}
+        pwr = 50 * need["elephant"] + 5 * need["priest"] + 1 * need["soldier"] + 1 * need["wolf"]
+        rows = cur.execute("SELECT user_id, power FROM bridge_army WHERE user_id != ?", (int(uid),)).fetchall()
+        foe_p = sum(int(r[1] or 0) for r in rows)
+        from datetime import datetime as _dt, timezone as _tz
+        now = _dt.now(_tz.utc).isoformat()
+        if foe_p > 0 and foe_p >= pwr:
+            # شکستِ فتح — لشکرِ فرستنده نابود می‌شود
+            for k, v in need.items():
+                cur.execute("UPDATE army_units SET count=MAX(0, count-?) WHERE user_id=? AND unit_type=?",
+                            (v, int(uid), k))
+            con.commit()
+            return {"ok": True, "won": False, "destroyed": True,
+                    "msg": "لشکرت در نبردِ پل نابود شد! قدرتِ مدافعان بیشتر بود 🗿"}
+        # پیروزی: همهٔ لشکرهای دیگر نابود + استقرارِ ۵ دقیقه‌ای
+        cur.execute("DELETE FROM bridge_army WHERE user_id != ?", (int(uid),))
+        for r in rows:
+            for k in need:
+                cur.execute("UPDATE army_units SET count=MAX(0, count-?) WHERE user_id=? AND unit_type=?",
+                            (need[k], r[0], k))
+        for k, v in need.items():
+            cur.execute("UPDATE army_units SET count=MAX(0, count-?) WHERE user_id=? AND unit_type=?",
+                        (v, int(uid), k))
+        import json as _j
+        cur.execute("INSERT OR REPLACE INTO bridge_army (user_id, units, power, stationed_at) VALUES (?,?,?,?)",
+                    (int(uid), _j.dumps(need), pwr, now))
+        con.commit()
+        return {"ok": True, "won": True, "destroyed": bool(rows),
+                "msg": ("لشکرِ مدافع نابود شد! " if rows else "") + "استقرار ۵ دقیقه‌ای آغاز شد ⏳"}
+    finally:
+        con.close()
+
+
+def bridge_toll(uid: int, pct):
+    try:
+        pct = max(0.0, min(10.0, float(pct)))
+    except Exception:
+        return {"ok": False, "error": "bad"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        st = _bridge_resolve(cur)
+        if st["controller"] != int(uid):
+            return {"ok": False, "error": "not_controller"}
+        cur.execute("UPDATE bridge_state SET toll_pct=?, updated_at=datetime('now') WHERE id=1", (pct,))
+        con.commit()
+        return {"ok": True, "toll_pct": pct}
+    finally:
+        con.close()
+
+
+def bridge_sanction(uid: int, target: int, on: bool):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        st = _bridge_resolve(cur)
+        if st["controller"] != int(uid):
+            return {"ok": False, "error": "not_controller"}
+        import json as _j
+        lst = [int(x) for x in (st["sanctions"] or [])]
+        if on:
+            if target not in lst:
+                if len(lst) >= 5:
+                    return {"ok": False, "error": "limit"}
+                lst.append(int(target))
+        else:
+            lst = [x for x in lst if x != int(target)]
+        cur.execute("UPDATE bridge_state SET sanctions=?, updated_at=datetime('now') WHERE id=1",
+                    (_j.dumps(lst),))
+        con.commit()
+        return {"ok": True, "sanctions": lst}
+    finally:
+        con.close()
+
+
+# ── عوارض/تحریمِ پل روی جنگِ نقشه (از army.py صدا زده می‌شود) ──
+def bridge_war_gate(attacker_id: int, loot_gold: int = 0):
+    """None = اجازه؛ وگرنه دیکشنریِ رد/عوارض — عوارضِ درصدی از طلا به کنترل‌کننده"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        st = _bridge_resolve(cur)
+        con.commit()
+        if st["controller"] and int(attacker_id) in (st["sanctions"] or []):
+            return {"blocked": True, "reason": "🌉 تو تحریمِ پلِ نیل هستی — عبور ممنوع!"}
+        if st["controller"] and st["controller"] != int(attacker_id) and st["toll_pct"] > 0:
+            toll = int(min((loot_gold or 0), 4_000_000_000) * st["toll_pct"] / 100.0)
+            if toll > 0:
+                cur.execute("UPDATE users SET gold=MAX(0, gold-?) WHERE user_id=?", (toll, int(attacker_id)))
+                cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (toll, st["controller"]))
+                con.commit()
+                return {"blocked": False, "toll": toll, "controller": st["controller"]}
+        return {"blocked": False}
+    finally:
+        con.close()
+
+
+def garden_of(uid: int):
+    """وضعیتِ باغ — آینهٔ فقط-خواندنیِ handlers/garden (فرمان مالک: باغ کنارِ ساختمان)"""
+    import config as _cfg
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        r = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        lvl = int(r[0] or 1) if r else 1
+        n_plots = 1
+        for mn, cnt in _cfg.GARDEN_PLOTS_BY_LEVEL:
+            if lvl >= mn:
+                n_plots = cnt
+        plots = {i: None for i in range(1, n_plots + 1)}
+        for row in cur.execute("SELECT plot_idx, product, planted_at, ready_at, value_penalty, sick, sick_reason"
+                               " FROM garden_plots WHERE user_id=?", (int(uid),)).fetchall():
+            i = int(row[0])
+            if i in plots:
+                plots[i] = {"product": row[1], "ready_at": row[3], "sick": row[5] or 0, "reason": row[6]}
+        seeds = {}
+        t = cur.execute("PRAGMA table_info(users)").fetchall()
+        cols = [x[1] for x in t]
+        for pkey, pinfo in _cfg.GARDEN_PRODUCTS.items():
+            sc = pinfo.get("seed_col")
+            if sc in cols:
+                rr = cur.execute("SELECT %s FROM users WHERE user_id=?" % sc, (int(uid),)).fetchone()
+                seeds[pkey] = int(rr[0] or 0) if rr else 0
+        now = datetime.now(timezone.utc)
+        ready = sum(1 for v in plots.values() if v and v.get("ready_at") and
+                    (datetime.fromisoformat(str(v["ready_at"])) <= now))
+        growing = sum(1 for v in plots.values() if v and not v.get("sick"))
+        sick = [v for v in plots.values() if v and v.get("sick")]
+        return {"ok": True, "level": lvl, "plots": n_plots, "ready": ready, "growing": growing,
+                "sick": len(sick), "plot_list": plots, "seeds": seeds,
+                "products": [{"k": k, "name": v["name"], "icon": v["icon"], "hours": v["hours"]}
+                             for k, v in _cfg.GARDEN_PRODUCTS.items()]}
+    finally:
+        con.close()
+
+
+# ── پنلِ ادمینِ مینی‌اپ — فقط فرعونِ اعظم (فول‌دسترسی) ──
+def _admin_guard(uid):
+    return int(uid) == int(ADMIN_ID)
+
+
+def admin_user_info(target: int):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        u = cur.execute("SELECT * FROM users WHERE user_id=?", (int(target),)).fetchone()
+        if not u:
+            return {"ok": False, "error": "no_user"}
+        keys = ("user_id", "username", "first_name", "gold", "stone", "wheat", "wood", "credit",
+                "player_level", "player_xp", "is_jailed", "is_frozen", "is_blocked", "hidden_id")
+        d = {k: u[k] for k in keys if k in u.keys()}
+        d["pets"] = cur.execute("SELECT COUNT(*) FROM pets WHERE user_id=?", (int(target),)).fetchone()[0]
+        d["buildings"] = {t: lv for t, lv in cur.execute(
+            "SELECT type, level FROM buildings WHERE user_id=?", (int(target),)).fetchall()}
+        return {"ok": True, "user": d}
+    finally:
+        con.close()
+
+
+def admin_set_res(target: int, res: str, amount: int, mode="add"):
+    res = str(res)
+    if res not in ("gold", "stone", "wheat", "wood", "credit"):
+        return {"ok": False, "error": "bad_res"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        if mode == "set":
+            cur.execute("UPDATE users SET %s=? WHERE user_id=?" % res, (int(amount), int(target)))
+        else:
+            cur.execute("UPDATE users SET %s=MAX(0, %s+?) WHERE user_id=?" % (res, res), (int(amount), int(target)))
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+def admin_flag(admin_uid: int, target: int, flag: str, on: bool):
+    if flag not in ("is_jailed", "is_frozen", "is_blocked"):
+        return {"ok": False, "error": "bad_flag"}
+    if int(target) == int(admin_uid):
+        return {"ok": False, "error": "self"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        cur.execute("UPDATE users SET %s=? WHERE user_id=?" % flag, (1 if on else 0, int(target)))
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+def admin_price(item: str, price: int, discount: int = 0):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        cur.execute("INSERT INTO prices (item_name, price) VALUES (?,?) "
+                    "ON CONFLICT(item_name) DO UPDATE SET price=excluded.price",
+                    (str(item)[:64], int(price)))
+        try:
+            cur.execute("INSERT INTO discounts (item_name, discount_percent, ends_at) VALUES (?,?,datetime('now','+7 days')) "
+                        "ON CONFLICT(item_name) DO UPDATE SET discount_percent=excluded.discount_percent,"
+                        " ends_at=excluded.ends_at", (str(item)[:64], max(0, min(90, int(discount)))))
+        except Exception:
+            pass
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+def admin_bridge_force(action: str):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _bridge_ensure(cur)
+        if action == "clear":
+            cur.execute("DELETE FROM bridge_army")
+            cur.execute("UPDATE bridge_state SET controller_id=NULL, toll_pct=0, sanctions='[]',"
+                        " updated_at=datetime('now') WHERE id=1")
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+def admin_stats():
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        q = lambda s: cur.execute(s).fetchone()[0]
+        st = _bridge_resolve(cur)
+        con.commit()
+        return {"ok": True, "users": q("SELECT COUNT(*) FROM users"),
+                "gold_sum": q("SELECT COALESCE(SUM(gold),0) FROM users"),
+                "wheat_sum": q("SELECT COALESCE(SUM(wheat),0) FROM users"),
+                "pets": q("SELECT COUNT(*) FROM pets"),
+                "marriages": q("SELECT COUNT(*) FROM marriages WHERE status='married'"),
+                "bridge": {"controller": st["controller"], "armies": len(st["armies"]),
+                           "toll": st["toll_pct"], "sanctions": len(st["sanctions"] or [])}}
+    finally:
+        con.close()
+
 
 
 def _ai_rule_reply(t, u, b, nd):
