@@ -3394,6 +3394,21 @@ window.__gmClose = function() {
 
   // V209 (فرمان مالک): مسیرِ واقعی — خط راست/کجِ چندقطعه‌ای که از کنارِ قلعه‌ها می‌گذرد
   // و همیشه از 🌉 پلِ نیل عبور می‌کند؛ مثل جاده‌های دنیای واقعی در هر نقطه می‌تواند بپیچد.
+  // V211: بیرونِ راندنِ هر نقطه از دایرهٔ قلعه‌ها — خط‌ها و رود از داخلِ قلعه رد نمی‌شوند
+  function __avoidPt(x, y, pad) {
+    try {
+      var cs = (MAPD && MAPD.castles) || [], z = MAP3.zoom || 1, ox = MAP3.ox || 0, oy = MAP3.oy || 0;
+      for (var pass = 0; pass < 2; pass++) {
+        for (var i = 0; i < cs.length; i++) {
+          var cx = cs[i].x * z + ox, cy = cs[i].y * z + oy;
+          var dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy);
+          var rr = 34 + (pad || 0);
+          if (d < rr) { if (d < 0.01) { dx = 1; dy = 0; d = 1; } x = cx + dx / d * rr; y = cy + dy / d * rr; }
+        }
+      }
+    } catch (e) {}
+    return { x: x, y: y };
+  }
   function _routePtsW(a, b) {
     var cs = (MAPD && MAPD.castles) || [];
     var z = MAP3.zoom || 1, ox = MAP3.ox || 0, oy = MAP3.oy || 0;
@@ -3426,7 +3441,19 @@ window.__gmClose = function() {
       }
       pts.push({ x: tgt.x, y: tgt.y }); prev = pts[pts.length - 1];
     }
-    return pts;
+    // V211: تراکمِ نقاط + انحرافِ نهایی — هیچ پاره‌خطی از داخلِ قلعه رد نمی‌شود
+    var out = [];
+    for (var s = 0; s < pts.length; s++) {
+      var p0 = pts[s], p1 = pts[s + 1];
+      if (!p1) { out.push(__avoidPt(p0.x, p0.y, 0)); continue; }
+      var seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      var steps = Math.max(1, Math.ceil(seg / 9));
+      for (var q = 0; q < steps; q++) {
+        var fx = p0.x + (p1.x - p0.x) * q / steps, fy = p0.y + (p1.y - p0.y) * q / steps;
+        out.push(__avoidPt(fx, fy, 0));
+      }
+    }
+    return out;
   }
   function _curveP(a, b, t) {
     var pts = _routePtsW(a, b);
@@ -3491,30 +3518,39 @@ window.__gmClose = function() {
       MAPD.castles.forEach(function(cc){ _sx+=cc.x; _sy+=cc.y; _ymin=Math.min(_ymin,cc.y); _ymax=Math.max(_ymax,cc.y); });
       var bx=_sx/MAPD.castles.length, by=_sy/MAPD.castles.length;
       var top=py(_ymin-130), bot=py(_ymax+130), bxp=px(bx), byp=py(by);
-      window.__BRIDGE={x:bx, y:by, sx:bxp, sy:byp};
-      ctx.save();
-      ctx.lineCap='round';
-      var riverPath=function(){ ctx.beginPath(); ctx.moveTo(bxp-90, top);
-        ctx.quadraticCurveTo(bxp-180, (top+byp)/2, bxp, byp);
-        ctx.quadraticCurveTo(bxp+180, (byp+bot)/2, bxp+50, bot); };
-      // آبِ عمیق
-      riverPath(); ctx.strokeStyle='rgba(24,100,140,.78)'; ctx.lineWidth=30; ctx.stroke();
-      // 🌊 آبِ جاری — دو لایهٔ موجِ متحرک (V210 فرمان مالک)
-      var ph=(Date.now()/28)%1000;
-      riverPath(); ctx.strokeStyle='rgba(120,215,255,.55)'; ctx.lineWidth=6;
-      ctx.setLineDash([16,44]); ctx.lineDashOffset=-ph; ctx.stroke();
-      riverPath(); ctx.strokeStyle='rgba(200,240,255,.38)'; ctx.lineWidth=3;
-      ctx.setLineDash([10,60]); ctx.lineDashOffset=-ph*1.45+30; ctx.stroke();
+      // V211: بسترِ رود از میانِ قلعه‌ها رد نمی‌شود — نمونه‌برداری + انحراف
+      var _rp = [];
+      for (var _si = 0; _si < 46; _si++) {
+        var u = _si / 45, sx_, sy_;
+        if (u < 0.5) { var uu = u * 2; sx_ = (bxp-90)*(1-uu)*(1-uu) + 2*(bxp-180)*uu*(1-uu) + bxp*uu*uu;
+          sy_ = top*(1-uu)*(1-uu) + 2*((top+byp)/2)*uu*(1-uu) + byp*uu*uu; }
+        else { var vv = (u-0.5)*2; sx_ = bxp*(1-vv)*(1-vv) + 2*(bxp+180)*vv*(1-vv) + (bxp+50)*vv*vv;
+          sy_ = byp*(1-vv)*(1-vv) + 2*((byp+bot)/2)*vv*(1-vv) + bot*vv*vv; }
+        _rp.push(__avoidPt(sx_, sy_, 14));
+      }
+      var _bi = 0, _bd = 1e9;
+      for (var _bj = 0; _bj < _rp.length; _bj++) {
+        var _dd = Math.hypot(_rp[_bj].x - bxp, _rp[_bj].y - byp);
+        if (_dd < _bd) { _bd = _dd; _bi = _bj; }
+      }
+      var bxp2 = _rp[_bi].x, byp2 = _rp[_bi].y;
+      window.__BRIDGE = { x: bx, y: by, sx: bxp2, sy: byp2 };
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      var riverPath = function() { ctx.beginPath(); ctx.moveTo(_rp[0].x, _rp[0].y);
+        for (var _ri = 1; _ri < _rp.length; _ri++) ctx.lineTo(_rp[_ri].x, _rp[_ri].y); };
+      riverPath(); ctx.strokeStyle = 'rgba(24,100,140,.78)'; ctx.lineWidth = 26; ctx.stroke();
+      var ph = (Date.now()/28)%1000;
+      riverPath(); ctx.strokeStyle = 'rgba(120,215,255,.55)'; ctx.lineWidth = 5;
+      ctx.setLineDash([14,40]); ctx.lineDashOffset = -ph; ctx.stroke();
+      riverPath(); ctx.strokeStyle = 'rgba(200,240,255,.38)'; ctx.lineWidth = 2.5;
+      ctx.setLineDash([9,55]); ctx.lineDashOffset = -ph*1.45+30; ctx.stroke();
       ctx.setLineDash([]);
-      // حباب‌های نورانیِ روان
-      for(var hb=0; hb<5; hb++){
-        var tt=((Date.now()/1400)+hb*0.2)%1;
-        var hy=top+(bot-top)*tt, hx;
-        if(tt<0.5){ var u2=tt*2; hx=(bxp-90)*(1-u2)*(1-u2)+2*(bxp-180)*u2*(1-u2)+bxp*u2*u2; }
-        else { var v2=(tt-0.5)*2; hx=bxp*(1-v2)*(1-v2)+2*(bxp+180)*v2*(1-v2)+(bxp+50)*v2*v2; }
-        ctx.globalAlpha=0.5+0.4*Math.sin(Date.now()/300+hb);
-        ctx.fillStyle='#cfefff'; ctx.beginPath(); ctx.arc(hx,hy,2.2,0,7); ctx.fill();
-        ctx.globalAlpha=1;
+      for (var hb = 0; hb < 5; hb++) {
+        var tt = ((Date.now()/1400)+hb*0.2)%1;
+        var pnt = _rp[Math.floor(tt*(_rp.length-1))];
+        ctx.globalAlpha = 0.5+0.4*Math.sin(Date.now()/300+hb);
+        ctx.fillStyle = '#cfefff'; ctx.beginPath(); ctx.arc(pnt.x, pnt.y, 2.2, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
       }
       ctx.restore();
 
@@ -3566,7 +3602,7 @@ window.__gmClose = function() {
       // 🌉 پلِ نیل — مثلِ قلعه‌ها بزرگ و مشخص (تپ‌پذیر!)
       var bc=window.__BRIDGE_CTRL;
       var pulse=1+0.08*Math.sin(Date.now()/420);
-      var bx=window.__BRIDGE.x, by=window.__BRIDGE.y, bxp=px(bx), byp=py(by);
+      var bxp=window.__BRIDGE.sx, byp=window.__BRIDGE.sy;
       ctx.save();
       ctx.translate(bxp, byp);
       ctx.shadowColor= bc ? (bc.me ? '#2b8a3e' : '#c0392b') : '#ffd97a';
@@ -3725,9 +3761,11 @@ window.__gmClose = function() {
     var cn=st.controller ? ((st.names&&st.names[st.controller])||'فرعون') : 'آزاد — بدونِ کنترل';
     var h='';
     if (BRP.step===1){
-      h='<div class="mp-t">🌉 پلِ نیل — دروازهٔ امپراتوری</div>'
-      +'<div class="mp-row"><span>فرمانروای پل</span><b>'+esc(cn)+'</b></div>'
-      +'<div class="mp-row"><span>⚖️ عوارضِ عبور</span><b>'+(st.toll_pct||0)+'٪</b></div>';
+      var mine = st.controller && st.controller===(window.__MYID||0);
+      h='<div class="mp-t">'+(mine?'👑 پلِ نیل — امپراتوریِ تو است!':'🌉 پلِ نیل — دروازهٔ امپراتوری')+'</div>'
+      +'<div class="mp-row"><span>فرمانروای پل</span><b>'+esc(cn)+(mine?' 👑 تو':'')+'</b></div>'
+      +'<div class="mp-row"><span>⚖️ عوارضِ عبور</span><b>'+(st.toll_pct||0)+'٪</b></div>'
+      +'<div class="mp-row"><span>🚫 تحریم‌شده‌ها</span><b>'+((st.sanctions||[]).length? esc(String(st.sanctions.length)+' فرعون'):'هیچ‌کدام')+'</b></div>';
       (st.armies||[]).forEach(function(a){
         var nm=(st.names&&st.names[a.user_id])||a.user_id;
         var mins=0; try{ mins=Math.max(0, 5-Math.floor((Date.now()-new Date(a.at).getTime())/60000)); }catch(e){}
@@ -3754,14 +3792,17 @@ window.__gmClose = function() {
       +'<div class="mp-row"><span>پس از ۵ دقیقهٔ استقرار</span><b>👑 پل و عوارض و تحریم، مالِ تو</b></div>'
       +(ok?'<div class="mp-win"><i style="width:88%"></i></div>':'<div class="mp-hint">⚠️ لشکرِ کافی نداری — برگرد و اول لشکر بساز!</div>');
     }
+    var _mine1 = BRP.st && BRP.st.controller===(window.__MYID||0);
     var btns = BRP.step===1
-      ? '<button class="bigbtn" id="brNext">⚔️ یورش به پل ›</button>'
+      ? (_mine1 ? '<button class="bigbtn" id="brRef">🔄 تازه‌سازیِ وضعیت</button>'
+                : '<button class="bigbtn" id="brNext">⚔️ یورش به پل ›</button>')
       : '<button class="bigbtn" id="brGo">🌉 یورش! — تأیید نهایی</button>';
     $('mpBody').innerHTML=h;
     $('mpBtns').innerHTML='<button class="bigbtn dark" id="brBack">‹ '+(BRP.step===1?'انصراف':'بازگشت')+'</button>'+btns;
     $('brBack').onclick=function(){ if(BRP.step===1) closePrep(); else { BRP.step=1; renderBridgePrep(); } };
     if (BRP.step===1){
       var n=$('brNext'); if(n) n.onclick=function(){ BRP.step=2; renderBridgePrep(); };
+      var rf=$('brRef'); if(rf) rf.onclick=function(){ openBridgePrep(); };
       var tg=$('brTollGo');
       if(tg) tg.onclick=function(){
         var v=parseFloat($('brTollIn').value||'0');
