@@ -2894,7 +2894,9 @@ def bridge_war_gate(attacker_id: int, loot_gold: int = 0):
         if st["controller"] and int(attacker_id) in (st["sanctions"] or []):
             return {"blocked": True, "reason": "🌉 تو تحریمِ پلِ نیل هستی — عبور ممنوع!"}
         if st["controller"] and st["controller"] != int(attacker_id) and st["toll_pct"] > 0:
-            toll = int(min((loot_gold or 0), 4_000_000_000) * st["toll_pct"] / 100.0)
+            # V209b: عوارض = درصد از طلای مهاجم در لحظهٔ عبور از پل (سقف: ۲M)
+            g = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(attacker_id),)).fetchone()
+            toll = min(int((g[0] or 0) * st["toll_pct"] / 100.0), 2_000_000)
             if toll > 0:
                 cur.execute("UPDATE users SET gold=MAX(0, gold-?) WHERE user_id=?", (toll, int(attacker_id)))
                 cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (toll, st["controller"]))
