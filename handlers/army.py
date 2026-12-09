@@ -115,6 +115,26 @@ async def cmd_attack(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
             return
 
+        # ═══ V209 (فرمان مالک): دروازهٔ 🌉 پلِ نیل — تحریم + عوارض ═══
+        try:
+            from miniapp.webapi import bridge_war_gate
+            _bg = bridge_war_gate(user.id)
+            if _bg.get("blocked"):
+                await update.message.reply_text(
+                    f"🌉 <b>عبور ممنوع!</b>\n{_bg.get('reason', 'پلِ نیل به روی تو بسته است.')}",
+                    parse_mode="HTML")
+                return
+            if _bg.get("toll"):
+                try:
+                    from utils.helpers import to_persian_num
+                    await update.message.reply_text(
+                        f"⚖️ عوارضِ عبور از 🌉 پلِ نیل: <b>{to_persian_num(_bg['toll'])} طلا</b> به فرمانروای پل پرداخت شد.",
+                        parse_mode="HTML")
+                except Exception:
+                    pass
+        except Exception as _be:
+            logger.warning(f"bridge gate error (ادامه بدونِ دروازه): {_be}")
+
         # ارسال استیکر حمله اول
         try:
             sticker_msg = await update.message.reply_sticker(STICKER_ATTACK)
