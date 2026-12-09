@@ -605,12 +605,25 @@ async def cmd_steal(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 await respond(update, ctx, text, back_button("social_menu"))
                 return
         if not success:
-            await update_user(db, user.id, gold=max(0, u["gold"] - STEAL_FAIL_GOLD_PENALTY),
-                              credit=max(0, u["credit"] - STEAL_FAIL_CREDIT_PENALTY),
+            # V209 (فرمان مالک): جریمهٔ دزدیِ ناموفق = ۵ تا ۱۵٪ از کلِ اموالِ دزد → قربانی
+            _pct = random.uniform(0.05, 0.15)
+            _r2 = await db.execute("SELECT gold, stone, wheat, wood, credit FROM users WHERE user_id = ?", (user.id,))
+            _t = await _r2.fetchone()
+            _take = {k: int((_t[k] or 0) * _pct) for k in ("gold", "stone", "wheat", "wood", "credit")}
+            await update_user(db, user.id,
+                              gold=max(0, u["gold"] - _take["gold"]),
+                              credit=max(0, u["credit"] - _take["credit"]),
                               last_steal=datetime.now(timezone.utc).isoformat())
+            await db.execute("UPDATE users SET stone=MAX(0, stone-?), wheat=MAX(0, wheat-?), wood=MAX(0, wood-?)"
+                             " WHERE user_id=?", (_take["stone"], _take["wheat"], _take["wood"], user.id))
+            await db.execute("UPDATE users SET gold=gold+?, stone=stone+?, wheat=wheat+?, wood=wood+?, credit=credit+?"
+                             " WHERE user_id=?",
+                             (_take["gold"], _take["stone"], _take["wheat"], _take["wood"], _take["credit"],
+                              row["user_id"]))
             await db.commit()
             await db.close()
-            text = STEAL_FAIL_MSG.format(user=esc(row["first_name"]))
+            text = (STEAL_FAIL_MSG.format(user=esc(row["first_name"]))
+                    + f"\n⚖️ جریمه: {_pct*100:.0f}٪ از کلِ اموالت به قربانی رسید!")
             await respond(update, ctx, text, back_button("social_menu"))
     except Exception as e:
         logger.error(f"cmd_steal error: {e}", exc_info=True)
