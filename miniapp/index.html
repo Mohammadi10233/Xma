@@ -3481,6 +3481,10 @@ window.__gmClose = function() {
     var ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
     ctx.save(); ctx.clearRect(0,0,W,H);
     _egyptScene(ctx,W,H);
+    var me=null, pts={};
+    MAPD.castles.forEach(function(c){ pts[c.uid]=c; if(c.me) me=c; });
+    var cs=MAP3.zoom, ox=MAP3.ox, oy=MAP3.oy;
+    function px(x){ return x*cs+ox; } function py(y){ return y*cs+oy; }
     // ═══ V209: 🌊 رودِ نیل + 🌉 پلِ کنترلی (فرمان مالک) ═══
     if (MAPD && MAPD.castles && MAPD.castles.length) {
       var _sx=0, _sy=0, _ymin=1e9, _ymax=-1e9;
@@ -3562,10 +3566,7 @@ window.__gmClose = function() {
         ctx.restore();
       } else if (el>=2600) { window.__BANIM=null; loadBridge(); }
     }
-    var me=null, pts={};
-    MAPD.castles.forEach(function(c){ pts[c.uid]=c; if(c.me) me=c; });
-    var cs=MAP3.zoom, ox=MAP3.ox, oy=MAP3.oy;
-    function px(x){ return x*cs+ox; } function py(y){ return y*cs+oy; }
+
     (MAP3.att||[]).forEach(function(a){
       var A=me, B=pts[a.target]; if(!A||!B) return;
       var ph=_warPhaseOf(a);
