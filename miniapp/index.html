@@ -996,21 +996,26 @@ body{padding-top:26px}
         .ai-chip{flex:0 0 auto;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}
         .ai-chip:active{background:rgba(212,175,55,.18)}
         #game-ov iframe{background:#0a0c14}
+        /* V210 (فرمان مالک): توضیحاتِ بلند — بازوبست‌پذیر */
+        .hint.fold{max-height:22px;overflow:hidden;cursor:pointer;position:relative;padding-left:18px}
+        .hint.fold::after{content:'▾ باز';position:absolute;left:6px;top:2px;font-size:10.5px;color:var(--gold2);font-weight:700}
+        .hint.fold.fold-open{max-height:none;padding-left:0}
+        .hint.fold.fold-open::after{content:'▴ بست'}
       </style>
       <div style="display:flex;align-items:center;gap:10px;padding:2px 2px 0">
-        <img src="img/ai_brain.webp" alt="عقلِ فرعون" style="width:52px;height:52px;border-radius:16px;border:2px solid var(--gold2);object-fit:cover;flex:0 0 auto">
+        <img src="img/ai_brain.webp" alt="فرعون" style="width:52px;height:52px;border-radius:16px;border:2px solid var(--gold2);object-fit:cover;flex:0 0 auto">
         <div style="flex:1;min-width:0">
-          <div style="color:var(--gold2);font-weight:800;font-size:15.5px">عقلِ فرعون <span style="font-size:11px;color:#7fe3a8">● آنلاین</span></div>
+          <div style="color:var(--gold2);font-weight:800;font-size:15.5px">فرعون <span style="font-size:11px;color:#7fe3a8">● آنلاین</span></div>
           <div class="hint" id="ai-left" style="margin-top:2px">💬 ۴۰/۴۰ پیامِ امروز · هوشِ مصنوعیِ زندهٔ معبد</div>
         </div>
       </div>
       <div id="ai-chips" style="display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding:2px 2px 4px;-webkit-overflow-scrolling:touch"></div>
-      <div class="chatbox" id="ai-box" style="height:min(62vh,520px)"><div class="hint">𓂀 از عقلِ فرعون بپرس…</div></div>
+      <div class="chatbox" id="ai-box" style="height:min(62vh,520px)"><div class="hint">𓂀 از فرعون بپرس…</div></div>
       <div class="chatrow">
-        <input class="inp" id="ai-in" maxlength="500" placeholder="از عقلِ فرعون بپرس…">
+        <input class="inp" id="ai-in" maxlength="500" placeholder="از فرعون بپرس…">
         <button class="buy" id="ai-send" style="padding:8px 16px">ارسال</button>
       </div>
-      <div id="ai-typing" style="display:none;margin-top:8px;color:var(--dim);font-size:12.5px">𓂀 عقلِ فرعون در حالِ فکرِ عمیق است<span class="ai-dots"></span></div>
+      <div id="ai-typing" style="display:none;margin-top:8px;color:var(--dim);font-size:12.5px">𓂀 فرعون در حالِ فکرِ عمیق است<span class="ai-dots"></span></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
@@ -1550,7 +1555,7 @@ body{padding-top:26px}
       {act:'med',      img:'img/medical.webp', t:'پزشکی',        s:'پیشرفته + ژنتیکِ ۱۰۰٪ 🧬', tag:'باز ✅'},
       {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح 6'},
       {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'},
-      {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'عقلِ فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'}
+      {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'}
     ],
   };
   var WALLET_CHIPS = {
@@ -2498,7 +2503,7 @@ function aiPush(who, inner) {
   try { t = new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}); } catch (e) {}
   d.innerHTML = (who === 'me'
     ? '<div class="cu">👑 من <small>' + t + '</small></div>' + inner
-    : '<div class="cu">𓂀 عقلِ فرعون <small>' + t + '</small></div>' + inner);
+    : '<div class="cu">𓂀 فرعون <small>' + t + '</small></div>' + inner);
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
 }
@@ -2512,7 +2517,7 @@ function aiGreet() {
   if (AI.greeted) return;
   AI.greeted = true;
   aiPush('bot', aiMD(
-    "## 𓂀 درود بر تو ای فرعون!\nمن **عقلِ فرعون** هستم — با مغزِ هوش مصنوعیِ واقعی که کلِ امپراتوری را می‌فهمد: خزانه‌ات، ساختمان‌هایت، ژن‌هایت و همهٔ قوانینِ معبد.\n\n"
+    "## 𓂀 درود بر تو ای فرعون!\nمن **فرعون** هستم — با مغزِ هوش مصنوعیِ واقعی که کلِ امپراتوری را می‌فهمد: خزانه‌ات، ساختمان‌هایت، ژن‌هایت و همهٔ قوانینِ معبد.\n\n"
     + "- دکمه‌های زیر را لمس کن تا عمیق فکر کنم و جوابِ جدولی و دقیق بدهم\n"
     + "- یا سؤالت را بنویس — هر چیزی، حتی قصهٔ فرعونیِ امپراتوری‌ات\n\n`سقفِ گفتگو: ۴۰ پیام در روز`"));
 }
@@ -3198,6 +3203,32 @@ window.__gmClose = function() {
   }
 
 
+
+  // ═══ V210: توضیحاتِ بلندِ همهٔ صفحات — با یک ضربه باز و بسته می‌شوند ═══
+  (function() {
+    function __foldScan(root) {
+      (root || document).querySelectorAll('.hint').forEach(function(h) {
+        if (h.dataset.folded) return;
+        h.dataset.folded = '1';
+        var txt = (h.textContent || '').trim();
+        if (txt.length > 64) h.classList.add('fold');
+      });
+    }
+    window.__foldScan = __foldScan;
+    document.addEventListener('click', function(e) {
+      var h = e.target.closest('.hint');
+      if (h && h.classList.contains('fold')) { h.classList.toggle('fold-open'); }
+    }, true);
+    new MutationObserver(function(muts) {
+      muts.forEach(function(m) {
+        m.addedNodes && m.addedNodes.forEach(function(n) {
+          if (n.nodeType === 1) { __foldScan(n); }
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function() { __foldScan(); });
+  })();
+
   // ═════════ V209 (فرمان مالک): پلِ نیل + باغ + کنسولِ ادمین ═════════
   function loadBridge() {
     var box = document.getElementById('mapBridge');
@@ -3206,59 +3237,11 @@ window.__gmClose = function() {
       if (!j || !j.ok) { box.innerHTML = '<div class="hint">🌉 پل در دسترس نیست.</div>'; return; }
       window.__BRIDGE_CTRL = j.controller ? { me: j.controller === (window.__MYID || 0),
         name: (j.names && j.names[j.controller]) || 'فرعون' } : null;
-      var cn = j.controller ? ((j.names && j.names[j.controller]) || 'فرعون') : 'آزاد — بدونِ کنترل';
-      var h = '<div class="panel" style="margin-top:0;padding:10px 12px">'
-        + '<div style="color:var(--gold2);font-weight:800">🌉 پلِ نیل — کنترل: ' + esc(cn) + '</div>';
-      if (j.controller && j.toll_pct > 0) h += '<div class="hint">⚖️ عوارضِ عبور: ' + fmt(j.toll_pct) + '٪ (از غنیمتِ حمله‌ها)</div>';
-      if (j.controller && (j.sanctions || []).length) {
-        h += '<div class="hint">🚫 تحریم‌شده‌ها: ' + j.sanctions.map(function(s) { return esc((j.names && j.names[s]) || s); }).join(' · ') + '</div>';
-      }
-      (j.armies || []).forEach(function(a) {
-        var nm = (j.names && j.names[a.user_id]) || a.user_id;
-        var mins = 0;
-        try { mins = Math.max(0, 5 - Math.floor((Date.now() - new Date(a.at).getTime()) / 60000)); } catch (e) {}
-        h += '<div class="fbox">🛡 ' + esc(nm) + ' — قدرت: <b>' + fmt(a.power) + '</b>'
-          + (mins > 0 ? ' · ⏳ ' + mins + ' دقیقه تا استقرار' : ' · ✅ مستقر') + '</div>';
-      });
-      if (!(j.armies || []).length) h += '<div class="hint">پل بی‌مدافع است — اولین فاتح، فرمانروای نیل می‌شود!</div>';
-      var mine = j.my;
-      if (mine) {
-        h += '<div class="hint">لشکرِ تو روی پل مستقر است — قدرت: ' + fmt(mine.power) + '</div>';
-      } else {
-        h += '<div class="hint">هزینهٔ فتح: ۵٫۰۰۰ 🐘 + ۲۵٫۰۰۰ ⚔️ + ۵۰٫۰۰۰ 🐺 + ۷۵٫۰۰۰ 📿 (بعد از ۵ دقیقه استقرار، پل مالِ توست)</div>'
-          + '<div class="acts"><button class="bigbtn" id="br-go">🌉 فتحِ پل با لشکرِ کامل</button></div>';
-      }
-      if (j.controller === (window.__MYID || 0)) {
-        h += '<div class="wt"><span>👑 فرمانرواییِ پل</span><span class="fl"></span></div>'
-          + '<div class="cats"><input class="inp" id="br-toll" inputmode="numeric" placeholder="عوارض ٪ (۰-۱۰)" style="max-width:130px">'
-          + '<button class="cat" id="br-toll-go">⚖️ ثبتِ عوارض</button></div>'
-          + '<input class="inp" id="br-san" inputmode="numeric" placeholder="آیدیِ تحریم/آزادی">'
-          + '<div class="cats"><button class="cat" id="br-san-on">🚫 تحریم</button><button class="cat" id="br-san-off">🕊 آزاد</button></div>';
-      }
-      h += '</div>';
-      box.innerHTML = h;
-      var go = document.getElementById('br-go');
-      if (go) go.addEventListener('click', function() {
-        haptic('medium');
-        api('/api/bridge_send', function(r) {
-          if (r && r.ok) { toast(r.msg || 'انجام شد'); loadBridge(); }
-          else if (r && r.error === 'not_enough') toast('🚫 لشکرِ کافی نداری: ' + r.unit + ' لازم=' + fmt(r.need) + ' داری=' + fmt(r.have));
-          else toast('❌ نشد');
-        }, {}, function() { toast('📡 اتصال قطع'); });
-      });
-      var tg = document.getElementById('br-toll-go');
-      if (tg) tg.addEventListener('click', function() {
-        var v = parseFloat((document.getElementById('br-toll').value || '0').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }));
-        api('/api/bridge_toll', function(r) { toast(r && r.ok ? '⚖️ عوارض: ' + r.toll_pct + '٪' : '❌ نشد'); if (r && r.ok) loadBridge(); }, { pct: v || 0 });
-      });
-      ['br-san-on', 'br-san-off'].forEach(function(id, ix) {
-        var btn = document.getElementById(id);
-        if (btn) btn.addEventListener('click', function() {
-          var t = parseInt((document.getElementById('br-san').value || '').replace(/[۰-۹]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }), 10);
-          if (!t) return toast('آیدی؟');
-          api('/api/bridge_sanction', function(r) { toast(r && r.ok ? '✅ ثبت شد' : '❌ نشد'); if (r && r.ok) loadBridge(); }, { target: t, on: ix === 0 });
-        });
-      });
+      var cn = j.controller ? ((j.names && j.names[j.controller]) || 'فرعون') : 'آزاد';
+      var nst = (j.armies || []).length;
+      box.innerHTML = '<div class="hint">🌉 پلِ نیل — فرمانروا: <b>' + esc(cn) + '</b> · عوارض: ' + (j.toll_pct || 0)
+        + '٪ · لشکرِ روی پل: ' + fmt(nst) + (j.my ? ' (لشکرِ تو مستقر است ✅)' : '') + ' — برای یورش، روی خودِ پل در نقشه بزن! 🗿</div>';
+      try { window.__foldScan && window.__foldScan(box); } catch (e) {}
     });
   }
   function loadGarden() {
@@ -3354,6 +3337,11 @@ window.__gmClose = function() {
 
   function loadMap(){
     try { loadBridge(); } catch (e) {}
+    if (!window.__flowT) {
+      window.__flowT = setInterval(function() {
+        if (document.getElementById('pg-map').classList.contains('on')) { try { drawMap(); } catch (e) {} }
+      }, 110);
+    }
     _warProtect();
     api('/api/map', function(j){
       try{
@@ -3498,28 +3486,81 @@ window.__gmClose = function() {
       var _sx=0, _sy=0, _ymin=1e9, _ymax=-1e9;
       MAPD.castles.forEach(function(cc){ _sx+=cc.x; _sy+=cc.y; _ymin=Math.min(_ymin,cc.y); _ymax=Math.max(_ymax,cc.y); });
       var bx=_sx/MAPD.castles.length, by=_sy/MAPD.castles.length;
-      window.__BRIDGE={x:bx, y:by, sx:bx*cs+ox, sy:by*cs+oy};
       var top=py(_ymin-130), bot=py(_ymax+130), bxp=px(bx), byp=py(by);
+      window.__BRIDGE={x:bx, y:by, sx:bxp, sy:byp};
       ctx.save();
-      ctx.strokeStyle='rgba(26,110,150,.72)'; ctx.lineWidth=30; ctx.lineCap='round';
-      ctx.beginPath(); ctx.moveTo(bxp-90, top);
-      ctx.quadraticCurveTo(bxp-180, (top+byp)/2, bxp, byp);
-      ctx.quadraticCurveTo(bxp+180, (byp+bot)/2, bxp+50, bot);
-      ctx.stroke();
-      ctx.strokeStyle='rgba(96,196,235,.45)'; ctx.lineWidth=8; ctx.stroke();
+      ctx.lineCap='round';
+      var riverPath=function(){ ctx.beginPath(); ctx.moveTo(bxp-90, top);
+        ctx.quadraticCurveTo(bxp-180, (top+byp)/2, bxp, byp);
+        ctx.quadraticCurveTo(bxp+180, (byp+bot)/2, bxp+50, bot); };
+      // آبِ عمیق
+      riverPath(); ctx.strokeStyle='rgba(24,100,140,.78)'; ctx.lineWidth=30; ctx.stroke();
+      // 🌊 آبِ جاری — دو لایهٔ موجِ متحرک (V210 فرمان مالک)
+      var ph=(Date.now()/28)%1000;
+      riverPath(); ctx.strokeStyle='rgba(120,215,255,.55)'; ctx.lineWidth=6;
+      ctx.setLineDash([16,44]); ctx.lineDashOffset=-ph; ctx.stroke();
+      riverPath(); ctx.strokeStyle='rgba(200,240,255,.38)'; ctx.lineWidth=3;
+      ctx.setLineDash([10,60]); ctx.lineDashOffset=-ph*1.45+30; ctx.stroke();
+      ctx.setLineDash([]);
+      // حباب‌های نورانیِ روان
+      for(var hb=0; hb<5; hb++){
+        var tt=((Date.now()/1400)+hb*0.2)%1;
+        var hy=top+(bot-top)*tt, hx;
+        if(tt<0.5){ var u2=tt*2; hx=(bxp-90)*(1-u2)*(1-u2)+2*(bxp-180)*u2*(1-u2)+bxp*u2*u2; }
+        else { var v2=(tt-0.5)*2; hx=bxp*(1-v2)*(1-v2)+2*(bxp+180)*v2*(1-v2)+(bxp+50)*v2*v2; }
+        ctx.globalAlpha=0.5+0.4*Math.sin(Date.now()/300+hb);
+        ctx.fillStyle='#cfefff'; ctx.beginPath(); ctx.arc(hx,hy,2.2,0,7); ctx.fill();
+        ctx.globalAlpha=1;
+      }
       ctx.restore();
+      // 🌉 پلِ نیل — مثلِ قلعه‌ها بزرگ و مشخص (تپ‌پذیر!)
+      var bc=window.__BRIDGE_CTRL;
+      var pulse=1+0.08*Math.sin(Date.now()/420);
       ctx.save();
       ctx.translate(bxp, byp);
-      ctx.fillStyle='#6b4a1f'; ctx.fillRect(-38,-17,76,34);
+      ctx.shadowColor= bc ? (bc.me ? '#2b8a3e' : '#c0392b') : '#ffd97a';
+      ctx.shadowBlur=14*pulse;
+      ctx.fillStyle='#6b4a1f'; ctx.fillRect(-42,-18,84,36);
+      ctx.shadowBlur=0;
       ctx.strokeStyle='#8a6226'; ctx.lineWidth=2;
-      for(var pk=-30;pk<=30;pk+=8){ ctx.beginPath(); ctx.moveTo(pk,-17); ctx.lineTo(pk,17); ctx.stroke(); }
-      var bc=window.__BRIDGE_CTRL;
+      for(var pk=-34;pk<=34;pk+=8){ ctx.beginPath(); ctx.moveTo(pk,-18); ctx.lineTo(pk,18); ctx.stroke(); }
+      // برج‌های دو سرِ پل — مثلِ قلعه‌ها
+      ctx.fillStyle='#7d5a26';
+      [[-42,0],[42,0]].forEach(function(tw){
+        ctx.fillRect(tw[0]-7,-34,14,44);
+        ctx.fillStyle='#91682c'; ctx.fillRect(tw[0]-7,-34,14,7); ctx.fillStyle='#7d5a26';
+      });
+      // پرچمِ فرمانروا
       ctx.fillStyle= bc ? (bc.me ? '#2b8a3e' : '#c0392b') : '#8a8a8a';
-      ctx.beginPath(); ctx.arc(0,-27,7,0,7); ctx.fill();
-      ctx.fillStyle='rgba(255,240,200,.95)'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
-      ctx.fillText('🌉 پلِ نیل', 0, 34);
-      if (bc && bc.name) { ctx.fillText('👑 ' + bc.name, 0, 48); }
+      ctx.beginPath(); ctx.arc(0,-40,8*pulse,0,7); ctx.fill();
+      ctx.strokeStyle='#3a2c12'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(0,-24); ctx.stroke();
       ctx.restore();
+      ctx.save();
+      ctx.fillStyle='rgba(255,240,200,.98)'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+      ctx.shadowColor='#000'; ctx.shadowBlur=4;
+      ctx.fillText('🌉 پلِ نیل', bxp, byp+52);
+      if (bc && bc.name) ctx.fillText('👑 ' + bc.name, bxp, byp+66);
+      ctx.fillStyle='rgba(185,167,214,.9)'; ctx.font='10px sans-serif';
+      ctx.fillText('برای یورش بزن!', bxp, byp+80);
+      ctx.restore();
+    }
+    // ⚔️ انیمیشنِ یورش به پل — لشکرِ تو روی مسیر حرکت می‌کند
+    if (window.__BANIM && window.__BRIDGE) {
+      var el=Date.now()-window.__BANIM.t0;
+      if (el<2600 && me) {
+        var pr=el/2600;
+        var A={x:px(me.x), y:py(me.y), uid:me.uid};
+        var B={x:window.__BRIDGE.sx, y:window.__BRIDGE.sy, uid:99001};
+        var pos=_curveP(A, B, pr);
+        ctx.save();
+        ctx.strokeStyle='rgba(255,215,122,.5)'; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.arc(pos.x,pos.y,10,0,7); ctx.stroke();
+        ctx.font='18px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('🛡️', pos.x, pos.y+6);
+        if (pr>0.92) ctx.fillText('💥', window.__BRIDGE.sx, window.__BRIDGE.sy-20);
+        ctx.restore();
+      } else if (el>=2600) { window.__BANIM=null; loadBridge(); }
     }
     var me=null, pts={};
     MAPD.castles.forEach(function(c){ pts[c.uid]=c; if(c.me) me=c; });
@@ -3658,9 +3699,91 @@ window.__gmClose = function() {
       var d=Math.hypot(x-cx, y-cy);
       if(d<best){ best=d; hit=c; }
     });
-    if(!hit) return;
-    if(hit.me){ toast('👑 این قصرِ خودت است، فرعون!'); return; }
-    openPrep(hit);
+    if(hit){
+      if(hit.me){ toast('👑 این قصرِ خودت است، فرعون!'); return; }
+      openPrep(hit); return;
+    }
+    // 🌉 V210 (فرمان مالک): پلِ نیل — مثلِ قلعه‌ها با ضربه یورش می‌شود
+    var br=window.__BRIDGE;
+    if(br && Math.hypot(br.sx-cx, br.sy-cy)<34){ openBridgePrep(); return; }
+  }
+
+
+  // ═══ V210: پرپِ یورش به پلِ نیل — مثلِ حملهٔ قلعه‌ها ═══
+  var BRP={step:1, toll:''};
+  function openBridgePrep(){
+    BRP={step:1, toll:''};
+    renderBridgePrep();
+    $('mapPrep').style.display='flex';
+    api('/api/bridge', function(j){ BRP.st=j; renderBridgePrep(); });
+  }
+  function renderBridgePrep(){
+    var st=BRP.st||{}, need=(st.need||{}), my=(MAPD&&MAPD.my_army)||{};
+    var cn=st.controller ? ((st.names&&st.names[st.controller])||'فرعون') : 'آزاد — بدونِ کنترل';
+    var h='';
+    if (BRP.step===1){
+      h='<div class="mp-t">🌉 پلِ نیل — دروازهٔ امپراتوری</div>'
+      +'<div class="mp-row"><span>فرمانروای پل</span><b>'+esc(cn)+'</b></div>'
+      +'<div class="mp-row"><span>⚖️ عوارضِ عبور</span><b>'+(st.toll_pct||0)+'٪</b></div>';
+      (st.armies||[]).forEach(function(a){
+        var nm=(st.names&&st.names[a.user_id])||a.user_id;
+        var mins=0; try{ mins=Math.max(0, 5-Math.floor((Date.now()-new Date(a.at).getTime())/60000)); }catch(e){}
+        h+='<div class="mp-row"><span>🛡 لشکرِ روی پل — '+esc(nm)+'</span><b>قدرت '+fmt(a.power)+(mins>0?' · ⏳ '+mins+' دقیقه':' · ✅ مستقر')+'</b></div>';
+      });
+      if(!(st.armies||[]).length) h+='<div class="mp-row"><span>پل بی‌مدافع است</span><b>اولین فاتح، فرمانروای نیل!</b></div>';
+      h+='<div class="mp-row"><span>لشکرِ لازم برای فتح</span><b>۵٫۰۰۰ 🐘 + ۲۵٫۰۰۰ ⚔️ + ۵۰٫۰۰۰ 🐺 + ۷۵٫۰۰۰ 📿</b></div>';
+      var haveTxt=['elephant','soldier','wolf','priest'].map(function(k){ return fmt(Math.min(my[k]||0, need[k]||0))+'/'+fmt(need[k]||0); }).join(' · ');
+      h+='<div class="mp-row"><span>لشکرِ آمادهٔ تو</span><b>'+haveTxt+'</b></div>';
+      if (st.my) h+='<div class="mp-row"><span>وضعیتِ تو</span><b>🛡 لشکرت روی پل مستقر است (قدرت '+fmt(st.my.power)+')</b></div>';
+      if (st.controller===(window.__MYID||0)){
+        h+='<div class="mp-row mp-unit"><span class="mp-lb">⚖️ عوارضِ من ٪ <i>(۰-۱۰)</i></span>'
+        +'<span class="mp-step"><input type="number" inputmode="numeric" min="0" max="10" value="'+(st.toll_pct||0)+'" id="brTollIn" class="mp-in" style="width:56px"><button id="brTollGo" class="mp-all">ثبت</button></span></div>'
+        +'<div class="mp-row mp-unit"><span class="mp-lb">🚫 تحریم/🕊 آزادی — آیدی</span>'
+        +'<span class="mp-step"><input type="number" inputmode="numeric" id="brSanIn" class="mp-in" style="width:110px"><button id="brSanOn" class="mp-all">تحریم</button><button id="brSanOff" class="mp-all">آزاد</button></span></div>';
+      }
+      h+='<div class="mp-hint">دکمهٔ پایینِ نقشه نیست — مثلِ قلعه‌ها، یورش با ضربه! عوارض از طلای مهاجم در لحظهٔ عبور کسر می‌شود؛ تحریم‌شده‌ها اصلاً عبور نمی‌کنند 🗿</div>';
+    } else {
+      var ok=['elephant','soldier','wolf','priest'].every(function(k){ return (my[k]||0)>=(need[k]||0); });
+      h='<div class="mp-t">⚔️ یورش به پل — تأییدِ نهایی</div>'
+      +'<div class="mp-row"><span>لشکرِ اعزامی</span><b>۵٫۰۰۰ 🐘 + ۲۵٫۰۰۰ ⚔️ + ۵۰٫۰۰۰ 🐺 + ۷۵٫۰۰۰ 📿</b></div>'
+      +'<div class="mp-row"><span>مسیر</span><b>مستقیم تا 🌉 — سپس ۵ دقیقه استقرار</b></div>'
+      +'<div class="mp-row"><span>اگر مدافعِ قوی‌تری باشد</span><b>کلِ لشکرِ اعزامی نابود می‌شود!</b></div>'
+      +'<div class="mp-row"><span>پس از ۵ دقیقهٔ استقرار</span><b>👑 پل و عوارض و تحریم، مالِ تو</b></div>'
+      +(ok?'<div class="mp-win"><i style="width:88%"></i></div>':'<div class="mp-hint">⚠️ لشکرِ کافی نداری — برگرد و اول لشکر بساز!</div>');
+    }
+    var btns = BRP.step===1
+      ? '<button class="bigbtn" id="brNext">⚔️ یورش به پل ›</button>'
+      : '<button class="bigbtn" id="brGo">🌉 یورش! — تأیید نهایی</button>';
+    $('mpBody').innerHTML=h;
+    $('mpBtns').innerHTML='<button class="bigbtn dark" id="brBack">‹ '+(BRP.step===1?'انصراف':'بازگشت')+'</button>'+btns;
+    $('brBack').onclick=function(){ if(BRP.step===1) closePrep(); else { BRP.step=1; renderBridgePrep(); } };
+    if (BRP.step===1){
+      var n=$('brNext'); if(n) n.onclick=function(){ BRP.step=2; renderBridgePrep(); };
+      var tg=$('brTollGo');
+      if(tg) tg.onclick=function(){
+        var v=parseFloat($('brTollIn').value||'0');
+        api('/api/bridge_toll', function(r){ toast(r&&r.ok?'⚖️ عوارض: '+r.toll_pct+'٪':'❌ نشد'); }, {pct:v||0});
+      };
+      ['brSanOn','brSanOff'].forEach(function(id, ix){
+        var b=$(id); if(!b) return;
+        b.onclick=function(){
+          var t=parseInt($('brSanIn').value||'0', 10);
+          if(!t) return toast('آیدی؟');
+          api('/api/bridge_sanction', function(r){ toast(r&&r.ok?'✅ ثبت شد':'❌ نشد'); }, {target:t, on:ix===0});
+        };
+      });
+    } else {
+      var g=$('brGo');
+      if(g) g.onclick=function(){
+        haptic('medium');
+        api('/api/bridge_send', function(r){
+          closePrep();
+          if (r && r.ok){ toast(r.msg||'یورش آغاز شد!'); window.__BANIM={t0:Date.now()}; }
+          else if (r && r.error==='not_enough') toast('🚫 لشکرِ کافی نداری: '+r.unit+' لازم='+fmt(r.need)+' داری='+fmt(r.have));
+          else toast('❌ نشد');
+        }, {}, function(){ toast('📡 اتصال قطع'); });
+      };
+    }
   }
 
   // ═══ سه صفحهٔ اطلاعات حمله — استپر دلخواه با تایپ ═══
@@ -4184,7 +4307,7 @@ window.__gmClose = function() {
       if(mh && !mh.dataset.v206){
         mh.dataset.v206 = '1';
         mh.innerHTML = _hubCard('pg-wallet', 'img/exch.webp', '👛 کیف پول', 'خزانهٔ شخصیِ تو', 'باز ✅')
-          + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'عقلِ فرعون — ۴۰ پیام/روز', 'زنده 🧠')
+          + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'فرعون — ۴۰ پیام/روز', 'زنده 🧠')
           + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
