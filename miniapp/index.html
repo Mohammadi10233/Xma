@@ -3517,9 +3517,56 @@ window.__gmClose = function() {
         ctx.globalAlpha=1;
       }
       ctx.restore();
+
+    (MAP3.att||[]).forEach(function(a){
+      var A=me, B=pts[a.target]; if(!A||!B) return;
+      var ph=_warPhaseOf(a);
+      var A2={x:px(A.x),y:py(A.y),uid:A.uid}, B2={x:px(B.x),y:py(B.y),uid:B.uid};
+      // V190 بهینه: اگر کل مسیر بیرون از دید است، اصلاً رسم نکن
+      if((A2.x<-160&&B2.x<-160)||(A2.x>W+160&&B2.x>W+160)||
+         (A2.y<-160&&B2.y<-160)||(A2.y>H+160&&B2.y>H+160)) return;
+      ctx.save();
+      if(ph.phase==='battle'){
+        var pulse=1+0.12*Math.sin(Date.now()/140);
+        _drawCurve(ctx,A2,B2,'rgba(255,80,60,.95)');
+        ctx.shadowColor='#ff5040'; ctx.shadowBlur=20*pulse;
+        ctx.fillStyle='#ff6b50'; ctx.beginPath(); ctx.arc(B2.x,B2.y,17*pulse,0,7); ctx.fill();
+        ctx.shadowBlur=0; ctx.font='bold 20px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('⚔️💥',B2.x,B2.y+6);
+        ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif';
+        ctx.fillText('جنگ! '+fmtDur(ph.left),B2.x,B2.y-30);
+      } else {
+        var pr=ph.phase==='returning'?1:ph.prog;
+        _drawCurve(ctx,A2,B2, ph.phase==='returning'?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
+        var tt=ph.phase==='returning'?1-pr:pr;
+        var P=_curveP(A2,B2,tt);
+        ctx.save(); ctx.translate(P.x,P.y);
+        ctx.shadowColor=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.shadowBlur=16;
+        ctx.fillStyle='rgba(20,12,40,.88)';
+        ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.fill();
+        ctx.strokeStyle=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.lineWidth=2.5; ctx.stroke();
+        ctx.shadowBlur=0; ctx.font='14px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(ph.phase==='returning'?'🏳️':'⚔️',0,5);
+        ctx.restore();
+        ctx.fillStyle=ph.phase==='returning'?'#a5f0bd':'#ffe9a8'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+        ctx.fillText((ph.phase==='returning'?'بازگشت ':'')+fmtDur(ph.left),P.x,P.y+30);
+        try{ MAP3._ac=MAP3._ac||{}; var cmp=MAP3._ac[a.id];
+          if(!cmp){ cmp=JSON.parse(a.army||'{}'); MAP3._ac[a.id]=cmp; }
+          var first=Object.keys(cmp)[0];
+          if(first){ ctx.font='12px sans-serif'; ctx.fillText(WAR_EM[first]+'×'+cmp[first],P.x,P.y-26); } }catch(e){}
+      }
+      ctx.restore();
+    });
+    MAPD.castles.forEach(function(c){
+      var x=px(c.x), y=py(c.y);
+      if(x<-40||x>W+40||y<-40||y>H+40) return;
+      drawCastle(ctx, c, x, y, cs);  // V205: قلعه‌هایِ سینمایی
+    });
+    ctx.restore();
       // 🌉 پلِ نیل — مثلِ قلعه‌ها بزرگ و مشخص (تپ‌پذیر!)
       var bc=window.__BRIDGE_CTRL;
       var pulse=1+0.08*Math.sin(Date.now()/420);
+      var bx=window.__BRIDGE.x, by=window.__BRIDGE.y, bxp=px(bx), byp=py(by);
       ctx.save();
       ctx.translate(bxp, byp);
       ctx.shadowColor= bc ? (bc.me ? '#2b8a3e' : '#c0392b') : '#ffd97a';
@@ -3567,51 +3614,6 @@ window.__gmClose = function() {
       } else if (el>=2600) { window.__BANIM=null; loadBridge(); }
     }
 
-    (MAP3.att||[]).forEach(function(a){
-      var A=me, B=pts[a.target]; if(!A||!B) return;
-      var ph=_warPhaseOf(a);
-      var A2={x:px(A.x),y:py(A.y),uid:A.uid}, B2={x:px(B.x),y:py(B.y),uid:B.uid};
-      // V190 بهینه: اگر کل مسیر بیرون از دید است، اصلاً رسم نکن
-      if((A2.x<-160&&B2.x<-160)||(A2.x>W+160&&B2.x>W+160)||
-         (A2.y<-160&&B2.y<-160)||(A2.y>H+160&&B2.y>H+160)) return;
-      ctx.save();
-      if(ph.phase==='battle'){
-        var pulse=1+0.12*Math.sin(Date.now()/140);
-        _drawCurve(ctx,A2,B2,'rgba(255,80,60,.95)');
-        ctx.shadowColor='#ff5040'; ctx.shadowBlur=20*pulse;
-        ctx.fillStyle='#ff6b50'; ctx.beginPath(); ctx.arc(B2.x,B2.y,17*pulse,0,7); ctx.fill();
-        ctx.shadowBlur=0; ctx.font='bold 20px sans-serif'; ctx.textAlign='center';
-        ctx.fillText('⚔️💥',B2.x,B2.y+6);
-        ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif';
-        ctx.fillText('جنگ! '+fmtDur(ph.left),B2.x,B2.y-30);
-      } else {
-        var pr=ph.phase==='returning'?1:ph.prog;
-        _drawCurve(ctx,A2,B2, ph.phase==='returning'?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
-        var tt=ph.phase==='returning'?1-pr:pr;
-        var P=_curveP(A2,B2,tt);
-        ctx.save(); ctx.translate(P.x,P.y);
-        ctx.shadowColor=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.shadowBlur=16;
-        ctx.fillStyle='rgba(20,12,40,.88)';
-        ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.fill();
-        ctx.strokeStyle=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.lineWidth=2.5; ctx.stroke();
-        ctx.shadowBlur=0; ctx.font='14px sans-serif'; ctx.textAlign='center';
-        ctx.fillText(ph.phase==='returning'?'🏳️':'⚔️',0,5);
-        ctx.restore();
-        ctx.fillStyle=ph.phase==='returning'?'#a5f0bd':'#ffe9a8'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
-        ctx.fillText((ph.phase==='returning'?'بازگشت ':'')+fmtDur(ph.left),P.x,P.y+30);
-        try{ MAP3._ac=MAP3._ac||{}; var cmp=MAP3._ac[a.id];
-          if(!cmp){ cmp=JSON.parse(a.army||'{}'); MAP3._ac[a.id]=cmp; }
-          var first=Object.keys(cmp)[0];
-          if(first){ ctx.font='12px sans-serif'; ctx.fillText(WAR_EM[first]+'×'+cmp[first],P.x,P.y-26); } }catch(e){}
-      }
-      ctx.restore();
-    });
-    MAPD.castles.forEach(function(c){
-      var x=px(c.x), y=py(c.y);
-      if(x<-40||x>W+40||y<-40||y>H+40) return;
-      drawCastle(ctx, c, x, y, cs);  // V205: قلعه‌هایِ سینمایی
-    });
-    ctx.restore();
     var hud=$('mapHud');
     if(hud && me) hud.innerHTML='👑 <b>'+esc(me.name)+'</b> · 🪖 '+fmtShort(MAPD.my_power||0)+' ⚡ · 🔍 '+Math.round(MAP3.zoom*100)+'٪';
   }
