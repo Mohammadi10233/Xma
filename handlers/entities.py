@@ -144,6 +144,19 @@ async def entity_race_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 f"{rb['name']} <b>— مسیر ابدی تو</b>\n\n"
                 f"💰 اقتصاد: <b>{en_num(int(rb['economy'] * 100))}٪</b>\n"
                 f"🌙 شب: <b>+{en_num(int(rb['night'] * 100))}٪</b>   ☀️ روز: <b>{en_num(int(rb['day'] * 100))}٪</b>\n\n")
+            # V215 (فرمان مالک): انرژیِ ۱۰۰۰٪ در پنلِ موجودیت
+            if race in (RACE_VAMPIRE, RACE_WEREWOLF):
+                try:
+                    from handlers.entity_common import energy_info as _ei
+                    _e, _lu, _lk, _rs = await _ei(db, user.id)
+                    _line = f"⚡ <b>انرژی: {en_num(int(_e))}٪</b> از {en_num(1000)}"
+                    if _lu:
+                        _line += " — ⏳ قفلِ شکار فعال است"
+                    else:
+                        _line += " — زوالِ خودکار فقط ۸ تا ۲۱"
+                    text += _line + "\n\n"
+                except Exception:
+                    pass
             if race == RACE_HUNTER:
                 # V193: پنلِ شکارچی — خالکوبی/مرحله/کول‌داون/۵ رویدادِ آخر
                 try:
