@@ -220,7 +220,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V214"  # V214 = تالارِ شعرِ نیل (بات+مینی‌اپ با رنگِ کلمه‌ها و جوایزِ ماهانه) + انرژیِ ۱۰۰۰٪ موجودیت‌ها + جوایزِ تازهٔ شکار + پنلِ فرزندان (ساختمانِ خودکار/واریزِ کدی/بیماری/ژنِ برتر/مرگ) + ازدواجِ اتمی + ژن‌هایِ زخمی و ترمیمِ ۱K + نقشهٔ لشکرِ دوباره‌متحرک — پایه: V213  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V215"  # V215 = رفعِ همهٔ گزارش‌هایِ مالک: رنگِ دکمه‌ها، خطایِ «شعرها»، تالارِ شعرِ مینی‌اپ (تابعِ گلوبال)، لیدربورد (loadLb گم‌شده)، شمارشِ سپاه (errcb)، بازی‌ها (مسیرِ نسبی)، باغِ مستقلِ کنارِ ساختمان، عوارضِ دلخواهِ پل، ساختمانِ فرزندان عینِ بازی + خزانه و دارایی (فعال‌سازیِ 2K×4)، ممنوعِ لینکِ شعر، ادمینِ کلِ شعرها (حذف)، انرژی در پنلِ موجودیت + زوالِ فقط ۸-۲۱ — پایه: V214 تالارِ شعرِ نیل (بات+مینی‌اپ با رنگِ کلمه‌ها و جوایزِ ماهانه) + انرژیِ ۱۰۰۰٪ موجودیت‌ها + جوایزِ تازهٔ شکار + پنلِ فرزندان (ساختمانِ خودکار/واریزِ کدی/بیماری/ژنِ برتر/مرگ) + ازدواجِ اتمی + ژن‌هایِ زخمی و ترمیمِ ۱K + نقشهٔ لشکرِ دوباره‌متحرک — پایه: V213  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -538,6 +538,9 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "poem_about": await poem_about_cb(update, ctx); return
         if data in ("poem_yes", "poem_no"):
             await poem_decide_cb(update, ctx, data == "poem_yes"); return
+        if data.startswith("poem_del_"):
+            from handlers.poetry import poem_del_cb
+            await poem_del_cb(update, ctx, int(data.split("_")[-1])); return
         if data.startswith("poem_pg_"):
             await poem_page_cb(update, ctx, int(data.split("_")[-1])); return
         if data.startswith("poem_rate_"):
@@ -553,6 +556,9 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "child_heal_menu":
             from handlers.children import child_heal_menu_cb
             await child_heal_menu_cb(update, ctx); return
+        if data == "child_treasury":
+            from handlers.children import child_treasury_cb
+            await child_treasury_cb(update, ctx); return
         if data == "child_deposit_help":
             from handlers.children import child_deposit_help_cb
             await child_deposit_help_cb(update, ctx); return
