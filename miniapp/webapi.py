@@ -2517,8 +2517,7 @@ def _children_ensure(cur):
         try:
             cur.execute(f"ALTER TABLE children ADD COLUMN {_col} {_ddl}")
         except Exception:
-            pass
-    con.commit()
+            pass  # commit در دستِ صداکننده
 
 
 def _child_work_minutes(lvl):
@@ -2725,8 +2724,7 @@ def _poem_ensure(cur):
     cur.execute("""CREATE TABLE IF NOT EXISTS poem_winners (
         month TEXT NOT NULL, rank INTEGER NOT NULL, uid INTEGER NOT NULL,
         poem_id INTEGER, score INTEGER DEFAULT 0, paid INTEGER DEFAULT 0,
-        PRIMARY KEY (month, rank))""")
-    con.commit()
+        PRIMARY KEY (month, rank))""")  # commit در دستِ صداکننده
 
 
 def _poem_html_mini(t):
