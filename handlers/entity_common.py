@@ -197,3 +197,113 @@ def is_night_now():
     """شب امپراطوری: 18 تا 6 (ایران UTC+3:30)"""
     h = int((datetime.now(timezone.utc).timestamp() + 3.5 * 3600) // 3600) % 24
     return h >= 18 or h < 6
+
+# ═══════════ V214: موتورِ انرژیِ خون‌آشام/گرگینه (فرمانِ مالک) ═══════════
+
+async def _ensure_energy_cols(db):
+    for _col, _ddl in (("energy_pct", "REAL DEFAULT 1000.0"),
+                       ("hunt_lock_until", "TEXT"),
+                       ("hunt_lock_kind", "TEXT DEFAULT ''")):
+        try:
+            await db.execute(f"ALTER TABLE entity_users ADD COLUMN {_col} {_ddl}")
+        except Exception:
+            pass
+
+
+async def energy_info(db, user_id):
+    """(energy, lock_until, lock_kind, restored) — قفلِ منقضی خودکار بازیابی می‌شود (۱۰۰۰٪)"""
+    await _ensure_energy_cols(db)
+    from datetime import datetime as _dt, timezone as _tz
+    row = await db.execute("SELECT energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users WHERE user_id=?",
+                           (int(user_id),)).fetchone()
+    e = float(row[0]) if row and row[0] is not None else float(config.ENERGY_MAX)
+    lu = row[1] if row else None
+    lk = (row[2] or "") if row else ""
+    restored = False
+    if lu:
+        try:
+            if _dt.now(_tz.utc) >= _dt.fromisoformat(lu):
+                e = float(config.ENERGY_MAX)
+                lu, lk, restored = None, "", True
+                await db.execute("UPDATE entity_users SET energy_pct=?, hunt_lock_until=NULL, hunt_lock_kind='' "
+                                 "WHERE user_id=?", (e, int(user_id)))
+                await db.commit()
+        except Exception:
+            pass
+    return e, lu, lk or "", restored
+
+
+async def energy_spend(db, user_id, amount, lock_kind):
+    """کاهشِ انرژی؛ رسیدن به صفر ← قفلِ تصادفیِ ۲-۵ روزه. برمی‌گرداند (energy, lock_days|None)"""
+    await _ensure_energy_cols(db)
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    row = await db.execute("SELECT energy_pct FROM entity_users WHERE user_id=?", (int(user_id),)).fetchone()
+    e = float(row[0]) if row and row[0] is not None else float(config.ENERGY_MAX)
+    e = max(0.0, e - max(0.0, float(amount)))
+    if e <= 0.0:
+        days = int(random.randint(*config.ENERGY_LOCK_DAYS))
+        until = (_dt.now(_tz.utc) + _td(days=days)).isoformat()
+        await db.execute("UPDATE entity_users SET energy_pct=0, hunt_lock_until=?, hunt_lock_kind=? "
+                         "WHERE user_id=?", (until, str(lock_kind), int(user_id)))
+        await db.commit()
+        return 0.0, days
+    await db.execute("UPDATE entity_users SET energy_pct=? WHERE user_id=?", (e, int(user_id)))
+    await db.commit()
+    return e, None
+
+
+async def entity_energy_tick(db, ctx=None):
+    """هر ساعت: زوالِ ۵-۲۵٪ بی‌صدا + قفلِ خودکارِ صفرها + بازگشتِ ۱۰۰۰٪ قفل‌هایِ تمام‌شده"""
+    try:
+        await _ensure_energy_cols(db)
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+        now = _dt.now(_tz.utc)
+        rows = await db.execute("SELECT user_id, energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users "
+                                "WHERE race IN ('vampire','werewolf')").fetchall()
+        for (uid, e, lu, lk) in rows:
+            try:
+                e = float(e) if e is not None else float(config.ENERGY_MAX)
+                if lu:
+                    expired = False
+                    try:
+                        expired = now >= _dt.fromisoformat(lu)
+                    except Exception:
+                        expired = True
+                    if expired:
+                        await db.execute("UPDATE entity_users SET energy_pct=?, hunt_lock_until=NULL, "
+                                         "hunt_lock_kind='' WHERE user_id=?", (float(config.ENERGY_MAX), int(uid)))
+                        await db.commit()
+                        if ctx:
+                            try:
+                                await ctx.bot.send_message(
+                                    int(uid), "⚡ <b>انرژیِ شبانه‌ات دوباره ۱۰۰۰٪ شد!</b>\n"
+                                    "شکارِ کاربران (و اگر شکارچی فرسوده‌ات کرده بود، شکارِ انفرادی هم) باز شد — شب مالِ توست! 🌙",
+                                    parse_mode="HTML")
+                            except Exception:
+                                pass
+                    continue
+                decay = float(random.uniform(*config.ENERGY_DECAY_PER_HOUR))
+                ne = max(0.0, e - decay)
+                if ne <= 0.0:
+                    days = int(random.randint(*config.ENERGY_LOCK_DAYS))
+                    until = (now + _td(days=days)).isoformat()
+                    kind = "users"  # زوالِ عادی/گل ← فقط شکارِ کاربران قفل می‌شود
+                    await db.execute("UPDATE entity_users SET energy_pct=0, hunt_lock_until=?, hunt_lock_kind=? "
+                                     "WHERE user_id=?", (until, kind, int(uid)))
+                    await db.commit()
+                    if ctx:
+                        try:
+                            await ctx.bot.send_message(
+                                int(uid), "🪫 <b>انرژیِ تو صفر شد!</b> (زوالِ طبیعیِ شب)\n"
+                                f"⏳ {days} روز شکارِ کاربران ممنوع است — شکارِ انفرادی باز است.\n"
+                                "⚡ بعد از آن انرژی خودکار ۱۰۰۰٪ برمی‌گردد.", parse_mode="HTML")
+                        except Exception:
+                            pass
+                else:
+                    await db.execute("UPDATE entity_users SET energy_pct=? WHERE user_id=?", (ne, int(uid)))
+                    await db.commit()
+            except Exception:
+                continue
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"entity_energy_tick: {e}")
