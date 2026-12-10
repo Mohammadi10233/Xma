@@ -18,7 +18,7 @@ AUTO_DELETE_SECONDS = 120
 QUIZ_DELETE_SECONDS = 30
 # V197: سیستمِ معرفی (Referral)
 BOT_USERNAME = "Pharaohsofegbot"
-BOT_VERSION = "V213"  # V207 = کارتِ مینیمال + هوش مصنوعی + ژنتیک + تم‌ها — خانهٔ مشترکِ نسخه
+BOT_VERSION = "V214"  # V207 = کارتِ مینیمال + هوش مصنوعی + ژنتیک + تم‌ها — خانهٔ مشترکِ نسخه
 # V199 (فرمان مالک): جوایزِ سنگینِ معرفی — ارزشِ دعوت واقعاً بالا رفت!
 REF_REWARD_GOLD_REFERRER = 50000      # 🪙 طلا برای دعوت‌کننده
 REF_REWARD_WHEAT_REFERRER = 60000     # 🌾 گندم برای دعوت‌کننده
@@ -525,3 +525,15 @@ WAR_ITEM_DAILY_LIMIT = 2               # حداکثر مصرف روزانه هر
 #      TELEGRAM_PROXY_URL = "http://127.0.0.1:8888"       (HTTP پروکسی)
 # خالی = بدون پروکسی. با متغیر محیطی هم می‌شود: TELEGRAM_PROXY_URL=... bash start.sh
 TELEGRAM_PROXY_URL = os.environ.get("TELEGRAM_PROXY_URL", "")
+
+# ═══════════ V214: انرژیِ موجودیت‌ها + جوایزِ تازهٔ شکار (فرمانِ مالک) ═══════════
+ENERGY_MAX = 1000.0                      # انرژیِ خون‌آشام/گرگینه — سقفِ ۱۰۰۰٪
+ENERGY_DECAY_PER_HOUR = (5.0, 25.0)      # زوالِ ساعتیِ بی‌صدا (ضدِ اسپم)
+ENERGY_LOCK_DAYS = (2, 5)                # صفرشدنِ انرژی ← قفلِ تصادفیِ ۲-۵ روزه
+BITE_VICTIM_ENERGY_DRAIN = (10.0, 50.0)  # گاز به کاربرِ موجودیت‌دار ← کشتِ انرژیِ قربانی
+FLOWER_ENERGY_DRAIN = (50.0, 250.0)      # گلِ شاه‌پسند ← کشتِ انرژیِ مهاجم
+HUNTER_ENERGY_DRAIN = (150.0, 450.0)     # شکارچی ← کشتِ انرژیِ خون‌آشام/گرگینه (قفلِ کامل)
+SOLO_HUNT_REWARDS = {"gold": (20_000, 150_000), "wheat": (40_000, 200_000), "stone": (2_000, 20_000),
+                     "wood": (2_500, 25_000), "credit": (10, 50), "xp": (50, 200), "blood": (10, 35)}
+USER_HUNT_REWARDS = {"gold": (1_000, 70_000), "wheat": (2_000, 90_000), "stone": (200, 2_000),
+                     "wood": (200, 3_000), "credit": (2, 10), "xp": (90, 400), "blood": (20, 50)}
