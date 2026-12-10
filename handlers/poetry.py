@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from telegram import Update, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from db import get_db, ensure_user
-from utils.keyboards import IKB, KB, safe_edit_or_reply, back_button
+from utils.keyboards import IKB, KB, safe_edit_or_reply, back_button, COLOR_GREEN, COLOR_BLUE, COLOR_RED, COLOR_YELLOW
 from utils.helpers import touch_user, to_persian_num, esc
 from handlers.common import respond
 from config import ADMIN_ID
@@ -85,7 +85,17 @@ def profanity_check(text: str):
 
 
 # ═══════════ HTML پشتیبانی‌شده ═══════════
-_ALLOWED_TAGS = ("b", "i", "u", "s", "code", "pre", "blockquote", "tg-spoiler")
+_ALLOWED_TAGS = ("b", "i", "u", "s", "code", "pre", "blockquote", "tg-spoiler")  # V215: a حذف — لینک ممنوع
+_LINK_RE = None
+
+
+def has_link(text: str) -> bool:
+    """V215 (فرمانِ مالک): لینک/آیدیِ خارجی در شعر ممنوع"""
+    global _LINK_RE
+    import re as _re
+    if _LINK_RE is None:
+        _LINK_RE = _re.compile(r"https?://|www\.|t\.me/|@[A-Za-z0-9_]{5,}|\.com|\.ir|\.org|\.net", _re.I)
+    return bool(_LINK_RE.search(text or ""))
 
 
 def sanitize_poem_html(raw: str):
@@ -95,7 +105,7 @@ def sanitize_poem_html(raw: str):
     t = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     for tag in _ALLOWED_TAGS:
         t = t.replace(f"&lt;{tag}&gt;", f"<{tag}>").replace(f"&lt;/{tag}&gt;", f"</{tag}>")
-    # لینک — فقط http/https
+    # V215: لینک در شعر ممنوع — هیچ تگِ a باز نمی‌شود
     def _link(m):
         url = m.group(1).replace("&amp;", "&")
         if re.match(r"^https?://[^\s\"'<>&]+$", url, re.I):
@@ -143,7 +153,7 @@ def _guide_html() -> str:
         "• خط‌خورده: <code>&lt;s&gt;نیل&lt;/s&gt;</code> ← <s>نیل</s>\n"
         "• کدِ یک‌خطی (کپی‌شدنی): <code>نیلِ طلایی</code>\n"
         "• بلوکِ کد چندخطی:\n<code>مصر، مادرِ تاریخ\nایستاده بر ابر</code>\n"
-        "• لینک: <code>&lt;a href=\"https://t.me/Pharaohsofegbot\"&gt;خانهٔ فرعون&lt;/a&gt;</code>\n"
+        "• ⛔ لینک و آیدیِ خارجی در شعر ممنوع است 🗿\n"
         "• نقل‌قول: <code>&lt;blockquote&gt;مصر&lt;/blockquote&gt;</code>\n"
         "• مخفی (اسپویلر): <code>&lt;tg-spoiler&gt;رازِ هرم&lt;/tg-spoiler&gt;</code> ← <tg-spoiler>رازِ هرم</tg-spoiler>\n\n"
         "⚠️ تگ‌هایِ دیگر و کدِ خطرناک خودکار خنثی می‌شوند.</blockquote>"
@@ -162,16 +172,17 @@ POEM_ABOUT_TXT = (
     "🥇 ۱۰۰K طلا + ۱۰۰K گندم + ۳۰K سنگ + ۳۰K چوب + ۱K سرباز + ۵K گوشت + ۱K خون\n"
     "🥈 ۷۵K طلا + ۷۵K گندم + ۲۰K سنگ + ۲۰K چوب + ۷۰۰ سرباز + ۳K گوشت + ۶۵۰ خون\n"
     "🥉 ۴۰K طلا + ۴۰K گندم + ۵K سنگ + ۵K چوب + ۴۵۰ سرباز + ۱K گوشت + ۲۷۵ خون\n"
-    "• در مینی‌اپ (خانه ← مشاعرهٔ نیل) با <b>رنگِ دلخواهِ هر کلمه</b> شعرت را نقاشی کن — ۵۰ شعرِ آخر آنجاست!\n\n"
+    "• در مینی‌اپ (خانه ← مشاعرهٔ نیل) با <b>رنگِ دلخواهِ هر کلمه</b> شعرت را نقاشی کن — ۵۰ شعرِ آخر آنجاست!\n"
+    "• لینک و آیدیِ خارجی ممنوع؛ ادمینِ کل می‌تواند هر شعری را حذف کند 🗿\n\n"
     "«هر که از نیل شعر بگیرد، بر تختِ ستاره‌ها می‌نشیند» 🌙"
 )
 
 
 def _menu_kb():
     return KB([
-        [IKB("✍️ شعر نویسی", "poem_write"), IKB("📜 شعرها", "poem_list")],
-        [IKB("🏆 برترینِ شاعرانِ فراعنه", "poem_top"), IKB("📖 دربارهٔ شعر نویسی", "poem_about")],
-        [IKB("🔙", "more_media")],
+        [IKB("✍️ شعر نویسی", "poem_write", COLOR_GREEN), IKB("📜 شعرها", "poem_list", COLOR_BLUE)],
+        [IKB("🏆 برترینِ شاعرانِ فراعنه", "poem_top", COLOR_YELLOW), IKB("📖 دربارهٔ شعر نویسی", "poem_about", COLOR_BLUE)],
+        [IKB("🔙", "more_media", COLOR_RED)],
     ])
 
 
@@ -209,7 +220,7 @@ async def poem_write_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await db.commit()
     finally:
         await db.close()
-    if n >= POEM_DAILY_LIMIT:
+    if n >= POEM_DAILY_LIMIT and q.from_user.id != ADMIN_ID:
         await safe_edit_or_reply(q, "🕳 سهمیهٔ امروزت پر شد — فردا با قلمِ تازه بازگرد، شاعر! 🌙", _menu_kb())
         return
     POEM_WAIT.add(u.id)
@@ -220,7 +231,7 @@ async def poem_write_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
            "• <b>فحش در شعرِ فرعونی ممنوع:</b> شعرِ آلوده رد می‌شود و کلمه‌اش ستاره‌دار اعلام می‌گردد 🗿\n"
            "• بعد از فرستادن، «تأیید و انتشار» یا «انصراف» می‌بینی.\n"
            + _guide_html())
-    await safe_edit_or_reply(q, txt, KB([[IKB("✖️ انصراف", "poem_cancel")], [IKB("🔙", "poem_menu")]]))
+    await safe_edit_or_reply(q, txt, KB([[IKB("✖️ انصراف", "poem_cancel", COLOR_RED)], [IKB("🔙", "poem_menu", COLOR_BLUE)]]))
 
 
 async def poem_cancel_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -238,7 +249,13 @@ async def handle_poem_input(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if len(raw) > POEM_MAX_LEN:
         await update.message.reply_text(
             f"📏 شعرت {to_persian_num(len(raw))} کاراکتر است — سقفِ {to_persian_num(POEM_MAX_LEN)}! کوتاهش کن، شاعر 🗿",
-            parse_mode="HTML", reply_markup=KB([[IKB("✖️ انصراف", "poem_cancel")]]))
+            parse_mode="HTML", reply_markup=KB([[IKB("✖️ انصراف", "poem_cancel", COLOR_RED)]]))
+        return True
+    if has_link(raw):
+        await update.message.reply_text(
+            "🔗 <b>لینک در شعر نویسی ممنوع است!</b> 🗿\n"
+            "آدرسِ سایت/تلگرام و آیدیِ خارجی بردار و فقط شعر بسرا.",
+            parse_mode="HTML", reply_markup=KB([[IKB("✖️ انصراف", "poem_cancel", COLOR_RED)]]))
         return True
     clean, bad = profanity_check(raw)
     if not clean:
@@ -275,7 +292,7 @@ async def poem_decide_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, ok: boo
         async with db.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND date(created_at)=date('now','localtime')",
                               (u.id,)) as cur:
             n = (await cur.fetchone())[0]
-        if n >= POEM_DAILY_LIMIT:
+        if n >= POEM_DAILY_LIMIT and u.id != ADMIN_ID:
             await db.commit()
             await safe_edit_or_reply(q, "🕳 سهمیهٔ امروزت بین پیش‌نمایش و تأیید پر شد!", _menu_kb())
             return
@@ -320,7 +337,8 @@ async def _poem_page_text(uid: int, page: int):
         async with db.execute("SELECT COALESCE(AVG(score),0), COUNT(*) FROM poem_ratings WHERE poem_id=?",
                               (pid,)) as cur:
             avg, votes = await cur.fetchone()
-        mine = await db.execute("SELECT score FROM poem_ratings WHERE poem_id=? AND voter=?", (pid, uid)).fetchone()
+        _mc = await db.execute("SELECT score FROM poem_ratings WHERE poem_id=? AND voter=?", (pid, uid))
+        mine = await _mc.fetchone()
         await db.commit()
         body = _tg_html(phtml) if phtml else esc(ptext)
         when = ""
@@ -339,20 +357,22 @@ async def _poem_page_text(uid: int, page: int):
         await db.close()
 
 
-def _poem_kb(page: int, total: int, pid):
-    rate = [IKB(n, f"poem_rate_{pid}_{i}") for i, n in
+def _poem_kb(page: int, total: int, pid, uid=None):
+    rate = [IKB(n, f"poem_rate_{pid}_{i}", COLOR_YELLOW) for i, n in
             ((1, "1️⃣"), (2, "2️⃣"), (3, "3️⃣"), (4, "4️⃣"), (5, "5️⃣"))] if pid else []
     rows = []
     if rate:
         rows.append(rate)
     nav = []
     if page > 0:
-        nav.append(IKB("⬅️ قبلی", f"poem_pg_{page - 1}"))
+        nav.append(IKB("⬅️ قبلی", f"poem_pg_{page - 1}", COLOR_BLUE))
     if page < total - 1:
-        nav.append(IKB("بعدی ➡️", f"poem_pg_{page + 1}"))
+        nav.append(IKB("بعدی ➡️", f"poem_pg_{page + 1}", COLOR_BLUE))
     if nav:
         rows.append(nav)
-    rows.append([IKB("🔙", "poem_menu")])
+    if pid and uid == ADMIN_ID:  # V215: ادمینِ کل — حذفِ هر شعر
+        rows.append([IKB("🗑 حذفِ این شعر (فرمانِ اعظم)", f"poem_del_{pid}", COLOR_RED)])
+    rows.append([IKB("🔙", "poem_menu", COLOR_RED)])
     return KB(rows)
 
 
@@ -361,7 +381,7 @@ async def poem_list_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     uid = q.from_user.id
     page = POEM_PAGE.get(uid, 0)
     txt, pid, total = await _poem_page_text(uid, page)
-    await safe_edit_or_reply(q, txt, _poem_kb(page, total, pid))
+    await safe_edit_or_reply(q, txt, _poem_kb(page, total, pid, uid))
 
 
 async def poem_page_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, page: int):
@@ -372,9 +392,9 @@ async def poem_page_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, page: int
     try:
         await update.callback_query.edit_message_text(txt, parse_mode="HTML",
                                                       disable_web_page_preview=True,
-                                                      reply_markup=_poem_kb(page, total, pid))
+                                                      reply_markup=_poem_kb(page, total, pid, uid))
     except Exception:
-        await safe_edit_or_reply(update.callback_query, txt, _poem_kb(page, total, pid))
+        await safe_edit_or_reply(update.callback_query, txt, _poem_kb(page, total, pid, uid))
 
 
 async def poem_rate_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, pid: int, score: int):
@@ -390,7 +410,7 @@ async def poem_rate_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, pid: int,
             await q.answer("شعر پیدا نشد!", show_alert=True)
             await db.close()
             return
-        if int(row[0]) == int(uid):
+        if int(row[0]) == int(uid) and uid != ADMIN_ID:  # V215: ادمینِ کل آزاد است
             await db.commit()
             await db.close()
             await q.answer("🗿 روی شعرِ خودت نمره نمی‌گذارند!", show_alert=True)
@@ -411,7 +431,7 @@ async def poem_rate_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, pid: int,
     txt, pid2, total = await _poem_page_text(uid, page)
     try:
         await q.edit_message_text(txt, parse_mode="HTML", disable_web_page_preview=True,
-                                  reply_markup=_poem_kb(page, total, pid2))
+                                  reply_markup=_poem_kb(page, total, pid2, uid))
     except Exception:
         pass
 
@@ -444,6 +464,33 @@ async def poem_top_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                      "🥉 ۴۰K طلا+گندم، ۵K سنگ+چوب، ۴۵۰ سرباز، ۱K گوشت، ۲۷۵ خون")
         txt = "\n".join(lines)
     await safe_edit_or_reply(q, txt, KB([[IKB("🔙", "poem_menu")]]))
+
+
+async def poem_del_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, pid: int):
+    """V215: ادمینِ کل — حذفِ شعر با همهٔ نمره‌ها"""
+    q = update.callback_query
+    if q.from_user.id != ADMIN_ID:
+        await q.answer("🔒 فقط فرعونِ اعظم!", show_alert=True)
+        return
+    db = await get_db()
+    try:
+        await ensure_poem_tables(db)
+        await db.execute("DELETE FROM poems WHERE id=?", (pid,))
+        await db.execute("DELETE FROM poem_ratings WHERE poem_id=?", (pid,))
+        await db.commit()
+    finally:
+        try:
+            await db.close()
+        except Exception:
+            pass
+    await q.answer(f"🗑 شعرِ #{pid} با همهٔ نمره‌ها حذف شد")
+    POEM_PAGE[q.from_user.id] = 0
+    txt, pid2, total = await _poem_page_text(q.from_user.id, 0)
+    try:
+        await q.edit_message_text(txt, parse_mode="HTML", disable_web_page_preview=True,
+                                  reply_markup=_poem_kb(0, total, pid2, q.from_user.id))
+    except Exception:
+        pass
 
 
 async def poem_about_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
