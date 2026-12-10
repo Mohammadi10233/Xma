@@ -11,8 +11,9 @@ import json, random, logging
 from datetime import datetime, timedelta, timezone
 from telegram import Update
 from telegram.ext import ContextTypes
-from db import get_db, get_user, ensure_user
-from utils.keyboards import IKB, KB, safe_edit_or_reply
+from db import get_db, get_user, ensure_user, upgrade_cost as game_upgrade_cost, \
+    production_rate as game_production_rate, BUILDING_MAX_LEVEL
+from utils.keyboards import IKB, KB, safe_edit_or_reply, COLOR_GREEN, COLOR_BLUE, COLOR_RED, COLOR_YELLOW
 from utils.helpers import touch_user, to_persian_num, esc, en_num
 from handlers.common import respond
 from config import ADMIN_ID
@@ -23,18 +24,39 @@ TEHRAN = timezone(timedelta(hours=3, minutes=30))
 CHILD_MAX_ALIVE = 7
 DEPOSIT_DAILY_CAP = 20_000          # برای هر ارز، برای هر فرزند
 PARENT_SHARE = 0.04                 # ۴٪ روزانه
-UPGRADE_BASE_COST = 3_000           # × سطحِ جدید
+UPGRADE_BASE_COST = 3_000           # منسوخ — V215: هزینهٔ عینِ بازی
 HEAL_COST_GOLD = 5_000
-REST_MINUTES = 15
-BUILDING_TYPES = {
-    "farm": ("🌾 مزرعهٔ کوچک", "wheat"),
-    "mine": ("⛏ معدنِ خانوادگی", "stone"),
-    "wood": ("🪓 جنگلِ کوچک", "wood"),
+REST_MINUTES = 15                   # فقط استراحت — تفاوتِ تنها با ساختمانِ خودِ بازی
+WORK_MINUTES = 60                   # یک چرخهٔ کار = یک ساعتِ تولیدِ عینِ بازی
+CHILD_SEED_NEED = 2_000             # فعال‌سازی: حداقلِ ۲K از هر ۴ ارز
+BUILDING_TYPES = {                  # کلیدِ فرزند ← نوعِ ساختمانِ خودِ بازی
+    "farm": ("🌾 مزرعهٔ کوچک", "wheat", "farm"),
+    "mine": ("⛏ معدنِ خانوادگی", "stone", "mine"),
+    "wood": ("🪓 جنگلِ کوچک", "wood", "woodshop"),
 }
+
+
+def child_upgrade_cost(bkey, new_lvl):
+    """هزینهٔ ارتقاء = دقیقاً همان جدولِ ساختمانِ خودِ بازی 🗿"""
+    _nm, _cur, gtype = BUILDING_TYPES[bkey]
+    try:
+        c = game_upgrade_cost(gtype, int(new_lvl))
+    except Exception:
+        c = {"gold": 3_000 * int(new_lvl)}
+    return {k: int(v or 0) for k, v in dict(c).items() if k in ("gold", "wheat", "stone", "wood")}
+
+
+def child_production(bkey, lvl):
+    """تولیدِ هر چرخه = تولیدِ ساعتیِ عینِ بازی"""
+    _nm, _cur, gtype = BUILDING_TYPES[bkey]
+    try:
+        return int(game_production_rate(gtype, int(lvl)) or 0)
+    except Exception:
+        return int(lvl) * 100
 FOOTER = ("📌 <b>در آینده ممکن است تغییرات یا آپدیت‌هایی صورت بگیرد و چیز‌هایی اضافه یا کم کنیم — "
           "منتظر آپدیت‌های خفنمون باشید…</b>\n"
-          "<b>هر مشکل یا باگی دیدید یا انتقادی داشتید از قسمت «📂 دیگر ← 🤖 هوش مصنوعی» (یا پیامِ مستقیم "
-          "به @Pharaohsofegbot) به ما اعلام کنید…</b>")
+          "<b>هر مشکل یا باگی دیدید یا انتقادی داشتید از قسمت «📂 دیگر ← رسانه و راهنما ← راهنما ← "
+          "نظر دهی» به ما اعلام کنید…</b>")
 
 
 def _now():
@@ -49,6 +71,7 @@ async def ensure_children_cols(db):
         ("last_tick", "TEXT"), ("last_payout", "TEXT"),
         ("deposit_day", "TEXT"), ("deposited", "TEXT DEFAULT '{}'"),
         ("genome_num", "TEXT DEFAULT '{}'"),
+        ("activated", "INTEGER DEFAULT 0"), ("seeded", "TEXT DEFAULT '{}'"),
     ]
     for c, ddl in cols:
         try:
@@ -62,15 +85,11 @@ def _bld_init():
 
 
 def work_minutes(lvl):
-    return max(25, 240 - int(lvl) * 20)
+    return WORK_MINUTES  # V215: هر چرخه یک ساعتِ کارِ کامل — تولیدِ عینِ بازی
 
 
 def produce_amount(lvl):
-    return int(lvl) * 800
-
-
-def upgrade_cost(new_lvl):
-    return UPGRADE_BASE_COST * int(new_lvl)
+    return 0  # منسوخ — تولید از child_production(bkey, lvl)
 
 
 def child_age_days(born_at):
@@ -173,6 +192,9 @@ async def _backfill_children(db):
             "buildings=CASE WHEN buildings='{}' THEN ? ELSE buildings END, "
             "last_tick=COALESCE(last_tick,?), genome_num=COALESCE(NULLIF(genome_num,'{}'),?) WHERE id=?",
             (code, lifespan, json.dumps(_bld_init()), _now().isoformat(), json.dumps({}), r["id"]))
+        # V215: اگر چرخه‌هایِ قدیمیِ خزانه نیستند — همهٔ ارزها در seeded لحاظ شوند
+        _sc = await db.execute("SELECT seeded FROM children WHERE id=?", (r["id"],))
+        _srow = await _sc.fetchone()
     await db.commit()
 
 
@@ -258,12 +280,17 @@ async def children_panel(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 f"   • سودِ ۴٪ روزانه به پدر و مادر + واریز تا ۲۰K/روزِ هر ارز\n")
     else:
         lines.append("هنوز فرزندی نداری — با «🍼 بچه‌دار شدن» قدمِ بعدیِ خانواده را بردار!\n")
+    _act = any(int(dict(ch).get("activated") or 0) for ch in kids) if kids else False
+    if kids and not _act:
+        lines.append("⚠️ <b>ساختمان‌ها هنوز غیرفعال‌اند!</b> برای نخستینِ بار حداقلِ "
+                     f"{to_persian_num(CHILD_SEED_NEED)} از هر ۴ ارز (طلا/گندم/سنگ/چوب) به خزانهٔ فرزند واریز کن — "
+                     "دکمهٔ «🏦 خزانه و دارایی» را ببین.\n")
     lines.append("ℹ️ فقط ساختمان، جایزهٔ روزانه و پزشکیِ فرزندان کار می‌کند. حداکثرِ ۷ فرزند.\n")
     lines.append(FOOTER)
     kb = KB([
-        [IKB("🍼 بچه‌دار شدن", "reproduce_menu"), IKB("🏗 ارتقاء ساختمانِ فرزند", "child_build_menu")],
-        [IKB("💊 پزشکیِ فرزند", "child_heal_menu"), IKB("💰 راهنمای واریز", "child_deposit_help")],
-        [IKB("🔙", "social_menu")],
+        [IKB("🍼 بچه‌دار شدن", "reproduce_menu", COLOR_GREEN), IKB("🏗 ارتقاء ساختمانِ فرزند", "child_build_menu", COLOR_YELLOW)],
+        [IKB("🏦 خزانه و دارایی", "child_treasury", COLOR_BLUE), IKB("💊 پزشکیِ فرزند", "child_heal_menu", COLOR_BLUE)],
+        [IKB("💰 راهنمای واریز", "child_deposit_help", COLOR_YELLOW), IKB("🔙", "social_menu", COLOR_RED)],
     ])
     await respond(update, ctx, "\n".join(lines), kb, is_important=True)
 
@@ -278,21 +305,26 @@ async def child_build_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     finally:
         await db.close()
     if not kids:
-        await safe_edit_or_reply(q, "👶 فرزندی نداری — اول خانواده‌ات را بساز!", KB([[IKB("🔙", "children_menu")]]))
+        await safe_edit_or_reply(q, "👶 فرزندی نداری — اول خانواده‌ات را بساز!", KB([[IKB("🔙", "children_menu", COLOR_RED)]]))
         return
     rows = []
     for ch in kids[:7]:
         c = _row_dict(ch)
         blds = _blds(c)
         sick = _is_sick(c)
-        for bkey, (bn, _cur) in BUILDING_TYPES.items():
+        act = "✅" if int(c.get("activated") or 0) else "⛔غیرفعال"
+        for bkey, (bn, _cur, _gt) in BUILDING_TYPES.items():
             b = blds.get(bkey) or {"lvl": 1}
-            cost = upgrade_cost(int(b.get("lvl", 1)) + 1)
-            rows.append([IKB(f"{bn} — سطحِ {to_persian_num(b.get('lvl', 1))} ← {to_persian_num(cost)} طلا",
-                             f"child_up_{c['id']}_{bkey}" if not sick else "child_noop")])
-    rows.append([IKB("🔙", "children_menu")])
+            cost = child_upgrade_cost(bkey, int(b.get("lvl", 1)) + 1)
+            cstr = " + ".join(f"{to_persian_num(v)} { {'gold': 'طلا', 'wheat': 'گندم', 'stone': 'سنگ', 'wood': 'چوب'}[k] }" for k, v in cost.items() if v)
+            rows.append([IKB(f"{bn} — سطحِ {to_persian_num(b.get('lvl', 1))} ← {cstr}",
+                             f"child_up_{c['id']}_{bkey}" if (not sick and int(c.get("activated") or 0)) else "child_noop",
+                             COLOR_YELLOW)])
+        rows.append([IKB(f"مجموعهٔ {esc((c.get('name') or 'فرزند')[:12])}: {act}", "child_noop", COLOR_BLUE)])
+    rows.append([IKB("🔙", "children_menu", COLOR_RED)])
     txt = ("🏗 <b>ارتقاء ساختمانِ فرزندان</b>\n\n"
-           "• هر سطح: تولیدِ سریع‌تر و بیشتر (چرخهٔ خودکار: کار ← جمعِ خودکار ← ۱۵ دقیقه استراحت)\n"
+           "• هزینه و تولید <b>دقیقاً عینِ ساختمان‌هایِ خودِ بازی</b> (۵۰ سطح) — تنها فرق: هر چرخهٔ ۶۰ دقیقه‌ای، ۱۵ دقیقه استراحت دارد 🗿\n"
+           "• ساختمان‌ها تا فعال‌سازیِ خزانه (۲K از هر ۴ ارز) کار نمی‌کنند — «🏦 خزانه و دارایی»\n"
            "• وقتی فرزند بیمار است، هیچ ارتقایی ممکن نیست تا سلامتش 🤒\n")
     await safe_edit_or_reply(q, txt, KB(rows))
 
@@ -326,14 +358,28 @@ async def child_upgrade_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cid: 
         blds = _blds(c)
         b = blds.get(bkey) or {"lvl": 1, "prog": 0.0}
         nl = int(b.get("lvl", 1)) + 1
-        cost = upgrade_cost(nl)
-        me = await get_user(db, uid)
-        if not me or (me.get("gold") or 0) < cost:
+        if nl > int(BUILDING_MAX_LEVEL):
             await db.commit()
             await db.close()
-            await q.answer(f"💰 {to_persian_num(cost)} طلا لازم است!", show_alert=True)
+            await q.answer("🏰 سقفِ سطح — مثلِ خودِ بازی، ۵۰!", show_alert=True)
             return
-        await db.execute("UPDATE users SET gold=MAX(0,gold-?) WHERE user_id=?", (cost, uid))
+        cost = child_upgrade_cost(bkey, nl)
+        me = await get_user(db, uid)
+        if not me:
+            await db.commit()
+            await db.close()
+            await q.answer("کاربر پیدا نشد!", show_alert=True)
+            return
+        short = {k: max(0, int(v) - int(me.get(k) or 0)) for k, v in cost.items() if v and v > int(me.get(k) or 0)}
+        if short:
+            await db.commit()
+            await db.close()
+            need = " + ".join(f"{to_persian_num(v)} { {'gold': 'طلا', 'wheat': 'گندم', 'stone': 'سنگ', 'wood': 'چوب'}[k] }" for k, v in short.items())
+            await q.answer(f"💰 کم داری: {need}", show_alert=True)
+            return
+        for k, v in cost.items():
+            if v:
+                await db.execute(f"UPDATE users SET {k}=MAX(0,{k}-?) WHERE user_id=?", (v, uid))
         b["lvl"] = nl
         b["prog"] = 0.0
         blds[bkey] = b
@@ -365,12 +411,12 @@ async def child_heal_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         c = _row_dict(ch)
         if _is_sick(c):
             sick_rows.append([IKB(f"💊 درمانِ {esc((c.get('name') or 'فرزند')[:14])} — {to_persian_num(HEAL_COST_GOLD)} طلا",
-                                  f"child_heal_{c['id']}")])
+                                  f"child_heal_{c['id']}", COLOR_GREEN)])
     if not sick_rows:
         await safe_edit_or_reply(q, "✅ همهٔ فرزندان سالم‌اند — نیازی به پزشکی نیست!",
                                  KB([[IKB("🔙", "children_menu")]]))
         return
-    sick_rows.append([IKB("🔙", "children_menu")])
+    sick_rows.append([IKB("🔙", "children_menu", COLOR_RED)])
     await safe_edit_or_reply(q, "💊 <b>پزشکیِ فرزندان</b> — تا سلامتِ کامل، ساختمان‌ها متوقف‌اند:", KB(sick_rows))
 
 
@@ -406,6 +452,50 @@ async def child_heal_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cid: int
         await child_heal_menu_cb(update, ctx)
     except Exception:
         pass
+
+
+async def child_treasury_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V215: 🏦 خزانه و دارایی — وضعیتِ خزانهٔ هر فرزند + فعال‌سازی"""
+    q = update.callback_query
+    uid = q.from_user.id
+    db = await get_db()
+    try:
+        kids = await _alive_children(db, uid)
+        await db.commit()
+    finally:
+        await db.close()
+    if not kids:
+        await safe_edit_or_reply(q, "👶 فرزندی نداری — اول خانواده‌ات را بساز!", KB([[IKB("🔙", "children_menu", COLOR_RED)]]))
+        return
+    lines = ["🏦 <b>خزانه و داراییِ فرزندان</b> 🏦\n",
+             "ساختمان‌ها فقط پس از فعال‌سازی می‌چرخند: نخستینِ بار حداقلِ "
+             f"<b>{to_persian_num(CHILD_SEED_NEED)}</b> از هر ۴ ارز واریز شود.\n"]
+    for ch in kids:
+        c = _row_dict(ch)
+        bal = _balance(c)
+        try:
+            seeded = json.loads(c.get("seeded") or "{}")
+        except Exception:
+            seeded = {}
+        act = int(c.get("activated") or 0)
+        lines.append(f"🧒 <b>{esc((c.get('name') or 'فرزند')[:14])}</b> — کدِ <code>{c.get('code')}</code> "
+                     + ("<b>✅ فعال</b>" if act else "<b>⛔ غیرفعال</b>"))
+        if not act:
+            miss = []
+            fa = {"gold": "طلا", "wheat": "گندم", "stone": "سنگ", "wood": "چوب"}
+            for k in ("gold", "wheat", "stone", "wood"):
+                have = int(seeded.get(k, 0))
+                miss.append(f"{fa[k]}: {to_persian_num(min(have, CHILD_SEED_NEED))}/{to_persian_num(CHILD_SEED_NEED)}"
+                            + ("✅" if have >= CHILD_SEED_NEED else "⏳"))
+            lines.append("   • واریزِ آغازین — " + " | ".join(miss))
+        lines.append(f"   • دارایی: {to_persian_num(int(bal.get('gold', 0)))} طلا، {to_persian_num(int(bal.get('wheat', 0)))} گندم، "
+                     f"{to_persian_num(int(bal.get('stone', 0)))} سنگ، {to_persian_num(int(bal.get('wood', 0)))} چوب")
+        lines.append("   • واریز: <code>واریز [مقدار] طلا/گندم/سنگ/چوب به " + str(c.get("code")) + "</code> — سقفِ ۲۰K روزانه از هر ارز\n")
+    lines.append("💡 سودِ ۴٪ روزانه از داراییِ خزانه به پدر و مادر می‌رسد 🗿")
+    await safe_edit_or_reply(q, "\n".join(lines),
+                             KB([[IKB("🏗 ارتقاء ساختمان", "child_build_menu", COLOR_YELLOW)],
+                                 [IKB("💰 راهنمای واریز", "child_deposit_help", COLOR_BLUE)],
+                                 [IKB("🔙", "children_menu", COLOR_RED)]]))
 
 
 async def child_deposit_help_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -458,9 +548,32 @@ async def child_deposit_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cur_
         bal = _balance(c)
         bal[ckey] = int(bal.get(ckey, 0)) + amt
         dep[ckey] = used + amt
-        await db.execute("UPDATE children SET balance=?, deposit_day=?, deposited=? WHERE id=?",
-                         (json.dumps(bal), today, json.dumps(dep), c["id"]))
+        # V215: خزانهٔ مادری‌العمر + فعال‌سازیِ ۲K از هر ۴ ارز
+        _sc2 = await db.execute("SELECT seeded, activated FROM children WHERE id=?", (c["id"],))
+        _srow2 = await _sc2.fetchone()
+        try:
+            seeded = json.loads(_srow2[0] or "{}")
+        except Exception:
+            seeded = {}
+        seeded[ckey] = int(seeded.get(ckey, 0)) + amt
+        activated = int(_srow2[1] or 0)
+        newly = False
+        if not activated and all(int(seeded.get(k, 0)) >= CHILD_SEED_NEED for k in ("gold", "wheat", "stone", "wood")):
+            activated = 1
+            newly = True
+        await db.execute("UPDATE children SET balance=?, deposit_day=?, deposited=?, seeded=?, activated=? WHERE id=?",
+                         (json.dumps(bal), today, json.dumps(dep), json.dumps(seeded), activated, c["id"]))
         await db.commit()
+        if newly:
+            for par in {c.get("parent_id"), c.get("father_id"), c.get("mother_id")} - {None}:
+                try:
+                    if ctx and ctx.bot:
+                        await ctx.bot.send_message(
+                            int(par), "🏗 <b>خزانهٔ فرزندِ شما فعال شد!</b> (۲K از هر ۴ ارز رسید 🗿)\n"
+                            "ساختمان‌هایش — عینِ ساختمان‌هایِ خودِ بازی — از همین حالا چرخیدن گرفتند!",
+                            parse_mode="HTML")
+                except Exception:
+                    pass
         await update.message.reply_text(
             f"✅ <b>{to_persian_num(amt)} {esc(cur_name)}</b> به فرزندِ کدِ <code>{code}</code> رسید!\n"
             f"📊 امروز: {to_persian_num(used + amt)}/{to_persian_num(DEPOSIT_DAILY_CAP)} از سقفِ {esc(cur_name)}",
@@ -517,6 +630,11 @@ async def children_tick(db, ctx=None):
                             pass
             if sick:
                 continue
+            # V215: ساختمان‌ها تا فعال‌سازیِ خزانه (۲K از هر ۴ ارز) نمی‌چرخند
+            if not int(c.get("activated") or 0):
+                await db.execute("UPDATE children SET last_tick=? WHERE id=?", (now.isoformat(), cid))
+                await db.commit()
+                continue
             # چرخهٔ ساختمان‌ها: کار ← جمعِ خودکار ← ۱۵ دقیقه استراحت
             blds = _blds(c)
             last = c.get("last_tick")
@@ -544,7 +662,7 @@ async def children_tick(db, ctx=None):
                 b["prog"] = float(b.get("prog", 0.0)) + elapsed_min
                 if b["prog"] >= wm:
                     b["prog"] = 0.0
-                    bal[cur_key] = int(bal.get(cur_key, 0)) + produce_amount(b.get("lvl", 1))
+                    bal[cur_key] = int(bal.get(cur_key, 0)) + child_production(bkey, b.get("lvl", 1))
                     b["rest_until"] = (now + timedelta(minutes=REST_MINUTES)).isoformat()
                     changed = True
                 blds[bkey] = b
