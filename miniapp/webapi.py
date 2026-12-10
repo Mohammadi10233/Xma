@@ -1853,9 +1853,10 @@ class Handler(BaseHTTPRequestHandler):
             # V181: فقط فانی
             return self._json({"ok": True, "lb": lb_of(uid, "mortal")})
         if path == "/api/admin":
-            st = admin_stats(uid)
-            if st is None:
+            # V215fix: تعریفِ دومِ admin_stats بدونِ آرگومان است + گاردِ ادمینِ صریح
+            if int(uid) != int(ADMIN_ID or 0):
                 return self._json({"ok": False, "error": "forbidden"}, 403)
+            st = admin_stats()
             try:  # V206: بیت‌المال در آمار
                 _c9 = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=8)
                 _r9 = _c9.execute("SELECT COALESCE(gold,0), COALESCE(wheat,0), "
