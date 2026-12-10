@@ -1121,6 +1121,21 @@ body{padding-top:26px}
     </div>
   </section>
 
+  <!-- ═════════ V214: فرزندانِ فرعونی — خانهٔ خانواده ═════════ -->
+  <section class="page" id="pg-children">
+    <div class="wt"><span>👨‍👩‍👧‍👦 خانهٔ خانوادهٔ سلطنتی — فرزندانِ فرعون</span><span class="fl"></span></div>
+    <div id="ch-body"></div>
+  </section>
+
+  <!-- ═════════ V214: مشاعرهٔ نیل — تالارِ شاعرانِ فراعنه ═════════ -->
+  <section class="page" id="pg-poem">
+    <div class="wt"><span>✍️ مشاعرهٔ نیل — تالارِ شاعرانِ فراعنه</span><span class="fl"></span></div>
+    <div class="cats" id="poem-tabs">
+      <button data-t="write" class="on">✍️ سرودن</button><button data-t="hall">📜 تالار</button><button data-t="top">🏆 برترین‌ها</button><button data-t="about">📖 درباره</button>
+    </div>
+    <div id="poem-body"></div>
+  </section>
+
   <!-- ═════════ V183: تنظیمات — فرمان مالک (بند 3) ═════════ -->
   <section class="page" id="pg-settings">
     <div class="panel">
@@ -1511,6 +1526,7 @@ body{padding-top:26px}
       .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
       .then(function(res){
         if(res.ok && res.j && res.j.ok){
+          api._nr = 0;  // V214: تلاشِ مجدد موفق شد — شمارنده صفر
           // هر موفقیت = اتصال سالم است (رفع باگ «وصل نیستی»)
           if(!$('conn').classList.contains('ok')) setConn(true,'اتصال امن تأیید شد ✅');
           cb(res.j);
@@ -1521,9 +1537,17 @@ body{padding-top:26px}
       })
       .catch(function(){
         // فقط خطای واقعی شبکه پیل را قرمز می‌کند + تا سبز شدن دوباره چک می‌کنیم
-        setConn(false,'اتصال برقرار نشد — در حال تلاش مجدد…');
-        scheduleHealth();
-        if(errcb) errcb({});
+        // V214: تلاشِ مجددِ خودکار — خطاهایِ پراکندهٔ تونل دیگر «خطا در دریافت» نمی‌شوند
+        api._nr = (api._nr || 0);
+        if(api._nr < 2){
+          api._nr++;
+          setTimeout(function(){ api(path, cb, extra, errcb); }, api._nr === 1 ? 1200 : 2600);
+        } else {
+          api._nr = 0;
+          setConn(false,'اتصال برقرار نشد — سلامت را می‌سنجیم…');
+          scheduleHealth();
+          if(errcb) errcb({});
+        }
       });
   }
   var _healthTimer = null; var _healthTry = 0;
@@ -1605,7 +1629,8 @@ body{padding-top:26px}
       {act:'med',      img:'img/medical.webp', t:'پزشکی',        s:'پیشرفته + ژنتیکِ ۱۰۰٪ 🧬', tag:'باز ✅'},
       {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح 6'},
       {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'},
-      {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'}
+      {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'},
+      {act:'poem',     img:'img/luxury_obelisk.webp', t:'مشاعرهٔ نیل', s:'شعر با رنگِ دلخواهِ هر کلمه ✍️', tag:'۲/روز'}
     ],
   };
   var WALLET_CHIPS = {
@@ -2372,16 +2397,34 @@ body{padding-top:26px}
         if (dn) dn.innerHTML = dnaGrid(seq, gs);
         var gh = '';
         Object.keys(gs).forEach(function(k) {
-          var x = gs[k], v = x.v || 50;
+          var x = gs[k], v = x.v || 50, dmg = x.dmg || 0, hl = (typeof x.health === 'number') ? x.health : 100;
+          var stc = (x.state && x.state.indexOf('زخمی') === 0) ? 'var(--red)' : ((dmg > 0) ? '#ffb36b' : 'var(--green)');
           gh += '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0">'
             + '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;color:var(--gold2)">' + esc(x.name) + '</b>'
+            + '<span style="font-size:12px;color:' + stc + '">' + esc(x.state || 'سالم ✅') + '</span>'
             + '<span style="font-size:12px;color:var(--dim)">' + esc(x.grade) + '</span>'
             + '</div>'
             + '<div style="height:8px;background:rgba(255,255,255,.08);border-radius:99px;margin-top:6px;overflow:hidden"><div style="height:100%;width:' + v + '%;background:linear-gradient(90deg,var(--gold3),var(--gold))"></div></div>'
-            + '<div style="font-size:11.5px;color:var(--dim);margin-top:4px">' + fmt(v) + '/۹۵ · ' + esc(x.target) + ' — ' + esc(x.effect) + '</div></div>';
+            + '<div style="font-size:11.5px;color:var(--dim);margin-top:4px">' + fmt(v) + '/۹۵ · قدرتِ مؤثر: <b style="color:var(--gold2)">' + fmt(x.eff || v) + '</b> · ' + esc(x.target) + ' — ' + esc(x.effect) + '</div>'
+            + '<div style="height:6px;background:rgba(255,255,255,.06);border-radius:99px;margin-top:5px;overflow:hidden"><div style="height:100%;width:' + hl + '%;background:linear-gradient(90deg,#ff8fa8,#7adc96)"></div></div>'
+            + '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="font-size:11.5px;color:' + stc + '">سلامتِ ژن: ' + fmt(hl) + '٪' + (dmg > 0 ? ' (ضربه: ' + fmt(dmg) + ')' : '') + '</span>'
+            + (dmg > 0 ? '<button data-gr="' + k + '" style="margin-left:auto;background:#6d4b16;color:#ffe9a8;border:1px solid rgba(255,215,122,.4);border-radius:8px;padding:4px 10px;font-size:12px">🩹 ترمیم — ۱K طلا</button>' : '') + '</div>'
+            + '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--gold2);user-select:none">📖 اطلاعاتِ ژنتیکیِ کامل</summary>'
+            + '<div style="font-size:12.5px;line-height:1.9;color:var(--dim);margin-top:6px">' + esc(x.info || '—') + '</div></details></div>';
         });
         var gm = document.getElementById('md-genes');
-        if (gm) gm.innerHTML = gh;
+        if (gm) {
+          gm.innerHTML = gh;
+          gm.querySelectorAll('button[data-gr]').forEach(function(bt) {
+            bt.onclick = function() {
+              bt.disabled = true; bt.textContent = '⏳ در حالِ ترمیم…';
+              api('/api/gene_repair', function(jr) {
+                toast(jr && jr.ok ? (jr.msg || '🧬 ترمیم شد!') : (jr && jr.msg ? '❌ ' + jr.msg : '❌ ترمیم نشد'));
+                if (jr && jr.ok) { haptic('heavy'); loadMedical(); } else { bt.disabled = false; bt.textContent = '🩹 ترمیم — ۱K طلا'; }
+              }, { key: bt.getAttribute('data-gr') }, function() { bt.disabled = false; bt.textContent = '🩹 ترمیم — ۱K طلا'; toast('📡 اتصال قطع شد'); });
+            };
+          });
+        }
         var d = ((j1.medical || {}).diseases) || [];
         var box = document.getElementById('md-box');
         if (!box) return;
@@ -2780,6 +2823,7 @@ function aiRegen() {
       haptic('medium');
       var act = b.getAttribute('data-act');
       if(act==='ai'){ go('pg-ai'); aiGreet(); return; }
+      if(act==='poem'){ go('pg-poem'); loadPoem(); return; }  // V214
           if(act==='admin'){ go('pg-admin'); loadAdmin(); return; }  // V207
       if(act==='shop'){ go('pg-shop'); loadShop(false); return; }
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
@@ -2801,7 +2845,9 @@ function aiRegen() {
     }
     var jp = ev.target.closest('[data-jump]'); if(jp){
       haptic('light'); var pg=jp.getAttribute('data-jump'); go(pg);
-      if(pg==='pg-map'){ go('pg-map'); loadMap(); } return;
+      if(pg==='pg-map'){ go('pg-map'); loadMap(); }
+      if(pg==='pg-children'){ loadChildren(); }
+      return;
     }
   });
   $('g-colall').addEventListener('click', function(){ doCollect(null, $('g-colall')); });
@@ -3685,7 +3731,12 @@ window.__gmClose = function() {
     function t(x){ if(!x) return null; return new Date(x).getTime(); }
     var st=t(a.started_at), te=t(a.travel_ends_at), be=t(a.battle_ends_at), re=t(a.return_ends_at);
     var o={phase:a.phase||'marching', prog:0, left:0};
-    if(o.phase==='returning'){ o.prog=1; o.left=Math.max(0,(re-now)/1000); return o; }
+    if(o.phase==='returning'){  // V214: پیشرفتِ واقعیِ بازگشت — دیگر سردرِ قلعه پین نمی‌شود
+      var _bs=t(a.battle_ends_at);
+      o.prog=(_bs && re && re>_bs)? Math.min(1,Math.max(0,(now-_bs)/(re-_bs))) : 1;
+      o.left=Math.max(0,(re-now)/1000);
+      return o;
+    }
     if(te && now>=te){ o.phase='battle'; o.left=Math.max(0,(be-now)/1000); return o; }
     if(st && te){ o.prog=Math.min(1,Math.max(0,(now-st)/(te-st))); o.left=Math.max(0,(te-now)/1000); }
     return o;
@@ -3776,22 +3827,22 @@ window.__gmClose = function() {
         ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif';
         ctx.fillText('جنگ! '+fmtDur(ph.left),B2.x,B2.y-30);
       } else {
-        var pr=ph.phase==='returning'?1:ph.prog;
-        _drawCurve(ctx,A2,B2, ph.phase==='returning'?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
-        // ✨ V212: جادهٔ نورِ پیموده‌شده + ذخیرهٔ موقعیت برای تپ
+        var ret=ph.phase==='returning';
+        var pr=ph.prog, tt=ret?1-pr:pr;
+        var P=_curveP(A2,B2,tt);   // V214: موقعیت قبل از جاده — باگِ P تعریف‌نشده مُرد
+        _drawCurve(ctx,A2,B2, ret?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
+        // ✨ V212: جادهٔ نورِ پیموده‌شده + ذخیرهٔ موقعیت برای تپ (V214: بعد از P)
         try{ var _pts=_routePtsW(A2,B2); var _L=0,_ls=[];
           for(var _i=1;_i<_pts.length;_i++){ var _d=Math.hypot(_pts[_i].x-_pts[_i-1].x,_pts[_i].y-_pts[_i-1].y); _ls.push(_d); _L+=_d; }
-          var _want=_L*(ph.phase==='returning'?1-pr:pr), _acc=0, _stop=_pts.length-1;
+          var _want=_L*(ret?1-pr:pr), _acc=0, _stop=_pts.length-1;
           for(var _i2=1;_i2<_pts.length;_i2++){ if(_acc+_ls[_i2-1]>=_want){ _stop=_i2; break; } _acc+=_ls[_i2-1]; }
-          ctx.save(); ctx.strokeStyle=ph.phase==='returning'?'rgba(120,220,150,.22)':'rgba(255,215,122,.20)';
+          ctx.save(); ctx.strokeStyle=ret?'rgba(120,220,150,.22)':'rgba(255,215,122,.20)';
           ctx.lineWidth=8; ctx.lineCap='round';
           ctx.beginPath(); ctx.moveTo(_pts[0].x,_pts[0].y);
           for(var _i3=1;_i3<=Math.min(_stop,_pts.length-1);_i3++) ctx.lineTo(_pts[_i3].x,_pts[_i3].y);
           ctx.stroke(); ctx.restore();
           MAP3._ap = MAP3._ap || {}; MAP3._ap[a.id] = {x:P.x, y:P.y, a:a};
         }catch(e){}
-        var tt=ph.phase==='returning'?1-pr:pr;
-        var P=_curveP(A2,B2,tt);
         ctx.save(); ctx.translate(P.x,P.y);
         ctx.shadowColor=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.shadowBlur=16;
         ctx.fillStyle='rgba(20,12,40,.88)';
@@ -4399,7 +4450,7 @@ function mapTap(cx, cy){
         var active=MAP3.att.some(function(a){ return a.phase!=='done'; });
         if(active) MAP3.poll=setTimeout(tick, ($('pg-map').classList.contains('on')&&!document.hidden)?2500:8000);
         }catch(e){ console.error('map-state', e); }
-      }, null, function(){});
+      }, null, function(){ MAP3.poll=setTimeout(tick, 4000); });  // V214: خطا پول را نمی‌کشد
     }
     if(start) tick(); else MAP3.poll=setTimeout(tick, 2500);
   }
@@ -4462,6 +4513,223 @@ function mapTap(cx, cy){
     window.__st188=load;
   })();
 
+  // ═════════ V214: فرزندانِ فرعونی ═════════
+  (function(){
+    var GEN_FA = {str:'💪 قدرت', imm:'🛡 ایمنی', met:'🔥 تولید', hun:'🍖 اشتها', luc:'🍀 شانس', reg:'❤️ درمان', mut:'🧬 جهش', psy:'🧠 روح'};
+    window.loadChildren = function() {
+      api('/api/children_panel', function(j) {
+        if (!j || !j.ok) { toast('📡 خطا در دریافتِ خانواده'); return; }
+        var b = document.getElementById('ch-body'); if (!b) return;
+        var hh = '';
+        if (!j.married) {
+          hh = '<div class="hint">💍 <b>پنلِ فرزندان فقط برای خانواده‌هایِ سلطنتی است!</b><br>اول ازدواج کن (اجتماعی ← ازدواج، سطحِ ۵+)، بعد اینجا خانواده‌ات را ببین 👨‍👩‍👧</div>';
+          b.innerHTML = hh; return;
+        }
+        hh += '<div style="background:linear-gradient(160deg,rgba(255,215,122,.14),rgba(122,195,255,.06));border:1px solid rgba(255,215,122,.3);border-radius:16px;padding:14px;margin:8px 0;text-align:center">' +
+          '<div style="font-size:26px">𓂀 👨‍👩‍👧‍👦 𓂀</div>' +
+          '<b style="color:var(--gold2)">خانوادهٔ ' + esc(j.me || 'فرعون') + '</b>' +
+          '<div style="font-size:12px;color:var(--dim);margin-top:4px">' + j.kids.length + ' فرزند از حداکثرِ ' + j.max_alive + ' — سودِ ۴٪ روزانه به تو و همسرت 💰</div></div>';
+        if (!j.kids.length) {
+          hh += '<div class="hint">هنوز فرزندی نداری — در بات: «اجتماعی ← 🍼 بچه‌دار شدن» (سطحِ ۵+، هر ۲۰ روز)</div>';
+        }
+        j.kids.forEach(function(k) {
+          var agp = Math.min(100, Math.round(100 * k.age / Math.max(1, k.lifespan)));
+          var gen = (k.gender === 'male') ? '👦 پسر' : '👧 دختر';
+          hh += '<div style="background:rgba(255,215,122,.05);border:1px solid rgba(255,215,122,.2);border-radius:16px;padding:12px;margin:10px 0">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:var(--gold2);font-size:16px">' + esc(k.name) + '</b>' +
+            '<span style="font-size:12px;color:var(--dim)">' + gen + '</span>' +
+            '<code style="font-size:12px;color:#bfe0ff;background:rgba(122,195,255,.1);padding:2px 8px;border-radius:8px">' + esc(k.code) + '</code>' +
+            '<span style="margin-left:auto;font-size:12px;color:' + (k.sick ? 'var(--red)' : 'var(--green)') + '">' + (k.sick ? '🤒 بیمار!' : '❤️ سالم') + '</span></div>' +
+            '<div style="font-size:11.5px;color:var(--dim);margin-top:6px">⏳ عمر: ' + k.age + '/' + k.lifespan + ' روز — «حداکثرِ عمرِ هر فرزند ۱۰۰ روز است؛ پس از آن همه‌چیزش از بین می‌رود»</div>' +
+            '<div style="height:6px;background:rgba(255,255,255,.07);border-radius:99px;margin-top:4px;overflow:hidden"><div style="height:100%;width:' + agp + '%;background:linear-gradient(90deg,#7adc96,#ffb36b,#ff6f91)"></div></div>';
+          (k.buildings || []).forEach(function(bl) {
+            hh += '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<span style="font-size:12.5px;min-width:110px">' + bl.name + ' <b style="color:var(--gold2)">L' + bl.lvl + '</b></span>' +
+              '<div style="flex:1;min-width:70px;height:7px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden"><div style="height:100%;width:' + (bl.resting ? 100 : bl.pct) + '%;background:' + (bl.resting ? 'linear-gradient(90deg,#7ac3ff,#a5f0bd)' : 'linear-gradient(90deg,var(--gold3),var(--gold))') + '"></div></div>' +
+              '<span style="font-size:11px;color:var(--dim)">' + (bl.resting ? '⏸ استراحتِ ۱۵ دقیقه' : bl.pct + '٪') + '</span>' +
+              '<button data-cup="' + k.id + '" data-bk="' + bl.key + '" style="font-size:11.5px;background:#6d4b16;color:#ffe9a8;border:1px solid rgba(255,215,122,.4);border-radius:8px;padding:3px 8px">🏗 L' + (bl.lvl + 1) + ' — ' + bl.cost + ' طلا</button></div>';
+          });
+          hh += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px">' +
+            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">💰 ' + k.balance.gold + '</span>' +
+            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🌾 ' + k.balance.wheat + '</span>' +
+            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🪨 ' + k.balance.stone + '</span>' +
+            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🪵 ' + k.balance.wood + '</span></div>';
+          hh += '<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">' +
+            '<select data-dec="' + k.id + '" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:8px;padding:4px 6px;font-size:12px">' +
+            '<option value="gold">💰 طلا</option><option value="wheat">🌾 گندم</option><option value="stone">🪨 سنگ</option><option value="wood">🪵 چوب</option></select>' +
+            '<input data-dei="' + k.id + '" inputmode="numeric" placeholder="مقدار (خالی = ۲۰K)" style="flex:1;min-width:90px;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:8px;padding:5px 8px;font-size:12px">' +
+            '<button data-dep="' + k.id + '" style="background:#2b5c3d;color:#bdf3d2;border-radius:8px;padding:5px 10px;font-size:12px">💰 واریز</button>' +
+            (k.sick ? '<button data-chl="' + k.id + '" style="background:#7c2d3d;color:#ffd7dd;border-radius:8px;padding:5px 10px;font-size:12px">💊 درمان — ۵K طلا</button>' : '') + '</div>';
+          if (k.genes && Object.keys(k.genes).length) {
+            var gkeys = Object.keys(k.genes); var bst = k.best_gene;
+            hh += '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold2)">🧬 ژن‌هایِ فرزند (ژنِ برتر ← ۱۰٪ دائمی به شما)</summary><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">' +
+              gkeys.map(function(g) { return '<span style="font-size:11.5px;background:rgba(' + (g === bst ? '255,215,122,.2' : '255,255,255,.06') + ');border:1px solid rgba(255,215,122,' + (g === bst ? '.45' : '.15') + ');border-radius:8px;padding:3px 8px;color:' + (g === bst ? 'var(--gold)' : 'var(--dim)') + '">' + (GEN_FA[g] || g) + ': <b>' + k.genes[g] + '</b></span>'; }).join('') +
+              '</div></details>';
+          }
+          hh += '</div>';
+        });
+        hh += '<div class="hint" style="margin-top:10px;border:1px solid rgba(255,215,122,.35);border-radius:12px;padding:10px"><b>📌 در آینده ممکن است تغییرات یا آپدیت‌هایی صورت بگیرد و چیز‌هایی اضافه یا کم کنیم — منتظر آپدیت‌های خفنمون باشید…</b><br><b>هر مشکل یا باگی دیدید یا انتقادی داشتید از قسمت «📂 دیگر ← 🤖 هوش مصنوعی» (یا پیامِ مستقیم به بات) به ما اعلام کنید…</b></div>';
+        b.innerHTML = hh;
+        b.querySelectorAll('button[data-cup]').forEach(function(bt) {
+          bt.onclick = function() {
+            api('/api/child_upgrade', function(jr) { toast(jr && jr.ok ? '✅ ' + jr.msg : '❌ ' + (jr && jr.msg || '')); if (jr && jr.ok) loadChildren(); },
+              { id: +bt.getAttribute('data-cup'), bkey: bt.getAttribute('data-bk') }, function() { toast('📡'); });
+          };
+        });
+        b.querySelectorAll('button[data-chl]').forEach(function(bt) {
+          bt.onclick = function() {
+            api('/api/child_heal', function(jr) { toast(jr && jr.ok ? '✅ ' + jr.msg : '❌ ' + (jr && jr.msg || '')); if (jr && jr.ok) loadChildren(); },
+              { id: +bt.getAttribute('data-chl') }, function() { toast('📡'); });
+          };
+        });
+        b.querySelectorAll('button[data-dep]').forEach(function(bt) {
+          bt.onclick = function() {
+            var id = bt.getAttribute('data-dep');
+            var cur = b.querySelector('select[data-dec="' + id + '"]').value;
+            var amt = b.querySelector('input[data-dei="' + id + '"]').value;
+            api('/api/child_deposit', function(jr) { toast(jr && jr.ok ? '✅ ' + jr.msg : '❌ ' + (jr && jr.msg || '')); if (jr && jr.ok) loadChildren(); },
+              { id: +id, cur: cur, amount: amt ? +amt : null }, function() { toast('📡'); });
+          };
+        });
+      }, null, function() { toast('📡 اتصال قطع شد'); });
+    };
+  })();
+
+  // ═════════ V214: مشاعرهٔ نیل — شعر با رنگِ دلخواهِ هر کلمه ═════════
+  (function(){
+  var POEM = { data: null, tab: 'write', col: {}, cur: 0,
+    palette: ['#ffd97a', '#7adc96', '#ff8fa8', '#7ac3ff', '#c9a0ff', '#ffb36b', '#9be7c4', '#ff6f91', '#e8e6e3', '#a5f0bd'] };
+  function loadPoem() {
+    api('/api/poem_list', function(j) {
+      if (!j || !j.ok) { toast('📡 تالار در دسترس نیست'); return; }
+      POEM.data = j;
+      poemTabsRender(); poemRender();
+    }, null, function() { toast('📡 اتصال قطع شد'); });
+  }
+  function poemTabsRender() {
+    document.querySelectorAll('#poem-tabs button').forEach(function(b) {
+      b.classList.toggle('on', b.getAttribute('data-t') === POEM.tab);
+      b.onclick = function() { POEM.tab = b.getAttribute('data-t'); POEM.col = {}; poemTabsRender(); poemRender(); haptic('light'); };
+    });
+  }
+  function poemStarsHtml(p) {
+    var s = '';
+    for (var i = 1; i <= 5; i++)
+      s += '<button data-sc="' + i + '" style="font-size:16px;padding:2px 7px;border-radius:8px;background:rgba(255,215,122,' + ((p.mine === i) ? '.28' : '.08') + ');border:1px solid rgba(255,215,122,.3);color:' + ((p.mine === i) ? '#ffd97a' : '#cfc4a4') + '">' + (p.mine === i ? '⭐' : i) + '</button>';
+    return s;
+  }
+  function poemRender() {
+    var b = document.getElementById('poem-body'); if (!b) return;
+    var j = POEM.data;
+    if (POEM.tab === 'write') {
+      b.innerHTML =
+        '<div class="hint">☥ «هر مصرعِ تو، آجری در هرمِ جاودانگی است» — امروز <b>' + (j.left || 0) + ' شعر</b> در سهمیه‌ات مانده (۲/روز، سقفِ ۴۰۰ کاراکتر). <b>فحشِ فرعونی ممنوع</b> — شعرِ آلوده رد می‌شود 🗿</div>' +
+        '<textarea id="poem-ta" maxlength="400" placeholder="اینجا بسرا… مثلا: نیل می‌خندد و طلا می‌کارد…" style="width:100%;min-height:120px;padding:12px;border-radius:14px;background:rgba(255,215,122,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;font-size:15px;line-height:1.9;resize:vertical"></textarea>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 2px">' +
+        '<div id="poem-pal" style="display:flex;flex-wrap:wrap;gap:6px"></div>' +
+        '<span id="poem-cnt" style="font-size:12px;color:#cfc4a4">۰ کاراکتر</span></div>' +
+        '<div class="hint" style="margin:4px 2px">🎨 <b>رنگِ دلخواهِ هر کلمه:</b> اول رنگ از پالت انتخاب کن، بعد در پیش‌نمایش روی کلمه‌ها بزن — هر کلیک، رنگِ بعدی؛ آخرش باز به رنگِ معمولی.</div>' +
+        '<div id="poem-prev" style="background:linear-gradient(160deg,rgba(255,215,122,.08),rgba(122,195,255,.05));border:1px solid rgba(255,215,122,.25);border-radius:14px;padding:14px;min-height:56px;font-size:16px;line-height:2;white-space:pre-wrap;color:#f3e7c3"></div>' +
+        '<div class="acts" style="margin-top:10px"><button class="bigbtn" id="poem-go">📜 تأیید و انتشار در تالار</button></div>';
+      var ta = document.getElementById('poem-ta');
+      var pal = document.getElementById('poem-pal');
+      pal.innerHTML = POEM.palette.map(function(cl, i) {
+        return '<button data-i="' + i + '" style="width:26px;height:26px;border-radius:8px;background:' + cl + ';border:2px solid rgba(0,0,0,.25)"></button>';
+      }).join('');
+      pal.querySelectorAll('button').forEach(function(pb) {
+        pb.onclick = function() { POEM.cur = +pb.getAttribute('data-i'); toast('🎨 رنگِ شمارهٔ ' + (POEM.cur + 1) + ' — حالا روی کلمه‌ها بزن'); haptic('light'); };
+      });
+      var prev = document.getElementById('poem-prev');
+      function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+      function poemPaint() {
+        var t = ta.value || '';
+        var idx = 0;
+        var html = t.split('\n').map(function(line) {
+          return line.split(/\s+/).map(function(w) {
+            if (!w) return ''; var cl = POEM.col[idx];
+            var out = '<span data-w="' + idx + '" style="' + (cl ? 'color:' + cl + ';' : '') + 'cursor:pointer;text-decoration:' + (cl ? 'underline dotted' : 'none') + '">' + esc(w) + '</span>';
+            idx++; return out;
+          }).join(' ');
+        }).join('\n');
+        prev.innerHTML = html || '<span style="color:#8a7f66">پیش‌نمایش…</span>';
+        prev.querySelectorAll('span[data-w]').forEach(function(sp) {
+          sp.onclick = function() {
+            var wi = +sp.getAttribute('data-w');
+            if (POEM.col[wi]) {
+              var pi = POEM.palette.indexOf(POEM.col[wi]);
+              if (pi >= 0 && pi < POEM.palette.length - 1) POEM.col[wi] = POEM.palette[pi + 1];
+              else delete POEM.col[wi];
+            } else POEM.col[wi] = POEM.palette[POEM.cur];
+            poemPaint(); haptic('light');
+          };
+        });
+        document.getElementById('poem-cnt').textContent = t.length + ' کاراکتر';
+      }
+      ta.oninput = poemPaint; poemPaint();
+      document.getElementById('poem-go').onclick = function() {
+        var raw = ta.value.trim();
+        if (!raw) { toast('✍️ اول شعرت را بسرا'); return; }
+        var gidx = 0;
+        var colored = raw.split('\n').map(function(line) {
+          return line.split(/\s+/).map(function(w) {
+            if (!w) return ''; var cl = POEM.col[gidx]; gidx++;
+            return cl ? '<span style="color:' + cl + '">' + esc(w) + '</span>' : esc(w);
+          }).join(' ');
+        }).join('\n');
+        api('/api/poem_post', function(jr) {
+          toast(jr && jr.ok ? (jr.msg || '📜 منتشر شد!') : (jr && jr.msg ? '❌ ' + jr.msg : '❌ رد شد'));
+          if (jr && jr.ok) { POEM.tab = 'hall'; POEM.col = {}; loadPoem(); haptic('heavy'); }
+        }, { text: raw, html: colored }, function() { toast('📡 اتصال قطع شد'); });
+      };
+    } else if (POEM.tab === 'hall') {
+      var ps = (j.poems || []);
+      if (!ps.length) { b.innerHTML = '<div class="hint">🌙 هنوز شعری نیست — نخستینِ باش!</div>'; return; }
+      b.innerHTML = ps.map(function(p) {
+        return '<div data-pid="' + p.id + '" style="background:rgba(255,215,122,.05);border:1px solid rgba(255,215,122,.18);border-radius:14px;padding:12px;margin:8px 0">' +
+          '<div style="font-size:15px;line-height:2;white-space:pre-wrap;color:#f3e7c3">' + p.html + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#cfc4a4">' +
+          '<b style="color:#ffd97a">🖋 ' + p.name + (p.is_me ? ' (تو!)' : '') + '</b><span>' + p.created + '</span>' +
+          '<span>⭐ ' + p.avg + ' از ۵ (' + p.votes + ' رأی)</span>' +
+          '<span style="flex:1"></span>' +
+          '<button data-send="' + p.id + '" style="background:rgba(122,195,255,.12);border:1px solid rgba(122,195,255,.3);border-radius:8px;padding:3px 8px;color:#bfe0ff">📨 به چت</button></div>' +
+          (p.is_me ? '' : '<div style="display:flex;gap:4px;margin-top:8px">' + poemStarsHtml(p) + '</div>') +
+          '</div>';
+      }).join('');
+      b.querySelectorAll('button[data-sc]').forEach(function(bt) {
+        bt.onclick = function() {
+          var pr = bt.closest('[data-pid]');
+          if (!pr) return;
+          api('/api/poem_rate', function(jr) {
+            if (jr && jr.ok) { toast('⭐ نمرهٔ ' + jr.mine + ' ثبت شد'); loadPoem(); } else toast(jr && jr.msg ? '❌ ' + jr.msg : '❌');
+          }, { id: +pr.getAttribute('data-pid'), score: +bt.getAttribute('data-sc') }, function() { toast('📡'); });
+        };
+      });
+      b.querySelectorAll('button[data-send]').forEach(function(bt) {
+        bt.onclick = function() {
+          var pid = bt.getAttribute('data-send');
+          var p = (POEM.data.poems || []).filter(function(x) { return String(x.id) === pid; })[0];
+          if (!p) return;
+          var tmp = document.createElement('div'); tmp.innerHTML = p.html;
+          api('/api/ai_send_text', function(jr) { toast(jr && jr.ok ? '📨 با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!' : '❌'); },
+            { text: '✍️ شعرِ «' + p.name + '»:\n' + tmp.textContent }, function() { toast('📡'); });
+        };
+      });
+    } else if (POEM.tab === 'top') {
+      var tp = (j.top || []);
+      var md = ['🥇', '🥈', '🥉'];
+      b.innerHTML = tp.length ? tp.map(function(r, i) {
+        return '<div style="background:rgba(255,215,122,.06);border:1px solid rgba(255,215,122,.22);border-radius:12px;padding:10px;margin:6px 0;display:flex;align-items:center;gap:10px">' +
+          '<span style="font-size:22px">' + (md[i] || '𓂀') + '</span>' +
+          '<div><b style="color:#ffd97a">' + r.name + '</b><div style="font-size:12px;color:#cfc4a4">' + r.n + ' شعر — ' + r.stars + ' ستاره ⭐</div></div></div>';
+      }).join('') : '<div class="hint">تختهٔ افتخار خالی است — قلم بردار!</div>';
+      b.innerHTML += '<div class="hint" style="margin-top:10px">🎁 <b>جوایزِ ماهانه:</b><br>🥇 ۱۰۰K طلا+گندم، ۳۰K سنگ+چوب، ۱K سرباز، ۵K گوشت، ۱K خون<br>🥈 ۷۵K طلا+گندم، ۲۰K سنگ+چوب، ۷۰۰ سرباز، ۳K گوشت، ۶۵۰ خون<br>🥉 ۴۰K طلا+گندم، ۵K سنگ+چوب، ۴۵۰ سرباز، ۱K گوشت، ۲۷۵ خون</div>';
+    } else {
+      b.innerHTML = '<div class="hint">📖 <b>مشاعرهٔ نیل</b> — مجلسِ شاعرانِ امپراتوری:<br><br>• روزانه <b>۲ شعر</b>، سقفِ هر شعر <b>۴۰۰ کاراکتر</b><br>• <b>رنگِ دلخواهِ هر کلمه</b> با پالتِ سلطنتی 🎨<br>• فحش ممنوع — فیلترِ هوشمند با اعلامِ کلمهٔ ستاره‌دار 🗿<br>• تالار: ۵۰ شعرِ آخر + نمره‌دهیِ ۱ تا ۵ ⭐ (روی شعرِ خودت نمی‌شود)<br>• در بات هم هست: <b>دیگر ← رسانه ← شعر نویسی</b> با قلمِ HTML و نقل‌قولِ راهنما<br>• برترین‌ها هر ماه جایزهٔ سلطنتی می‌گیرند 🏆<br><br>«هر که از نیل شعر بگیرد، بر تختِ ستاره‌ها می‌نشیند» 🌙</div>';
+    }
+  }
+
+  })();
+
   // ═══ فرعون نشنال — اخبار متحرک بانک + رویدادها و فصل‌ها ═══
   (function(){
     function ticker(){
@@ -4491,7 +4759,7 @@ function mapTap(cx, cy){
       if (!FX.cv) fxInit();
       if (FX.on) fxStart(); else fxStop();
     }
-    function stSet(k, v) { api('/api/settings_set', function() { }, {key: k, value: v}, function() { }); }
+    function stSet(k, v) { api('/api/settings_set', function(jr) { if (jr && jr.ok) { toast('✅ ذخیره شد'); haptic('light'); } else toast('❌ ذخیره نشد'); }, {key: k, value: v}, function() { toast('📡 اتصال قطع شد'); }); }  // V214: بازخوردِ واقعی
     function renderSettings207() {
       api('/api/settings_get', function(j) {
         var s = (j && j.settings) || {};
@@ -4805,6 +5073,7 @@ function mapTap(cx, cy){
           + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'فرعون — ۴۰ پیام/روز', 'زنده 🧠')
           + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') + _hubCard('pg-md', 'img/ai_brain.webp', '🎨 آیینِ مارک‌داون', 'همهٔ قالب‌ها + نمونهٔ زنده', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
+          + _hubCard('pg-children', 'img/clan.webp', '👶 فرزندانِ فرعونی', 'خانواده — ساختمانِ خودکار، پزشکی، واریز، ژنِ برتر', 'V214')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
           + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
         mh.querySelectorAll('[data-jump="nat"]').forEach(function(b){ b.addEventListener('click', openNat); });
