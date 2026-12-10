@@ -1105,8 +1105,11 @@
      «📨 عکس به چت» است و عکسِ واقعی را می‌فرستد؛ زیرِ حبابِ متن
      همچنان «📨 دانلود به چت».
 
-■ قراردادِ تازه: /api/ai_send_image — ورودی: {image (b64 یا URL),
-  b64 (bool), caption} — خروجی: {ok, msg, bot:"@Pharaohsofegbot"}.
+■ قراردادِ تازه: /api/ai_send_image — ورودی: {} یا {image, b64, caption}.
+  «بدونِ payload» = آخرین تصویرِ ساخته‌شده از کشِ سرورِ همان فرعون
+  (چون بدنهٔ ۲٫۴ مگابایتیِ b64 از سقفِ ۱ مگابایتیِ body رد می‌شد —
+  ریشهٔ دومِ باگ) — خروجی: {ok, msg, bot:"@Pharaohsofegbot"}؛
+  خطایِ بدونِ کش: {ok:false, error:"no_image"}.
   پاسخِ /api/ai_image حالا همیشه {b64:true} است (warn اگر URL
   بلاتکلیف ماند) و پاسخِ /api/ai_send_text میدانِ bot دارد تا
   در toast دیده شود پیام از کدام بات رفت.
