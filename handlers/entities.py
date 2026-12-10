@@ -92,24 +92,18 @@ async def hunt_luck_bonus(db, user_id):
 
 
 def hunt_rewards(level, race):
-    """جوایز شکار — V181: ارز فانی (سنگ ×۱۴ هم‌ارز قبلی؛ درخت/هوا → گندم/طلا هم‌ارز ارزشی)
-    V195 (فرمان مالک): غنیمت ×۰٫۳۰ — حفظِ توازنِ اقتصاد"""
-    scale = (1 + (level - 1) * 0.10)  # V188: رشد ملایم‌تر (V187: ۰٫۱۲)
-    try:
-        from config import ECONOMY_LOOT_MULT
-        scale *= ECONOMY_LOOT_MULT
-    except Exception:
-        pass
-    rw = {}
-    if race == RACE_WEREWOLF:
-        rw["stone"] = int(290_000 * scale * random.uniform(0.8, 1.4))   # V188: نرف دوم (~۳۵٪ دیگر)
-        rw["gold"] = int(32_000 * scale * random.uniform(0.8, 1.4))
-        rw["wheat"] = int(13 * scale * 10)
-    else:
-        rw["stone"] = int(200_000 * scale * random.uniform(0.8, 1.4))     # V188: نرف دوم
-        rw["gold"] = int(35_000 * scale * random.uniform(0.8, 1.4))
-        rw["gold"] += int(150 * scale)
-    rw["xp"] = int(30 * scale)                                             # V181: XP فانی — متعادل‌شده
+    """V214 (فرمانِ مالک): جوایزِ دقیقِ شکارِ انفرادی برایِ خون‌آشام و گرگینه —
+    طلا ۲۰-۱۵۰K | گندم ۴۰-۲۰۰K | سنگ ۲-۲۰K | چوب ۲٫۵-۲۵K | اعتبار ۱۰-۵۰ | XP ۵۰-۲۰۰ | خون ۱۰-۳۵"""
+    r = config.SOLO_HUNT_REWARDS
+    rw = {
+        "gold": random.randint(*r["gold"]),
+        "wheat": random.randint(*r["wheat"]),
+        "stone": random.randint(*r["stone"]),
+        "wood": random.randint(*r["wood"]),
+        "credit": random.randint(*r["credit"]),
+        "xp": random.randint(*r["xp"]),
+        "blood": random.randint(*r["blood"]),
+    }
     return rw
 
 
@@ -413,6 +407,12 @@ async def hunt_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if race == RACE_WIZARD:
             await _ans(update, q, "🧙 جادوگر شکار نمی‌رود — جادو می‌کند! از دستور «جادو» استفاده کن.", show_alert=True)
             return
+        # ═══ V214: دروازهٔ انرژی — فرسودگیِ شکارچی، شکارِ انفرادی را هم می‌بندد ═══
+        from handlers.entity_common import energy_info as _ei
+        _e, _lu, _lk, _rs = await _ei(db, user.id)
+        if _lu and _lk == "all":
+            await _ans(update, q, "🚫 شکارچیان تو را فرسوده‌اند — تا بازگشتِ انرژی (۲-۵ روز) حتی شکارِ انفرادی ممنوع است!", show_alert=True)
+            return
         now = datetime.now(timezone.utc)
         status = eu.get("hunt_status") or "none"
         # حالت 1: شکار فعال است
@@ -491,25 +491,25 @@ async def _resolve_hunt(db, update, ctx, eu):
         upd = {"hunts_total": (eu["hunts_total"] or 0) + 1, "hunts_won": (eu["hunts_won"] or 0) + 1,
                "hunt_status": "none", "hunt_ends_at": None}
         await update_entity_user(db, user_id, **upd)
-        await grant_mortal_currencies(db, user_id, gold=rw.get("gold", 0),
-                                      stone=rw.get("stone", 0), wheat=rw.get("wheat", 0))
+        await grant_mortal_currencies(db, user_id, gold=rw.get("gold", 0), wheat=rw.get("wheat", 0),
+                                      stone=rw.get("stone", 0), wood=rw.get("wood", 0),
+                                      credit=rw.get("credit", 0))  # V214: چوب و اعتبار هم آمد
         await add_entity_xp(db, user_id, rw.get("xp", 0))
         # امتیاز «دیگر موارد»: شکار موفق = +3 (سقف 20/ساعت)
         granted = await _add_other_score(db, user_id, config.ENTITY_SCORE_OTHER["hunt_success"])
         await db.execute(
             "INSERT INTO hunt_log (user_id, success, reward, hunt_date) VALUES (?, 1, ?, ?)",
             (user_id, str(rw.get("stone", 0)), now))
-        # V155 (پیشنهاد 20): شکار موفق خون‌آشام → واحد خون به انبار خون
+        # V214 (فرمانِ مالک): خونِ ۱۰-۳۵ واحدی برایِ هر دو — خون‌آشام و گرگینه
         blood_units = 0
-        if race == RACE_VAMPIRE:
-            try:
-                from handlers.entity_blood import bb_earn
-                blood_units = await bb_earn(db, user_id, config.BLOOD_HUNT_UNITS)
-            except Exception:
-                blood_units = 0
+        try:
+            from handlers.entity_blood import bb_earn
+            blood_units = await bb_earn(db, user_id, int(rw.get("blood", 0)))
+        except Exception:
+            blood_units = 0
         await db.commit()
         # غنیمت «زیر هم» — هر ارز یک خط با نام کامل و عدد قابل کپی
-        icon_map = {"gold": "💰 طلا", "stone": "🪨 سنگ", "wheat": "🌾 گندم"}
+        icon_map = {"gold": "💰 طلا", "stone": "🪨 سنگ", "wheat": "🌾 گندم", "wood": "🪵 چوب", "credit": "⭐ اعتبار"}  # V214
         rw_lines = "\n".join(
             f"  {icon_map.get(k, k)}: <code>{format_big(v)}</code>"
             for k, v in rw.items() if k != "xp" and v)
