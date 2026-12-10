@@ -1926,7 +1926,25 @@ class Handler(BaseHTTPRequestHandler):
             if act not in ("start", "stop"):
                 return self._json({"ok": False, "error": "bad_request"}, 400)
             return self._json(angel_do(uid, act))
+        # ═══ V214: فرزندان ═══
+        if path == "/api/children_panel":
+            return self._json(children_panel_data(uid))
+        if path == "/api/child_upgrade":
+            return self._json(child_upgrade_do(uid, data.get("id"), data.get("bkey")))
+        if path == "/api/child_heal":
+            return self._json(child_heal_do(uid, data.get("id")))
+        if path == "/api/child_deposit":
+            return self._json(child_deposit_do(uid, data.get("id"), data.get("cur"), data.get("amount")))
+        # ═══ V214: تالارِ شعرِ نیل ═══
+        if path == "/api/poem_list":
+            return self._json(poem_list(uid))
+        if path == "/api/poem_post":
+            return self._json(poem_post(uid, data.get("text"), data.get("html")))
+        if path == "/api/poem_rate":
+            return self._json(poem_rate(uid, data.get("id"), data.get("score")))
         # ═══ V207: ژنتیک + درمان + هوش مصنوعی ═══
+        if path == "/api/gene_repair":
+            return self._json(gene_repair(uid, data.get("key")))
         if path == "/api/genome":
             return self._json(genome_of(uid))
         if path == "/api/med_treat":
@@ -2461,11 +2479,386 @@ def _war_fa(comp):
     return " + ".join(parts) if parts else "بدون لشکر"
 
 
+def _war_restore_if_unresolved(cur, aid, army_json):
+    """V214: لشکرِ فراخوانی‌شده سالمِ سالم به خانه برمی‌گردد (فقط اگر نبرده‌ای رخ نداده)"""
+    try:
+        if not army_json:
+            return
+        comp = json.loads(army_json)
+        for k, v in (comp or {}).items():
+            try:
+                v = int(v)
+            except Exception:
+                continue
+            if v > 0:
+                cur.execute("UPDATE army_units SET count=count+? WHERE user_id=(SELECT attacker_id "
+                            "FROM map_attacks WHERE id=?) AND unit_type=?", (v, int(aid), str(k)))
+    except Exception:
+        pass
+
+
+# ═══════════ V214: پنلِ فرزندان (مشترک با بات) ═══════════
+
+CHILD_MAX_ALIVE = 7
+CHILD_DEPOSIT_CAP = 20_000
+CHILD_UPGRADE_BASE = 3_000
+CHILD_HEAL_COST = 5_000
+CHILD_BLD = {"farm": "🌾 مزرعهٔ کوچک", "mine": "⛏ معدنِ خانوادگی", "wood": "🪓 جنگلِ کوچک"}
+CHILD_CURS = {"gold": "طلا", "wheat": "گندم", "stone": "سنگ", "wood": "چوب"}
+
+
+def _children_ensure(cur):
+    for _col, _ddl in (("code", "TEXT"), ("alive", "INTEGER DEFAULT 1"),
+                       ("lifespan_days", "INTEGER DEFAULT 70"), ("sick_until", "TEXT"),
+                       ("buildings", "TEXT DEFAULT '{}'"), ("balance", "TEXT DEFAULT '{}'"),
+                       ("last_tick", "TEXT"), ("last_payout", "TEXT"),
+                       ("deposit_day", "TEXT"), ("deposited", "TEXT DEFAULT '{}'"),
+                       ("genome_num", "TEXT DEFAULT '{}'")):
+        try:
+            cur.execute(f"ALTER TABLE children ADD COLUMN {_col} {_ddl}")
+        except Exception:
+            pass
+    con.commit()
+
+
+def _child_work_minutes(lvl):
+    return max(25, 240 - int(lvl) * 20)
+
+
+def _child_upgrade_cost(new_lvl):
+    return CHILD_UPGRADE_BASE * int(new_lvl)
+
+
+def _child_j(x):
+    import json as _j
+    try:
+        v = _j.loads(x or "{}")
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        return {}
+
+
+def children_panel_data(uid: int):
+    from datetime import datetime as _dtm
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _children_ensure(cur)
+        me = cur.execute("SELECT is_married, spouse_id, first_name FROM users WHERE user_id=?",
+                         (int(uid),)).fetchone()
+        married = bool(me and (me[0] or 0))
+        kids = []
+        if married:
+            for r in cur.execute("SELECT * FROM children WHERE (parent_id=? OR father_id=? OR mother_id=?) "
+                                 "AND alive=1 ORDER BY id", (int(uid), int(uid), int(uid))).fetchall():
+                cols = [d[0] for d in cur.description]
+                ch = dict(zip(cols, r))
+                now = _dtm.now()
+                born = None
+                try:
+                    born = _dtm.fromisoformat(ch.get("born_at"))
+                except Exception:
+                    pass
+                age = max(0, int((now - born).total_seconds() // 86400)) if born else 0
+                sick = False
+                try:
+                    sick = bool(ch.get("sick_until")) and now < _dtm.fromisoformat(ch["sick_until"])
+                except Exception:
+                    pass
+                blds = []
+                bb = _child_j(ch.get("buildings"))
+                for k, nm in CHILD_BLD.items():
+                    b = bb.get(k) or {"lvl": 1, "prog": 0.0}
+                    resting = False
+                    try:
+                        resting = bool(b.get("rest_until")) and now < _dtm.fromisoformat(b["rest_until"])
+                    except Exception:
+                        pass
+                    blds.append({"key": k, "name": nm, "lvl": int(b.get("lvl", 1)),
+                                 "pct": min(100, round(100.0 * float(b.get("prog", 0.0)) /
+                                                       _child_work_minutes(b.get("lvl", 1)))),
+                                 "resting": resting,
+                                 "cost": _child_upgrade_cost(int(b.get("lvl", 1)) + 1)})
+                dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == now.strftime("%Y-%m-%d") else {}
+                genes = _child_j(ch.get("genome_num"))
+                best_k = max(genes, key=lambda k: genes.get(k, 0)) if genes else None
+                kids.append({
+                    "id": int(ch["id"]), "name": (ch.get("name") or "فرزند")[:20],
+                    "gender": ch.get("gender"), "code": ch.get("code") or "—",
+                    "age": age, "lifespan": int(ch.get("lifespan_days") or 70),
+                    "sick": sick, "buildings": blds,
+                    "balance": {k: int(_child_j(ch.get("balance")).get(k, 0)) for k in CHILD_CURS},
+                    "deposited": {k: int(dep.get(k, 0)) for k in CHILD_CURS},
+                    "genes": genes, "best_gene": best_k})
+        con.commit()
+        return {"ok": True, "married": married, "kids": kids,
+                "max_alive": CHILD_MAX_ALIVE,
+                "me": (me[2] if me else "") or "فرعون"}
+    finally:
+        con.close()
+
+
+def child_upgrade_do(uid: int, cid: int, bkey: str):
+    from datetime import datetime as _dtm
+    if bkey not in CHILD_BLD:
+        return {"ok": False, "msg": "ساختمان نامعتبر"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _children_ensure(cur)
+        r = cur.execute("SELECT * FROM children WHERE id=? AND alive=1", (int(cid),)).fetchone()
+        if not r:
+            con.commit()
+            return {"ok": False, "msg": "فرزند پیدا نشد"}
+        cols = [d[0] for d in cur.description]
+        ch = dict(zip(cols, r))
+        if int(ch.get("parent_id") or 0) != int(uid) and int(ch.get("father_id") or 0) != int(uid)                 and int(ch.get("mother_id") or 0) != int(uid):
+            con.commit()
+            return {"ok": False, "msg": "این فرزندِ تو نیست!"}
+        try:
+            if ch.get("sick_until") and _dtm.now() < _dtm.fromisoformat(ch["sick_until"]):
+                con.commit()
+                return {"ok": False, "msg": "🤒 تا سلامتِ فرزند، هیچ ارتقایی ممکن نیست!"}
+        except Exception:
+            pass
+        bb = _child_j(ch.get("buildings"))
+        b = bb.get(bkey) or {"lvl": 1, "prog": 0.0}
+        nl = int(b.get("lvl", 1)) + 1
+        cost = _child_upgrade_cost(nl)
+        row = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not row or int(row[0] or 0) < cost:
+            con.commit()
+            return {"ok": False, "msg": f"💰 {cost:,} طلا لازم است".replace(",", "٬")}
+        cur.execute("UPDATE users SET gold=MAX(0,gold-?) WHERE user_id=?", (cost, int(uid)))
+        b["lvl"] = nl
+        b["prog"] = 0.0
+        b["rest_until"] = None
+        bb[bkey] = b
+        cur.execute("UPDATE children SET buildings=? WHERE id=?", (json.dumps(bb), int(cid)))
+        con.commit()
+        return {"ok": True, "msg": f"🏗 {CHILD_BLD[bkey]} به سطحِ {nl} رسید!", "lvl": nl}
+    finally:
+        con.close()
+
+
+def child_heal_do(uid: int, cid: int):
+    from datetime import datetime as _dtm
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _children_ensure(cur)
+        r = cur.execute("SELECT * FROM children WHERE id=? AND alive=1", (int(cid),)).fetchone()
+        if not r:
+            con.commit()
+            return {"ok": False, "msg": "فرزند پیدا نشد"}
+        cols = [d[0] for d in cur.description]
+        ch = dict(zip(cols, r))
+        try:
+            if not (ch.get("sick_until") and _dtm.now() < _dtm.fromisoformat(ch["sick_until"])):
+                con.commit()
+                return {"ok": False, "msg": "✅ این فرزند سالم است!"}
+        except Exception:
+            pass
+        row = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not row or int(row[0] or 0) < CHILD_HEAL_COST:
+            con.commit()
+            return {"ok": False, "msg": f"💰 {CHILD_HEAL_COST:,} طلا لازم است".replace(",", "٬")}
+        cur.execute("UPDATE users SET gold=MAX(0,gold-?) WHERE user_id=?", (CHILD_HEAL_COST, int(uid)))
+        cur.execute("UPDATE children SET sick_until=NULL WHERE id=?", (int(cid),))
+        con.commit()
+        return {"ok": True, "msg": "💊 درمان کامل — ساختمان‌ها دوباره چرخیدن گرفتند!"}
+    finally:
+        con.close()
+
+
+def child_deposit_do(uid: int, cid: int, ckey: str, amount):
+    from datetime import datetime as _dtm
+    if ckey not in CHILD_CURS:
+        return {"ok": False, "msg": "فقط طلا / گندم / سنگ / چوب!"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _children_ensure(cur)
+        r = cur.execute("SELECT * FROM children WHERE id=? AND alive=1", (int(cid),)).fetchone()
+        if not r:
+            con.commit()
+            return {"ok": False, "msg": "فرزند پیدا نشد"}
+        cols = [d[0] for d in cur.description]
+        ch = dict(zip(cols, r))
+        if int(ch.get("parent_id") or 0) != int(uid) and int(ch.get("father_id") or 0) != int(uid)                 and int(ch.get("mother_id") or 0) != int(uid):
+            con.commit()
+            return {"ok": False, "msg": "این فرزندِ تو نیست!"}
+        now = _dtm.now()
+        today = now.strftime("%Y-%m-%d")
+        dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == today else {}
+        used = int(dep.get(ckey, 0))
+        amt = CHILD_DEPOSIT_CAP if amount is None else max(0, min(int(amount), CHILD_DEPOSIT_CAP))
+        row = cur.execute(f"SELECT {ckey} FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        have = int(row[0] or 0) if row else 0
+        amt = min(amt, CHILD_DEPOSIT_CAP - used, have)
+        if amt <= 0:
+            con.commit()
+            return {"ok": False, "msg": "🚫 سقفِ روزانهٔ این ارز برای فرزند پر شده (۲۰K) یا موجودیِ تو خالی است"}
+        cur.execute(f"UPDATE users SET {ckey}=MAX(0,{ckey}-?) WHERE user_id=?", (amt, int(uid)))
+        bal = _child_j(ch.get("balance"))
+        bal[ckey] = int(bal.get(ckey, 0)) + amt
+        dep[ckey] = used + amt
+        cur.execute("UPDATE children SET balance=?, deposit_day=?, deposited=? WHERE id=?",
+                    (json.dumps(bal), today, json.dumps(dep), int(cid)))
+        con.commit()
+        return {"ok": True, "msg": f"✅ {amt:,} {CHILD_CURS[ckey]} رسید".replace(",", "٬"),
+                "used": used + amt, "cap": CHILD_DEPOSIT_CAP}
+    finally:
+        con.close()
+
+
+# ═══════════ V214: تالارِ شعرِ نیل (جدول‌ها با بات مشترک) ═══════════
+
+def _poem_ensure(cur):
+    cur.execute("""CREATE TABLE IF NOT EXISTS poems (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid INTEGER NOT NULL, name TEXT DEFAULT '', text TEXT NOT NULL,
+        html TEXT DEFAULT '', created_at TEXT NOT NULL, month TEXT NOT NULL)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS poem_ratings (
+        poem_id INTEGER NOT NULL, voter INTEGER NOT NULL, score INTEGER NOT NULL,
+        voted_at TEXT, PRIMARY KEY (poem_id, voter))""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS poem_winners (
+        month TEXT NOT NULL, rank INTEGER NOT NULL, uid INTEGER NOT NULL,
+        poem_id INTEGER, score INTEGER DEFAULT 0, paid INTEGER DEFAULT 0,
+        PRIMARY KEY (month, rank))""")
+    con.commit()
+
+
+def _poem_html_mini(t):
+    """سانیتایزرِ رنگیِ مینی‌اپ: فقط spanِ رنگِ هگز + تگ‌هایِ سفیدفهرست"""
+    import html as _html, re as _re
+    from datetime import datetime as _dtm
+    t = (t or "").replace("\r\n", "\n").strip()
+    t = _html.escape(t, quote=False)
+    for tag in ("b", "i", "u", "s", "code", "pre", "blockquote", "tg-spoiler"):
+        t = t.replace(f"&lt;{tag}&gt;", f"<{tag}>").replace(f"&lt;/{tag}&gt;", f"</{tag}>")
+    t = _re.sub(r'&lt;span style="color:(#[0-9a-fA-F]{6})"&gt;',
+                lambda m: f'<span style="color:{m.group(1).lower()}">', t)
+    t = t.replace("&lt;/span&gt;", "</span>")
+    # توازنِ span
+    if t.count("<span ") != t.count("</span>"):
+        return _html.escape((t or ""))
+    return t
+
+
+def poem_list(uid: int):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _poem_ensure(cur)
+        from datetime import datetime as _dtm
+        me = _dtm.now().isoformat()
+        cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
+                    (int(uid), me[:10]))
+        today = int(cur.fetchone()[0] or 0)
+        poems = []
+        for pid, puid, nm, htm, txt, ca in cur.execute(
+                "SELECT id, uid, name, html, text, created_at FROM poems ORDER BY id DESC LIMIT 50").fetchall():
+            r = cur.execute("SELECT COALESCE(AVG(score),0), COUNT(*) FROM poem_ratings WHERE poem_id=?",
+                            (pid,)).fetchone()
+            mine = cur.execute("SELECT score FROM poem_ratings WHERE poem_id=? AND voter=?",
+                               (pid, int(uid))).fetchone()
+            poems.append({"id": int(pid), "uid": int(puid), "name": (nm or "گمنام")[:32],
+                          "html": htm or txt, "created": (ca or "")[:10],
+                          "avg": round(float(r[0] or 0), 1), "votes": int(r[1] or 0),
+                          "mine": int(mine[0]) if mine else 0, "is_me": int(puid) == int(uid)})
+        top = [{"uid": int(r[0]), "name": (r[1] or "گمنام")[:24], "n": int(r[2]), "stars": int(r[3] or 0)}
+               for r in cur.execute("""SELECT p.uid, COALESCE(p.name,'گمنام') nm, COUNT(*) np,
+                    SUM(COALESCE(r.s,0)) st FROM poems p
+                    LEFT JOIN (SELECT poem_id, SUM(score) s FROM poem_ratings GROUP BY poem_id) r
+                    ON r.poem_id=p.id GROUP BY p.uid ORDER BY st DESC, np DESC LIMIT 10""").fetchall()]
+        con.commit()
+        return {"ok": True, "poems": poems, "top": top,
+                "left": max(0, 2 - today), "me": int(uid)}
+    finally:
+        con.close()
+
+
+def poem_post(uid: int, text, html_colored=None):
+    from handlers.poetry import profanity_check, POEM_MAX_LEN
+    raw = str(text or "").strip()
+    if not raw:
+        return {"ok": False, "error": "empty", "msg": "شعر خالی است ✍️"}
+    if len(raw) > POEM_MAX_LEN:
+        return {"ok": False, "error": "long", "msg": f"سقفِ شعر {POEM_MAX_LEN} کاراکتر است — {len(raw)} فرستادی 📏"}
+    clean, bad = profanity_check(raw)
+    if not clean:
+        return {"ok": False, "error": "profanity", "word": bad,
+                "msg": f"🗿 فحش در تالارِ نیل جای ندارد — واژهٔ آلوده: {bad} (ستاره‌دار شد)"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _poem_ensure(cur)
+        from datetime import datetime as _dtm
+        now = _dtm.now().isoformat()
+        cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
+                    (int(uid), now[:10]))
+        if int(cur.fetchone()[0] or 0) >= 2:
+            con.commit()
+            return {"ok": False, "error": "limit", "msg": "🕳 سهمیهٔ امروزت پر شد — فردا بیا (۲ شعر در روز)"}
+        html_out = _poem_html_mini(str(html_colored) if html_colored else raw)
+        cur.execute("SELECT first_name FROM users WHERE user_id=?", (int(uid),))
+        _u = cur.fetchone()
+        nm = (_u[0] if _u else "") or "گمنام"
+        cur.execute("INSERT INTO poems (uid, name, text, html, created_at, month) VALUES (?,?,?,?,?,?)",
+                    (int(uid), nm, raw, html_out, now, now[:7]))
+        con.commit()
+        left = 2 - int(cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
+                                   (int(uid), now[:10])).fetchone()[0])
+        return {"ok": True, "msg": "📜 شعرت در تالارِ نیل درخشید!", "left": max(0, left)}
+    finally:
+        con.close()
+
+
+def poem_rate(uid: int, pid: int, score: int):
+    score = max(1, min(5, int(score or 0)))
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _poem_ensure(cur)
+        row = cur.execute("SELECT uid FROM poems WHERE id=?", (int(pid),)).fetchone()
+        if not row:
+            con.commit()
+            return {"ok": False, "error": "not_found"}
+        if int(row[0]) == int(uid):
+            con.commit()
+            return {"ok": False, "error": "self", "msg": "🗿 روی شعرِ خودت نمره نمی‌گذارند!"}
+        from datetime import datetime as _dtm
+        cur.execute("""INSERT INTO poem_ratings (poem_id, voter, score, voted_at) VALUES (?,?,?,?)
+                       ON CONFLICT(poem_id, voter) DO UPDATE SET score=excluded.score, voted_at=excluded.voted_at""",
+                    (int(pid), int(uid), score, _dtm.now().isoformat()))
+        r = cur.execute("SELECT COALESCE(AVG(score),0), COUNT(*) FROM poem_ratings WHERE poem_id=?",
+                        (int(pid),)).fetchone()
+        con.commit()
+        return {"ok": True, "avg": round(float(r[0] or 0), 1), "votes": int(r[1] or 0), "mine": score}
+    finally:
+        con.close()
+
+
+def _war_cleanup(cur):
+    """V214: ردیف‌هایِ فاسدِ قدیمی (ستون‌هایِ NULL از ALTER) ابدیِ flying نمی‌مانند —
+    ریشهٔ «لشکر حرکت نمی‌کند»: یک ردیفِ فاسد با already_flying همهٔ حمله‌ها را بلاک می‌کرد"""
+    try:
+        from datetime import datetime, timedelta, timezone as _tz
+        _cut = (datetime.now(_tz.utc) - timedelta(hours=6)).isoformat()
+        cur.execute("UPDATE map_attacks SET status='done' WHERE status IN ('flying','returning') AND ("
+                    "battle_ends_at IS NULL OR battle_ends_at='' OR battle_ends_at NOT LIKE '20%' "
+                    "OR started_at IS NULL OR started_at='' OR started_at < ?)", (_cut,))
+    except Exception:
+        pass
+
+
 def map_of(uid: int):
     con = _db_rw()
     try:
         cur = con.cursor()
         _war_ensure_cols(cur)
+        _war_cleanup(cur)
         con.commit()
         # V205 (فرمان مالک): نقشه فقط برای سطحِ ۶+ — و فقط فرعون‌هایِ سطحِ ۶+ روی نقشه
         _mv = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(uid),)).fetchone()
@@ -2488,6 +2881,18 @@ def map_of(uid: int):
                             "level": int(r[2] or 1), "gold": int(r[3] or 0),
                             "x": x, "y": y, "me": int(r[0]) == int(uid),
                             "army": _war_army_counts(cur, int(r[0]))})
+        try:  # V214: قلعهٔ خودِ فرعون حتی اگر از فیلترِ ۶۰تایی جا مانده باشد — وگرنه هیچ حرکتی کشیده نمی‌شد
+            if not any(int(r[0]) == int(uid) for r in _rows):
+                _mr = cur.execute("SELECT user_id, first_name, player_level, gold FROM users "
+                                  "WHERE user_id=?", (int(uid),)).fetchone()
+                if _mr:
+                    x, y = _phalo_pos(_map_rank(int(_mr[0])))
+                    castles.append({"uid": int(_mr[0]), "name": (_mr[1] or "فرعون")[:16],
+                                    "level": int(_mr[2] or 1), "gold": int(_mr[3] or 0),
+                                    "x": x, "y": y, "me": True,
+                                    "army": _war_army_counts(cur, int(_mr[0]))})
+        except Exception:
+            pass
         my = _war_army_counts(cur, int(uid))
         cur.execute("SELECT id, target_id, started_at, travel_ends_at, battle_ends_at, "
                     "return_ends_at, phase, army_json, atk_power, result_json FROM map_attacks "
@@ -2537,6 +2942,7 @@ def map_attack_do(uid: int, target_id: int, comp=None):
             if have.get(k, 0) < v:
                 return {"ok": False, "error": "not_enough", "unit": k,
                         "need": v, "have": have.get(k, 0)}
+        _war_cleanup(cur)  # V214: ردیفِ فاسد نباید ابدیِ حمله‌ها را بلاک کند
         cur.execute("SELECT 1 FROM map_attacks WHERE attacker_id=? AND status='flying'", (int(uid),))
         if cur.fetchone():
             return {"ok": False, "error": "already_flying"}
@@ -2593,6 +2999,58 @@ GENE_FA = {
 }
 GENE_KEYS = tuple(GENE_FA.keys())
 
+# ═══ V214 (فرمان مالک): اطلاعاتِ ژنتیکیِ کاملِ هر ژن — جمع‌شونده در مینی‌اپ ═══
+GENE_INFO_FA = {
+    "str": ("💪 قدرتِ آنوبیس",
+            "این ژن، خشمِ آنوبیس را در بازوانِ لشکرِ تو می‌نشاند. هر واحدِ آن، ضریبِ مستقیمِ قدرتِ حملهٔ لشکر است "
+            "(هر ۲۵ واحدِ بالاتر از ۵۰ ← حدودِ +۱۰٪ قدرتِ کل در نبردها). با ژنِ ۹۵ لشکرت مثلِ طوفانِ شن می‌کوبد و با ژنِ ۵ "
+            "مثلِ کاه می‌شکند. وقتی زخمی شود جنگاوران گیج می‌شوند و قدرتِ حمله به همان نسبتِ سلامتِ ژن کم می‌شود؛ "
+            "ترمیمِ آن با ۱K طلا در کرانهٔ نیل انجام می‌شود و ژن دوباره کامل می‌خروشد."),
+    "imm": ("🛡 ایمنیِ حوروس",
+            "سپرِ نامرئیِ حوروس بر بدنِ فرعون. این ژن ریسکِ بیماری‌شدن را تا ۴۵ واحدِ بالایِ ۵۰ کاهش می‌دهد؛ "
+            "با ایمنیِ بالا طاعونِ نیل از تو می‌گذرد و ساختمان‌هایت هرگز نمی‌ایستند. اگر زخمی شود، بیماری‌ها به راحتی "
+            "بر تو عَلَم می‌زنند، پزشکیِ بیشتر لازم می‌شود و هزینهٔ درمان‌ها بالا می‌رود. ترمیم: ۱K طلا."),
+    "met": ("🔥 متابولیسمِ رع",
+            "آتشِ درونِ کارگاه‌ها. متابولیسمِ رع یعنی هر ساعتِ تولید، بیشتر: گندمِ مزارع، سنگِ معادن، چوبِ جنگل و "
+            "طلای کارخانه — همه با ضریبِ این ژن. هر ۵۰ واحدِ اضافه ← حدودِ +۱۰٪ تولید. آسیبِ این ژن یعنی قناعتِ "
+            "اجباری: انبارها کند پر می‌شوند و سودِ روزانه‌ات آب می‌رود. ترمیمِ ۱K طلایی آن را جبران می‌کند."),
+    "hun": ("🍖 اشتها",
+            "ژنِ اشتها معکوس عمل می‌کند: هرچه کمتر، بهتر! لشکری با اشتهاِ ۵ کم‌اشتهاست و روزی ۳۰٪ کمتر گوشتِ "
+            "انبارت را می‌خورد؛ اشتهاِ ۹۵ یعنی دهان‌هایِ بازِ همیشه‌گرسنه. آسیب‌دیدنِ این ژن یعنی لشکرت ناگهان "
+            "حریص می‌شود و انبارِ گوشت آب می‌شود — بلافاصله با ۱K طلا ترمیمش کن تا سربازها سیر بمانند."),
+    "luc": ("🍀 بارِ شانس",
+            "برکتِ ایسیس بر کفِ دستِ مهاجم. این ژن غنیمتِ پیروزی‌ها را می‌انگشت‌مانند بزرگ می‌کند (+٪ تا ۲۵٪). "
+            "با شانسِ زخمی، سربازانِ پیروز با دستِ خالی برمی‌گردند و انبارها پُر نمی‌شوند. توصیهٔ پیرانِ نیل: "
+            "پیش از هر حملهٔ بزرگ سلامتِ این ژن را ببین و اگر لازم شد با ۱K طلا ترمیمش کن."),
+    "reg": ("❤️ بازسازیِ ایسیس",
+            "دستِ شفابخشِ ایسیس بر شانهٔ فرعون. هر ۵۰ واحدِ بالایِ ۵۰ ← تا ۴۵٪ تخفیفِ هزینهٔ درمانِ بیماری‌ها. "
+            "با بازسازیِ کامل، درمان‌ها عملاً نصفِ قیمت می‌شوند. اگر این ژن آسیب ببیند، درمانگرهای معبد قیمتِ "
+            "پُر را از تو می‌گیرند؛ ترمیمِ ۱K طلایی معمولاً در همان یک درمان، خودش را پس می‌دهد."),
+    "mut": ("🧬 جهش‌پذیری",
+            "ژنِ معمای هرم — هنگامِ تولدِ فرزندان و جهش‌هایِ نسلِ بعد، شانسِ ژنِ درخشان و افسانه‌ای را بالا می‌برد "
+            "(+٪ تا ۴۵). خاندانِ دارایِ جهشِ پُر، هر نسل قوی‌تر می‌شود و ژنِ برترِ فرزندان ۱۰٪ قدرتِ دائمی به "
+            "پدر و مادر می‌بخشد. زخمی‌شدنِ آن یعنی فرزندانِ معمولی‌تر — با ۱K طلا ترمیمش کن تا نسلِ طلایی ادامه یابد."),
+    "psy": ("🧠 روحِ آرام",
+            "سازندهٔ نظم در صفِ جنگاوریِ تو. این ژن فرارِ سربازها را تا ۴۵٪ کم می‌کند؛ لشکرِ روح‌آرام می‌ایستد و "
+            "می‌جنگد تا آخرین نفس. با روحِ زخمی، صف‌ها می‌شکنند و سربازها شبانه از اردو می‌گریزند. ترمیمِ ۱K طلایی "
+            "روحِ لشکرت را دوباره به ستونِ آهنِ آنوبیس می‌بندد."),
+}
+
+
+def _gene_dmg_of(g):
+    d = g.get("dmg")
+    return d if isinstance(d, dict) else {}
+
+
+def _gene_eff(g, k):
+    # ارزشِ مؤثرِ ژن پس از ضربه‌ها — سلامتِ صفر یعنی ژن خاموش
+    try:
+        v = float(g.get("genes", {}).get(k, 50))
+        d = float(_gene_dmg_of(g).get(k, 0) or 0)
+        return max(0.0, round(v * (1.0 - min(d, 60.0) / 100.0), 1))
+    except Exception:
+        return 50.0
+
 
 def _genome_ensure(cur):
     try:
@@ -2616,21 +3074,41 @@ def _genome_get(cur, uid):
             pass
     seq = "".join(_rd.choice("ACGT") for _ in range(100))
     genes = {k: _rd.randint(5, 95) for k in GENE_KEYS}
-    g = {"seq": seq, "genes": genes}
+    g = {"seq": seq, "genes": genes, "dmg": {}}
     cur.execute("UPDATE users SET genome=? WHERE user_id=?", (_j.dumps(g), int(uid)))
     return g
 
 
-def _gene_traits(genes):
-    """اثرهای واقعیِ ژن‌ها — صددرصد در محاسبات اعمال می‌شوند"""
+def _gene_damage(cur, uid, amount):
+    """V214: آسیبِ تصادفی به یک ژنِ زنده — قدرتِ مؤثر تا ۶۰٪ سقوط می‌کند"""
+    import json as _j
+    import random as _rd
+    try:
+        g = _genome_get(cur, int(uid))
+        alive = [k for k in GENE_KEYS if float(_gene_dmg_of(g).get(k, 0) or 0) < 60.0]
+        if not alive:
+            return None
+        k = _rd.choice(alive)
+        d = _gene_dmg_of(g)
+        d[k] = min(60.0, round(float(d.get(k, 0) or 0) + float(amount), 1))
+        g["dmg"] = d
+        cur.execute("UPDATE users SET genome=? WHERE user_id=?", (_j.dumps(g), int(uid)))
+        return k
+    except Exception:
+        return None
+
+
+def _gene_traits(genes, eff=None):
+    """اثرهای واقعیِ ژن‌ها — صددرصد در محاسبات اعمال می‌شوند (V214: با ارزشِ مؤثر پس از ضربه)"""
+    gv = (lambda k: (eff or {}).get(k, genes.get(k, 50))) if eff is not None else (lambda k: genes.get(k, 50))
     return {
-        "power_mult": round(1.0 + (genes.get("str", 50) - 50) / 250.0, 3),   # ±20٪
-        "loot_mult": round(1.0 + (genes.get("luc", 50) - 50) / 400.0, 3),    # ±11٪
-        "prod_mult": round(1.0 + (genes.get("met", 50) - 50) / 500.0, 3),    # ±9٪
-        "food_mult": round(max(.7, 1.0 - (genes.get("hun", 50) - 50) / 400.0), 3),
-        "disease_res": max(0, (genes.get("imm", 50) - 50)),                  # ٪ کاهشِ ریسک
-        "heal_disc": max(0, (genes.get("reg", 50) - 50)),                    # ٪ تخفیفِ درمان
-        "mut_bonus": max(0, (genes.get("mut", 50) - 50)),                    # ٪ شانسِ جهشِ درخشان
+        "power_mult": round(1.0 + (gv("str") - 50) / 250.0, 3),   # ±20٪
+        "loot_mult": round(1.0 + (gv("luc") - 50) / 400.0, 3),    # ±11٪
+        "prod_mult": round(1.0 + (gv("met") - 50) / 500.0, 3),    # ±9٪
+        "food_mult": round(max(.7, 1.0 - (gv("hun") - 50) / 400.0), 3),
+        "disease_res": max(0, (gv("imm") - 50)),                  # ٪ کاهشِ ریسک
+        "heal_disc": max(0, (gv("reg") - 50)),                    # ٪ تخفیفِ درمان
+        "mut_bonus": max(0, (gv("mut") - 50)),                    # ٪ شانسِ جهشِ درخشان
     }
 
 
@@ -2643,14 +3121,20 @@ def genome_of(uid):
         g = _genome_get(cur, int(uid))
         con.commit()
         genes = g["genes"]
-        traits = _gene_traits(genes)
+        eff_v = {k: _gene_eff(g, k) for k in GENE_KEYS}
+        traits = _gene_traits(genes, eff_v)
         out_genes = {}
         for k in GENE_KEYS:
             nm, tgt, eff = GENE_FA[k]
+            iname, itxt = GENE_INFO_FA[k]
             v = int(genes.get(k, 50))
-            out_genes[k] = {"v": v, "name": nm, "target": tgt, "effect": eff,
+            dmg = float(_gene_dmg_of(g).get(k, 0) or 0)
+            health = max(0, round(100.0 - min(dmg, 60.0) / 0.6))
+            out_genes[k] = {"v": v, "eff": eff_v[k], "dmg": round(dmg, 1), "health": health,
+                            "name": nm, "target": tgt, "effect": eff, "info": itxt,
                             "grade": "افسانه‌ای ✨" if v >= 90 else ("درخشان 🔥" if v >= 75 else
-                                      ("قوی ⚡" if v >= 55 else ("معمولی" if v >= 35 else "ضعیف 😴")))}
+                                      ("قوی ⚡" if v >= 55 else ("معمولی" if v >= 35 else "ضعیف 😴"))),
+                            "state": "زخمی 🩸" if dmg >= 15 else ("آسیب‌دیده 🩹" if dmg > 0 else "سالم ✅")}
         return {"ok": True, "genome": {"seq": g["seq"], "genes": out_genes, "traits": traits}}
     finally:
         con.close()
@@ -2666,10 +3150,41 @@ def _gene_mult(uid, key, span):
             con.close()
         import json as _j
         if r and r[0]:
-            return round(1.0 + (_j.loads(r[0])["genes"].get(key, 50) - 50) / float(span), 3)
+            g = _j.loads(r[0])
+            return round(1.0 + (_gene_eff(g, key) - 50) / float(span), 3)  # V214: ضربه ژن را کم‌قدرت می‌کند
     except Exception:
         pass
     return 1.0
+
+
+def gene_repair(uid, key):
+    """V214: ترمیمِ ژنِ زخمی — هزینهٔ ثابتِ ۱K طلا (فرمانِ مالک)"""
+    k = str(key or "").strip().lower()
+    if k not in GENE_KEYS:
+        return {"ok": False, "error": "bad_gene"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _genome_ensure(cur)
+        g = _genome_get(cur, int(uid))
+        d = _gene_dmg_of(g)
+        dmg = float(d.get(k, 0) or 0)
+        if dmg <= 0:
+            con.commit()
+            return {"ok": False, "error": "healthy", "msg": "این ژن سالم است — نیازی به ترمیم نیست ✅"}
+        row = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not row or int(row[0] or 0) < 1000:
+            con.commit()
+            return {"ok": False, "error": "poor", "msg": "۱K طلا برای ترمیم لازم است 💰"}
+        d[k] = 0.0
+        g["dmg"] = d
+        import json as _j
+        cur.execute("UPDATE users SET gold=MAX(0,gold-1000), genome=? WHERE user_id=?",
+                    (_j.dumps(g), int(uid)))
+        con.commit()
+        return {"ok": True, "msg": f"🧬 ژنِ «{GENE_FA[k][0]}» ترمیم شد — قدرتِ مؤثر دوباره کامل!", "gold": int(row[0]) - 1000}
+    finally:
+        con.close()
 
 
 def med_treat(uid, disease_id):
@@ -3755,6 +4270,8 @@ def _war_resolve_attack(cur, aid):
                         "WHERE user_id=?",
                         (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(tgt_id)))
         cur.execute("UPDATE users SET losses=losses+1 WHERE user_id=?", (int(att_id),))
+        _gene_damage(cur, int(att_id), _rd.uniform(4.0, 9.0))  # V214: شکست = زخمِ ژنیِ لشکر
+        _gene_damage(cur, int(tgt_id), _rd.uniform(1.0, 3.0))   # مدافعِ برنده هم زخمِ سبک می‌گیرد
         cur.execute("UPDATE users SET wins=wins+1 WHERE user_id=?", (int(tgt_id),))
         for k, v in comp.items():
             loss_a[k] = int(v * _rd.uniform(0.45, 0.75))
@@ -3798,6 +4315,7 @@ def map_state_do(uid: int, attack_id=None):
     try:
         cur = con.cursor()
         _war_ensure_cols(cur)
+        _war_cleanup(cur)
         con.commit()
         now = _war_jnow()
         if attack_id:
@@ -3813,6 +4331,17 @@ def map_state_do(uid: int, attack_id=None):
         out = []
         resolved = []
         for (aid, tgt, phase, te, be, re_, aj, pa, pd, status, rj, srt) in rows:
+            if (phase or "") == "returning" and status == "flying":
+                # V214: لشکرِ فراخوانی‌شده (V212) — دیگر به‌عنوانِ نبرد حل نمی‌شود و تلفاتِ خیالی نمی‌گیرد
+                re_d = _war_parse(re_)
+                if re_d and now >= re_d:
+                    _war_restore_if_unresolved(cur, int(aid), aj)
+                    cur.execute("UPDATE map_attacks SET status='done' WHERE id=?", (int(aid),))
+                    out.append({"id": int(aid), "phase": "done", "target": int(tgt), "recalled": True})
+                else:
+                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt),
+                                "started_at": srt, "return_ends_at": re_, "recalled": True})
+                continue
             if status == "returning":
                 re_d = _war_parse(re_)
                 if re_d and now >= re_d:
