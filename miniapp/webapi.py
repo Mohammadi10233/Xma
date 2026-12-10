@@ -2767,7 +2767,8 @@ def _bridge_resolve(cur):
     # اگر ارتشِ کنترل‌کننده دیگر روی پل نیست → پل آزاد می‌شود
     if ctrl and not any(a["user_id"] == ctrl for a in armies):
         ctrl = None
-        cur.execute("UPDATE bridge_state SET controller_id=NULL, updated_at=datetime('now') WHERE id=1")
+        cur.execute("INSERT INTO bridge_state (id, controller_id, updated_at) VALUES (1, NULL, datetime('now')) "
+                    "ON CONFLICT(id) DO UPDATE SET controller_id=NULL, updated_at=excluded.updated_at")
     if ctrl is None:
         for a in armies:
             el = 0
@@ -2777,7 +2778,8 @@ def _bridge_resolve(cur):
             except Exception:
                 pass
             if el >= 300 and a["power"] > 0:
-                cur.execute("UPDATE bridge_state SET controller_id=?, updated_at=datetime('now') WHERE id=1",
+                cur.execute("INSERT INTO bridge_state (id, controller_id, updated_at) VALUES (1, ?, datetime('now')) "
+                            "ON CONFLICT(id) DO UPDATE SET controller_id=excluded.controller_id, updated_at=excluded.updated_at",
                             (a["user_id"],))
                 ctrl = a["user_id"]
                 try:
@@ -2960,7 +2962,8 @@ def bridge_toll_set(uid: int, tolls):
                 cur.execute("ALTER TABLE bridge_state ADD COLUMN tolls TEXT DEFAULT '[]'")
             except Exception:
                 pass
-        cur.execute("UPDATE bridge_state SET tolls=?, updated_at=datetime('now') WHERE id=1",
+        cur.execute("INSERT INTO bridge_state (id, tolls, updated_at) VALUES (1, ?, datetime('now')) "
+                    "ON CONFLICT(id) DO UPDATE SET tolls=excluded.tolls, updated_at=excluded.updated_at",
                     (_j.dumps(clean, ensure_ascii=False),))
         try:
             cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, 'toll_set', ?)",
