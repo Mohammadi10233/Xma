@@ -1,7 +1,7 @@
 """
 ربات امپراطوری مصر فرعونیان - فایل اصلی
 """
-import asyncio, logging, aiosqlite, os, sys, pathlib, time
+import asyncio, logging, aiosqlite, os, sys, pathlib, time, re
 from datetime import datetime, timedelta, timezone
 from telegram import Update, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import (Application, CommandHandler, CallbackQueryHandler, TypeHandler,
@@ -91,6 +91,10 @@ from handlers.v95_features import (cmd_gharatgari, cmd_gold_machine, cmd_wheat_m
                                     cmd_merchant, cmd_scorpion,
                                     cmd_navigator, cmd_treasure_hunter, cmd_pyramid_digger,
                                     cmd_diplomat, cmd_pharaoh_council, cmd_divine_blessing)
+from handlers.poetry import (poem_menu_cb, poem_write_cb, poem_cancel_cb, handle_poem_input,
+                             poem_decide_cb, poem_list_cb, poem_page_cb, poem_rate_cb,
+                             poem_top_cb, poem_about_cb, poem_monthly_job,
+                             POEM_WAIT, PENDING_POEMS)  # V214: تالارِ شعرِ نیل
 from handlers.quiz import quiz_answer_handler, load_quiz_questions, quiz_tick
 from handlers.admin import (cmd_setxp, cmd_admin, admin_users, admin_reset, admin_jail,
                              admin_jail_duration, admin_unjail, admin_freeze,
@@ -216,7 +220,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V213"  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V214"  # V214 = تالارِ شعرِ نیل (بات+مینی‌اپ با رنگِ کلمه‌ها و جوایزِ ماهانه) + انرژیِ ۱۰۰۰٪ موجودیت‌ها + جوایزِ تازهٔ شکار + پنلِ فرزندان (ساختمانِ خودکار/واریزِ کدی/بیماری/ژنِ برتر/مرگ) + ازدواجِ اتمی + ژن‌هایِ زخمی و ترمیمِ ۱K + نقشهٔ لشکرِ دوباره‌متحرک — پایه: V213  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -525,6 +529,44 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 _k = more_media_kb(plevel)
             await respond(update, ctx, _t, _k, is_important=True)
             return
+        # ==================== V214: تالارِ شعرِ نیل ====================
+        if data == "poem_menu": await poem_menu_cb(update, ctx); return
+        if data == "poem_write": await poem_write_cb(update, ctx); return
+        if data == "poem_cancel": await poem_cancel_cb(update, ctx); return
+        if data == "poem_list": POEM_PAGE.pop(user.id, None); await poem_list_cb(update, ctx); return
+        if data == "poem_top": await poem_top_cb(update, ctx); return
+        if data == "poem_about": await poem_about_cb(update, ctx); return
+        if data in ("poem_yes", "poem_no"):
+            await poem_decide_cb(update, ctx, data == "poem_yes"); return
+        if data.startswith("poem_pg_"):
+            await poem_page_cb(update, ctx, int(data.split("_")[-1])); return
+        if data.startswith("poem_rate_"):
+            p = data.split("_")
+            await poem_rate_cb(update, ctx, int(p[2]), int(p[3])); return
+        # ==================== V214: پنلِ فرزندان ====================
+        if data == "children_menu":
+            from handlers.children import children_panel
+            await children_panel(update, ctx); return
+        if data == "child_build_menu":
+            from handlers.children import child_build_menu_cb
+            await child_build_menu_cb(update, ctx); return
+        if data == "child_heal_menu":
+            from handlers.children import child_heal_menu_cb
+            await child_heal_menu_cb(update, ctx); return
+        if data == "child_deposit_help":
+            from handlers.children import child_deposit_help_cb
+            await child_deposit_help_cb(update, ctx); return
+        if data == "child_noop":
+            from handlers.children import child_heal_menu_cb as _noop
+            await update.callback_query.answer("🤒 تا سلامتِ فرزند، ارتقاء ممنوع است!", show_alert=True); return
+        if data.startswith("child_up_"):
+            p = data.split("_")
+            from handlers.children import child_upgrade_cb
+            await child_upgrade_cb(update, ctx, int(p[2]), p[3]); return
+        if data.startswith("child_heal_"):
+            p = data.split("_")
+            from handlers.children import child_heal_cb
+            await child_heal_cb(update, ctx, int(p[2])); return
         # V195: فرعون‌نشنال + خبررسانی/گیفتِ ادمین
         if data == "pharaoh_national":
             from handlers.news_gifts import cmd_national
@@ -1848,6 +1890,12 @@ async def message_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
         # V91: دریافت متن پیام
         user_msg_lower = ((update.message.text or "") if update.message else "").strip().lower()
+        # ==================== V214: شعر در انتظار ====================
+        if user.id in POEM_WAIT and update.effective_chat.type == "private":
+            if not user_msg_lower.startswith("/"):
+                _poem_done = await handle_poem_input(update, ctx)
+                if _poem_done:
+                    return
         # V187 (فرمان مالک): دریافت مبلغ درخواستِ بیت‌المال
         try:
             from handlers.beyt import BEYT_OPS, beyt_request_text
@@ -1934,6 +1982,17 @@ async def message_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if user_msg_lower == "شکار انفرادی":
             # V146: نسخهٔ متنی — هستهٔ دکمه با q=None خودش پیام می‌دهد (_ans)
             await hunt_menu(update, ctx)
+            return
+        # ==================== V214: فرزندان + واریز ====================
+        if user_msg_lower == "فرزندان" and update.effective_chat.type == "private":
+            from handlers.children import children_panel
+            await children_panel(update, ctx)
+            return
+        _dep = re.match(r"^واریز\s+(?:(\d+)\s+)?(طلا|گندم|سنگ|چوب)\s+به\s+(\d{8})$", user_msg_lower)
+        if _dep and update.effective_chat.type == "private":
+            from handlers.children import child_deposit_cmd
+            await child_deposit_cmd(update, ctx, _dep.group(2), _dep.group(3),
+                                    int(_dep.group(1)) if _dep.group(1) else None)
             return
         # ---- V154: گاز گرفتن خون‌آشام/گرگینه (ریپلای در گروه — فرمان مالک) ----
         if user_msg_lower in ("گاز گرفتن", "گاز گرفتن!"):
@@ -3001,6 +3060,8 @@ async def _run_bot_once():
         try:
             await garden_tick(db, ctx)                        # باغ فرعون — V181 فانی
             await vampire_thirst_tick(db, ctx)                # عطش انبار خون
+            from handlers.entity_common import entity_energy_tick  # V214: انرژیِ ۱۰۰۰٪
+            await entity_energy_tick(db, ctx)                 # زوالِ ساعتیِ ۵-۲۵٪ + قفل‌ها + بازگشت
             await close_expired_periods(db, ctx.bot)          # لیدربورد ۳۰ روزهٔ فانی
         except Exception as e:
             logger.error(f"world_tick error: {e}", exc_info=True)
@@ -3008,6 +3069,23 @@ async def _run_bot_once():
             await db.close()
 
     app.job_queue.run_repeating(world_tick, interval=3600, first=150)
+
+    # ==================== V214: تیکِ فرزندان — چرخهٔ ساختمان/بیماری/مرگ/سودِ ۴٪ ====================
+    async def children_tick_job(ctx):
+        db = await get_db()
+        try:
+            from handlers.children import children_tick
+            await children_tick(db, ctx)
+        except Exception as _e:
+            logger.error(f"children_tick_job: {_e}")
+        finally:
+            await db.close()
+
+    app.job_queue.run_repeating(children_tick_job, interval=300, first=90)
+
+    # ==================== V214: جوایزِ ماهانهٔ شاعرانِ نیل ====================
+    app.job_queue.run_daily(poem_monthly_job,
+                            time=_dtime(0, 5, tzinfo=_dtz(_dtd(hours=3, minutes=30))), first=10)
 
     # ==================== V181: پیام عذرخواهی مهاجرت (یک‌بار برای هر جاویدان) ====================
     async def migration_apology_job(ctx):
