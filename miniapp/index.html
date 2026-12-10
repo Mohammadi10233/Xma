@@ -2614,10 +2614,16 @@ function aiPush(who, inner, raw) {
     b2.onclick = function() { if (!AI.busy) aiRegen(); };
     var b3 = document.createElement('button'); b3.textContent = d.__img ? '📨 عکس به چت' : '📨 دانلود به چت';
     b3.onclick = function() {
-      if (d.__img) {  // 🖼 V213: خودِ عکس با باتِ اصلی به چت می‌رود
+      if (d.__img) {  // 🖼 V213: خودِ عکس با باتِ اصلی به چت می‌رود (اول کشِ سرور، بعد payload)
         var b64 = d.__b64 ? d.__img.split('base64,')[1] : null;
-        api('/api/ai_send_image', function(jr) { toast(jr && jr.ok ? '📨 عکس با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!' : '❌ فرستاده نشد'); },
-          {image: (b64 || d.__img), b64: !!b64, caption: '🖼 تصویرِ فرعونی — آتلیهٔ V213'}, function() { toast('📡 اتصال قطع شد'); });
+        var sendImg = function(payload) {
+          api('/api/ai_send_image', function(jr) {
+            if (jr && jr.ok) { toast('📨 عکس با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!'); haptic('heavy'); return; }
+            if (payload) { toast('❌ فرستاده نشد'); return; }
+            sendImg({image: (b64 || d.__img), b64: !!b64, caption: '🖼 تصویرِ فرعونی — آتلیهٔ V213'});
+          }, payload, function() { toast('📡 اتصال قطع شد'); });
+        };
+        sendImg({caption: '🖼 تصویرِ فرعونی — آتلیهٔ V213'});
       } else {
         api('/api/ai_send_text', function(jr) { toast(jr && jr.ok ? '📨 با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!' : '❌ فرستاده نشد'); },
           {text: (d.__raw || '')}, function() { toast('📡 اتصال قطع شد'); });
