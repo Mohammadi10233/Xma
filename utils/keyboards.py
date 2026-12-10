@@ -371,6 +371,8 @@ def more_media_kb(player_level=1):
          IKB("🧭 چگونه پیشرفت کنیم؟", "progress_guide", COLOR_GREEN)],
         [IKB("📢 کانال بات", "channel_join", COLOR_BLUE),
          IKB("📢 شعار", "slogan_info", COLOR_YELLOW)],
+        # V214 (فرمان مالک): تالارِ شعرِ نیل
+        [IKB("✍️ شعر نویسی", "poem_menu", COLOR_GREEN)],
         # V195: فرعون‌نشنال — تابلوی اخبارِ رسمیِ امپراتوری
         [IKB("📰 فرعون‌نشنال", "pharaoh_national", COLOR_YELLOW)],
         [IKB("🔙", "more_menu", COLOR_BLUE)],
@@ -498,6 +500,7 @@ def pact_menu_kb():
 def social_menu_kb():
     return KB([
         [IKB("💍 ازدواج", "marry_menu", COLOR_GREEN), IKB("💔 طلاق", "divorce_menu", COLOR_RED)],
+        [IKB("👶 فرزندان", "children_menu", COLOR_YELLOW)],  # V214: پنلِ خانواده
         [IKB("🔙", "advanced_menu", COLOR_BLUE)],
     ])
 
