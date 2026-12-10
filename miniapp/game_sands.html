@@ -121,6 +121,7 @@
   @media (pointer:coarse){ #ctxBtn{bottom:calc(86px + env(safe-area-inset-bottom));font-size:17px;padding:16px 32px;}
     #atkBtn{bottom:calc(160px + env(safe-area-inset-bottom));} }
 </style>
+<script src="api_base.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -3683,7 +3684,7 @@ loop();
     _last=key;
     if(!data.initData) return;
     try{
-      fetch('/api/sands_save',{method:'POST',headers:{'Content-Type':'application/json'},
+      fetch((window.API_BASE||'') + 'api/sands_save',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(data)}).catch(function(){});
     }catch(e){}
   }
