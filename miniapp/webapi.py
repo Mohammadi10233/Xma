@@ -1832,6 +1832,8 @@ class Handler(BaseHTTPRequestHandler):
             if comp is not None and not isinstance(comp, dict):
                 return self._json({"ok": False, "error": "bad_request"}, 400)
             return self._json(map_attack_do(uid, t, comp))
+        if path == "/api/map_recall":
+            return self._json(map_recall_do(uid, data.get("attack_id")))
         if path == "/api/map_state":
             aid = data.get("attack")
             if aid is not None and not isinstance(aid, int):
@@ -1942,6 +1944,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/bridge_toll":
             if not _admin_guard(uid):
                 return self._json({"ok": False, "error": "forbidden"}, 403)
+            if isinstance(data.get("tolls"), list):
+                return self._json(bridge_toll_set(uid, data.get("tolls")))
             return self._json(bridge_toll(uid, data.get("pct", 0)))
         if path == "/api/bridge_sanction":
             if not _admin_guard(uid):
@@ -1949,7 +1953,12 @@ class Handler(BaseHTTPRequestHandler):
             t = data.get("target")
             if not isinstance(t, int):
                 return self._json({"ok": False, "error": "bad_request"}, 400)
-            return self._json(bridge_sanction(uid, t, bool(data.get("on"))))
+            res = bridge_sanction(uid, t, bool(data.get("on")))
+            try:
+                res["msg"] = ("🚫 تحریم شد" if data.get("on") else "✅ از تحریم خارج شد")
+            except Exception:
+                pass
+            return self._json(res)
         if path.startswith("/api/admin_") and path != "/api/admin_me":
             if not _admin_guard(uid):
                 return self._json({"ok": False, "error": "forbidden"}, 403)
@@ -1976,11 +1985,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(admin_bridge_force(str(data.get("action", ""))))
             if path == "/api/admin_stats":
                 return self._json(admin_stats())
+        if path == "/api/ai_image":
+            return self._json(ai_image(uid, data.get("text"), data.get("style") or "epic"))
+        if path == "/api/ai_send_text":
+            return self._json(ai_send_text(uid, data.get("text")))
         if path == "/api/ai_chat":
             tx = data.get("text")
             if not isinstance(tx, str) or not tx.strip():
                 return self._json({"ok": False, "error": "bad_request"}, 400)
-            return self._json(ai_chat(uid, tx[:400]))
+            return self._json(ai_chat(uid, data.get("text"), bool(data.get("regen"))))
         if path == "/api/medical":
             return self._json({"ok": True, "medical": medical_of(uid)})
         if path == "/api/will":
@@ -2730,6 +2743,12 @@ def _bridge_ensure(cur):
                 " sanctions TEXT DEFAULT '[]', updated_at TEXT)")
     cur.execute("CREATE TABLE IF NOT EXISTS bridge_army ("
                 " user_id INTEGER PRIMARY KEY, units TEXT, power INTEGER, stationed_at TEXT)")
+    try:
+        cur.execute("ALTER TABLE bridge_state ADD COLUMN tolls TEXT DEFAULT '[]'")
+    except Exception:
+        pass
+    cur.execute("CREATE TABLE IF NOT EXISTS bridge_log ("
+                " id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, uid INTEGER, kind TEXT, detail TEXT)")
 
 
 def _bridge_resolve(cur):
@@ -2761,6 +2780,11 @@ def _bridge_resolve(cur):
                 cur.execute("UPDATE bridge_state SET controller_id=?, updated_at=datetime('now') WHERE id=1",
                             (a["user_id"],))
                 ctrl = a["user_id"]
+                try:
+                    cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, 'control', 'فرمانروای پل شد ⚑')",
+                                (int(a["user_id"]),))
+                except Exception:
+                    pass
                 break
     try:
         con_commit()
@@ -2782,6 +2806,7 @@ def con_commit():
 
 
 def bridge_of(uid: int):
+    import json as _json
     con = _db_rw()
     try:
         cur = con.cursor()
@@ -2794,7 +2819,29 @@ def bridge_of(uid: int):
             r = cur.execute("SELECT first_name FROM users WHERE user_id=?", (i,)).fetchone()
             names[i] = ((r[0] if r and r[0] else None) or "فرعون")[:20]
         my = next((a for a in st["armies"] if a["user_id"] == int(uid)), None)
-        return {"ok": True, **st, "names": names, "my": my,
+        tolls = []
+        try:
+            tcols = [r[1] for r in cur.execute("PRAGMA table_info(bridge_state)").fetchall()]
+            if "tolls" in tcols:
+                tr = cur.execute("SELECT tolls FROM bridge_state WHERE id=1").fetchone()
+                tolls = _json.loads(tr[0] or "[]") if tr else []
+                if not isinstance(tolls, list):
+                    tolls = []
+        except Exception:
+            tolls = []
+        try:
+            log = [{"ts": r[0], "uid": r[1], "kind": r[2], "detail": r[3]}
+                   for r in cur.execute("SELECT ts, uid, kind, detail FROM bridge_log ORDER BY id DESC LIMIT 30").fetchall()]
+            passes_today = cur.execute(
+                "SELECT COUNT(*) FROM bridge_log WHERE kind='toll' AND substr(ts,1,10)=date('now')").fetchone()[0]
+        except Exception:
+            log, passes_today = [], 0
+        for e in log:
+            if e["uid"] and e["uid"] not in names:
+                rr = cur.execute("SELECT first_name FROM users WHERE user_id=?", (e["uid"],)).fetchone()
+                names[e["uid"]] = ((rr[0] if rr and rr[0] else None) or "فرعون")[:20]
+        return {"ok": True, **st, "tolls": tolls, "log": log, "passes_today": passes_today,
+                "names": names, "my": my,
                 "need": {"elephant": 5000, "soldier": 25000, "wolf": 50000, "priest": 75000}}
     finally:
         con.close()
@@ -2809,6 +2856,35 @@ def bridge_send(uid: int):
         con.execute("BEGIN IMMEDIATE")
         _bridge_ensure(cur)
         need = {"elephant": 5000, "soldier": 25000, "wolf": 50000, "priest": 75000}
+        # V212: تحریم — فرعونِ تحریم‌شده حقِ عبور ندارد
+        st = _bridge_resolve(cur)
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")
+        _san = st.get("sanctions") or []
+        if int(uid) in [int(x) for x in _san if x is not None]:
+            return {"ok": False, "error": "sanctioned",
+                    "msg": "🚫 تو در فهرستِ تحریمِ فرمانروای پل هستی — عبور ممنوع!"}
+        # V212: عوارضِ دلخواهِ چندارزی — پرداخت هنگامِ عبور برای غیرِ فرمانروا
+        tolls = st.get("tolls") or []
+        paid = {}
+        if tolls and st.get("controller") and int(st["controller"]) != int(uid):
+            rrow = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
+            have = {"gold": int(rrow[0] or 0), "wheat": int(rrow[1] or 0),
+                    "stone": int(rrow[2] or 0), "wood": int(rrow[3] or 0)} if rrow else {}
+            short = []
+            for t in tolls:
+                rs = str(t.get("res") or "gold")
+                am = int(t.get("amt") or 0)
+                if rs in have and am > 0:
+                    if have[rs] < am:
+                        short.append({"res": rs, "amt": am, "have": have[rs]})
+                    else:
+                        paid[rs] = am
+            if short:
+                return {"ok": False, "error": "toll_needed", "tolls": tolls, "short": short,
+                        "msg": "⚖️ عوارضِ عبورِ پل را نداری!"}
+            for rs, am in paid.items():
+                cur.execute(f"UPDATE users SET {rs} = MAX(0, {rs} - ?) WHERE user_id=?", (am, int(uid)))
         have = {}
         for ut, cnt in cur.execute("SELECT unit_type, count FROM army_units WHERE user_id=?", (int(uid),)).fetchall():
             have[ut] = int(cnt or 0)
@@ -2841,9 +2917,58 @@ def bridge_send(uid: int):
         import json as _j
         cur.execute("INSERT OR REPLACE INTO bridge_army (user_id, units, power, stationed_at) VALUES (?,?,?,?)",
                     (int(uid), _j.dumps(need), pwr, now))
+        try:
+            cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, 'send', 'لشکرِ فتح به پل رسید ⚔️')",
+                        (int(uid),))
+            for rs, am in paid.items():
+                cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, 'toll', ?)",
+                            (int(uid), _j.dumps({"res": rs, "amt": am}, ensure_ascii=False)))
+        except Exception:
+            pass
         con.commit()
-        return {"ok": True, "won": True, "destroyed": bool(rows),
+        return {"ok": True, "won": True, "paid": paid, "destroyed": bool(rows),
                 "msg": ("لشکرِ مدافع نابود شد! " if rows else "") + "استقرار ۵ دقیقه‌ای آغاز شد ⏳"}
+    finally:
+        con.close()
+
+
+def bridge_toll_set(uid: int, tolls):
+    """V212: عوارضِ دلخواه — فهرستی از {res, amt} با ارزِ دلخواه (طلا/گندم/سنگ/چوب)"""
+    import json as _j
+    if not _admin_guard(uid):
+        return {"ok": False, "error": "forbidden"}
+    if not isinstance(tolls, list) or len(tolls) > 6:
+        return {"ok": False, "error": "bad_request"}
+    clean = []
+    for t in tolls:
+        if not isinstance(t, dict):
+            continue
+        rs = str(t.get("res") or "")
+        try:
+            am = int(t.get("amt") or 0)
+        except Exception:
+            am = 0
+        if rs in ("gold", "wheat", "stone", "wood") and 0 < am <= 50_000_000:
+            clean.append({"res": rs, "amt": am})
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _bridge_ensure(cur)
+        tcols = [r[1] for r in cur.execute("PRAGMA table_info(bridge_state)").fetchall()]
+        if "tolls" not in tcols:
+            try:
+                cur.execute("ALTER TABLE bridge_state ADD COLUMN tolls TEXT DEFAULT '[]'")
+            except Exception:
+                pass
+        cur.execute("UPDATE bridge_state SET tolls=?, updated_at=datetime('now') WHERE id=1",
+                    (_j.dumps(clean, ensure_ascii=False),))
+        try:
+            cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, 'toll_set', ?)",
+                        (int(uid), _j.dumps(clean, ensure_ascii=False)))
+        except Exception:
+            pass
+        con.commit()
+        return {"ok": True, "tolls": clean}
     finally:
         con.close()
 
@@ -2884,6 +3009,11 @@ def bridge_sanction(uid: int, target: int, on: bool):
             lst = [x for x in lst if x != int(target)]
         cur.execute("UPDATE bridge_state SET sanctions=?, updated_at=datetime('now') WHERE id=1",
                     (_j.dumps(lst),))
+        try:
+            cur.execute("INSERT INTO bridge_log (ts, uid, kind, detail) VALUES (datetime('now'),?, ?, ?)",
+                        (int(uid), "sanction", ("تحریمِ فرعونِ #" + str(target)) if on else ("آزادیِ فرعونِ #" + str(target))))
+        except Exception:
+            pass
         con.commit()
         return {"ok": True, "sanctions": lst}
     finally:
@@ -3203,11 +3333,106 @@ AI_THINK_PROMPT = (
     "خروجیِ تو تحلیلِ خامِ برای خودت است (نشان داده نمی‌شود) — مارک‌داونِ اداری لازم نیست، اما عددها باید دقیق باشند."
 )
 
+AI_IMG_DAILY_LIMIT = 10
+IMG_STYLES = {
+    "epic": "epic ancient Egyptian pharaoh themed, golden light, cinematic, highly detailed",
+    "war": "ancient Egyptian war scene, chariots and armies, dramatic sky, cinematic",
+    "nile": "the Nile river of ancient Egypt, temples and palms, beautiful sunset",
+    "temple": "majestic ancient Egyptian temple interior, hieroglyphs, torches",
+}
+
+
+def _ai_img_count(cur, uid):
+    from datetime import date as _date
+    day = _date.today().isoformat()
+    r = cur.execute("SELECT count FROM ai_images WHERE user_id=? AND day=?", (int(uid), day)).fetchone()
+    return int(r[0] if r else 0), day
+
+
+def _ai_img_ensure(cur):
+    try:
+        cur.execute("CREATE TABLE IF NOT EXISTS ai_images (user_id INTEGER, day TEXT, count INTEGER, "
+                    "PRIMARY KEY(user_id, day))")
+    except Exception:
+        pass
+
+
+def ai_image(uid, text, style="epic"):
+    """V212: تصویرِ فرعونی — ۱۰ عکس در روز (ادمین ∞) با مدلِ تصویرِ Agnes"""
+    import httpx as _hx
+    from config import AGNES_BASE_URL, AGNES_API_KEYS, AGNES_IMAGE_MODEL
+    prompt = str(text or "").strip()[:600]
+    if not prompt:
+        return {"ok": False, "error": "bad_request"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _ai_img_ensure(cur)
+        con.commit()
+        if not _admin_guard(uid):
+            cur.execute("BEGIN IMMEDIATE")
+            cnt, day = _ai_img_count(cur, uid)
+            if cnt >= AI_IMG_DAILY_LIMIT:
+                con.rollback()
+                return {"ok": False, "error": "limit", "remaining": 0, "limit": AI_IMG_DAILY_LIMIT}
+            cur.execute("INSERT INTO ai_images (user_id, day, count) VALUES (?,?,1) "
+                        "ON CONFLICT(user_id, day) DO UPDATE SET count=count+1", (int(uid), day))
+            con.commit()
+            remaining = AI_IMG_DAILY_LIMIT - cnt - 1
+        else:
+            remaining = 9999
+        full = (prompt if "مصر" in prompt or "فرعون" in prompt else "Ancient Egypt pharaoh theme: " + prompt)
+        st = IMG_STYLES.get(str(style or "epic"), IMG_STYLES["epic"])
+        last = None
+        for k in AGNES_API_KEYS:
+            try:
+                r = _hx.post(AGNES_BASE_URL + "/images/generations",
+                             headers={"Authorization": "Bearer " + k, "Content-Type": "application/json"},
+                             json={"model": AGNES_IMAGE_MODEL, "prompt": full + ". " + st,
+                                   "n": 1, "size": "1024x1024", "response_format": "url"},
+                             timeout=180)
+                if r.status_code == 200:
+                    d = r.json()
+                    arr = d.get("data") or []
+                    if arr:
+                        img = arr[0].get("url") or arr[0].get("b64_json")
+                        if img:
+                            return {"ok": True, "image": img, "b64": bool(arr[0].get("b64_json")),
+                                    "remaining": remaining}
+            except Exception as e:
+                last = e
+        return {"ok": False, "error": "img_fail", "remaining": remaining, "detail": str(last)[:120]}
+    finally:
+        con.close()
+
+
+def ai_send_text(uid, text):
+    """V212: ارسالِ متنِ پاسخِ فرعون به چتِ تلگرام (دکمهٔ دانلود)"""
+    from config import BOT_TOKEN
+    import urllib.request as _uq
+    t = str(text or "").strip()[:3800]
+    if not t:
+        return {"ok": False, "error": "bad_request"}
+    try:
+        req = _uq.Request("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage",
+                          data=_json_dumps({"chat_id": int(uid), "text": t}).encode(),
+                          headers={"Content-Type": "application/json"})
+        _uq.urlopen(req, timeout=20)
+        return {"ok": True, "msg": "📨 در چتِ تلگرامت فرستاده شد!"}
+    except Exception as e:
+        return {"ok": False, "error": "send_fail", "detail": str(e)[:100]}
+
+
+def _json_dumps(obj):
+    import json as _j
+    return _j.dumps(obj, ensure_ascii=False)
+
+
 # حافظهٔ گفتگو در حافظهٔ پروسه (آخرین ۸ پیامِ هر فرعون)
 _AI_HIST = {}
 
 
-def ai_chat(uid, text):
+def ai_chat(uid, text, regen=False):
     """V208: فرعون با مغزِ واقعی — دو فازِ فکرِ عمیق + مارک‌داون + حافظه؛ فال‌بکِ امنِ قاعده‌ای"""
     from datetime import date as _date
     import json as _json
@@ -3223,10 +3448,13 @@ def ai_chat(uid, text):
         if cnt >= AI_DAILY_LIMIT:
             con.rollback()
             return {"ok": False, "error": "limit", "remaining": 0, "limit": AI_DAILY_LIMIT}
-        cur.execute("INSERT INTO ai_chats (user_id, day, count) VALUES (?,?,1) "
-                    "ON CONFLICT(user_id, day) DO UPDATE SET count=count+1", (int(uid), day))
+        if regen:
+            remaining = max(0, AI_DAILY_LIMIT - cnt)  # V212: بازتولید رایگان است
+        else:
+            cur.execute("INSERT INTO ai_chats (user_id, day, count) VALUES (?,?,1) "
+                        "ON CONFLICT(user_id, day) DO UPDATE SET count=count+1", (int(uid), day))
+            remaining = AI_DAILY_LIMIT - cnt - 1
         con.commit()
-        remaining = AI_DAILY_LIMIT - cnt - 1
 
         u = _ai_user_ctx(cur, uid)
         b = _ai_bld(cur, uid)
@@ -3488,6 +3716,39 @@ def map_state_do(uid: int, attack_id=None):
                         "army": aj, "atk_power": pa, "def_power": pd})
         con.commit()
         return {"ok": True, "attacks": out, "resolved": resolved}
+    finally:
+        con.close()
+
+
+def map_recall_do(uid: int, attack_id=None):
+    """V212: برگرداندنِ لشکر در حالِ حرکت — از همین‌جای مسیر با همان زمان طی می‌شود"""
+    import json as _js
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        r = cur.execute("SELECT id, attacker_id, status, phase, started_at, army_json FROM map_attacks WHERE id=?",
+                        (int(attack_id or 0),)).fetchone()
+        if not r or int(r[1]) != int(uid):
+            return {"ok": False, "error": "not_found"}
+        if r[2] != "flying":
+            return {"ok": False, "error": "done"}
+        if r[3] not in ("marching", "battle"):
+            return {"ok": False, "error": "already_returning"}
+        try:
+            st0 = _dt.fromisoformat(str(r[4]))
+        except Exception:
+            return {"ok": False, "error": "bad_time"}
+        if st0.tzinfo is None:
+            st0 = st0.replace(tzinfo=_tz.utc)
+        now = _dt.now(_tz.utc)
+        elapsed = max(30.0, (now - st0).total_seconds())
+        cur.execute("UPDATE map_attacks SET phase='returning', status='flying', ends_at=?, travel_ends_at=?, "
+                    "battle_ends_at=?, return_ends_at=? WHERE id=?",
+                    (_war_iso(now), _war_iso(now), _war_iso(now), _war_iso(now + _td(seconds=elapsed)), int(r[0])))
+        con.commit()
+        return {"ok": True, "recalled": int(r[0]), "return_secs": int(elapsed),
+                "msg": "↩️ لشکر از همان‌جای مسیر برگشت — با همان زمان"}
     finally:
         con.close()
 
