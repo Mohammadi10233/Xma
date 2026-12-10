@@ -214,8 +214,9 @@ async def energy_info(db, user_id):
     """(energy, lock_until, lock_kind, restored) — قفلِ منقضی خودکار بازیابی می‌شود (۱۰۰۰٪)"""
     await _ensure_energy_cols(db)
     from datetime import datetime as _dt, timezone as _tz
-    row = await db.execute("SELECT energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users WHERE user_id=?",
-                           (int(user_id),)).fetchone()
+    _cur = await db.execute("SELECT energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users WHERE user_id=?",
+                            (int(user_id),))
+    row = await _cur.fetchone()
     e = float(row[0]) if row and row[0] is not None else float(config.ENERGY_MAX)
     lu = row[1] if row else None
     lk = (row[2] or "") if row else ""
@@ -237,7 +238,8 @@ async def energy_spend(db, user_id, amount, lock_kind):
     """کاهشِ انرژی؛ رسیدن به صفر ← قفلِ تصادفیِ ۲-۵ روزه. برمی‌گرداند (energy, lock_days|None)"""
     await _ensure_energy_cols(db)
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-    row = await db.execute("SELECT energy_pct FROM entity_users WHERE user_id=?", (int(user_id),)).fetchone()
+    _cur = await db.execute("SELECT energy_pct FROM entity_users WHERE user_id=?", (int(user_id),))
+    row = await _cur.fetchone()
     e = float(row[0]) if row and row[0] is not None else float(config.ENERGY_MAX)
     e = max(0.0, e - max(0.0, float(amount)))
     if e <= 0.0:
@@ -258,8 +260,9 @@ async def entity_energy_tick(db, ctx=None):
         await _ensure_energy_cols(db)
         from datetime import datetime as _dt, timedelta as _td, timezone as _tz
         now = _dt.now(_tz.utc)
-        rows = await db.execute("SELECT user_id, energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users "
-                                "WHERE race IN ('vampire','werewolf')").fetchall()
+        _cur = await db.execute("SELECT user_id, energy_pct, hunt_lock_until, hunt_lock_kind FROM entity_users "
+                                "WHERE race IN ('vampire','werewolf')")
+        rows = await _cur.fetchall()
         for (uid, e, lu, lk) in rows:
             try:
                 e = float(e) if e is not None else float(config.ENERGY_MAX)
