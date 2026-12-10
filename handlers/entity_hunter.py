@@ -346,6 +346,21 @@ async def _resolve_job(context):
             await grant_mortal_currencies(db, uid, gold=rw.get("gold", 0),
                                           stone=rw.get("stone", 0), wheat=rw.get("wheat", 0))
             await add_entity_xp(db, uid, rw.get("xp", 0))
+            # ═══ V214 (فرمان مالک): شکارچی ۱۵۰-۴۵۰٪ انرژیِ خون‌آشام/گرگینه را می‌کاهد ═══
+            if entity_target:
+                try:
+                    from handlers.entity_common import energy_spend as _es5
+                    _he, _hlk = await _es5(db, tid, random.uniform(*config.HUNTER_ENERGY_DRAIN), "all")
+                    if _hlk:
+                        try:
+                            await context.bot.send_message(
+                                int(tid), "🗡 <b>شکارچی تو را فرسود!</b> انرژی‌ات صفر شد —\n"
+                                f"⏳ {en_num(_hlk)} روز نه شکارِ کاربران، نه حتی شکارِ انفرادی!\n"
+                                "⚡ بعدش خودکار ۱۰۰۰٪ برمی‌گردد.", parse_mode="HTML")
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
             granted = await _add_other_score(db, uid, 3)
             # کول‌داونِ داینامیک: پیروز = کوتاه‌تر
             await update_entity_user(db, uid, hunter_cd_min=max(CD_MIN_M, cd_m - CD_STEP_SUCCESS))
