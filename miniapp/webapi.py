@@ -2537,8 +2537,22 @@ def _child_j(x):
         return {}
 
 
+def _dtm_safe(x):
+    """تاریخِ دیتابیس را آگاهِ منطقه‌ای می‌کند — naive فرضِ UTC (V214)"""
+    from datetime import datetime as _dtm, timezone as _tz
+    if not x:
+        return None
+    try:
+        d = _dtm.fromisoformat(str(x))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=_tz.utc)
+        return d
+    except Exception:
+        return None
+
+
 def children_panel_data(uid: int):
-    from datetime import datetime as _dtm
+    from datetime import datetime as _dtm, timezone as _tz
     con = _db_rw()
     try:
         cur = con.cursor()
@@ -2547,38 +2561,26 @@ def children_panel_data(uid: int):
                          (int(uid),)).fetchone()
         married = bool(me and (me[0] or 0))
         kids = []
+        now = _dtm.now(_tz.utc)
         if married:
             for r in cur.execute("SELECT * FROM children WHERE (parent_id=? OR father_id=? OR mother_id=?) "
                                  "AND alive=1 ORDER BY id", (int(uid), int(uid), int(uid))).fetchall():
                 cols = [d[0] for d in cur.description]
                 ch = dict(zip(cols, r))
-                now = _dtm.now()
-                born = None
-                try:
-                    born = _dtm.fromisoformat(ch.get("born_at"))
-                except Exception:
-                    pass
+                born = _dtm_safe(ch.get("born_at"))
                 age = max(0, int((now - born).total_seconds() // 86400)) if born else 0
-                sick = False
-                try:
-                    sick = bool(ch.get("sick_until")) and now < _dtm.fromisoformat(ch["sick_until"])
-                except Exception:
-                    pass
+                sick = bool(ch.get("sick_until")) and (now < (_dtm_safe(ch["sick_until"]) or now))
                 blds = []
                 bb = _child_j(ch.get("buildings"))
                 for k, nm in CHILD_BLD.items():
                     b = bb.get(k) or {"lvl": 1, "prog": 0.0}
-                    resting = False
-                    try:
-                        resting = bool(b.get("rest_until")) and now < _dtm.fromisoformat(b["rest_until"])
-                    except Exception:
-                        pass
+                    resting = bool(b.get("rest_until")) and (now < (_dtm_safe(b["rest_until"]) or now))
                     blds.append({"key": k, "name": nm, "lvl": int(b.get("lvl", 1)),
                                  "pct": min(100, round(100.0 * float(b.get("prog", 0.0)) /
                                                        _child_work_minutes(b.get("lvl", 1)))),
                                  "resting": resting,
                                  "cost": _child_upgrade_cost(int(b.get("lvl", 1)) + 1)})
-                dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == now.strftime("%Y-%m-%d") else {}
+                dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == _dtm.now().strftime("%Y-%m-%d") else {}
                 genes = _child_j(ch.get("genome_num"))
                 best_k = max(genes, key=lambda k: genes.get(k, 0)) if genes else None
                 kids.append({
@@ -2598,7 +2600,7 @@ def children_panel_data(uid: int):
 
 
 def child_upgrade_do(uid: int, cid: int, bkey: str):
-    from datetime import datetime as _dtm
+    from datetime import datetime as _dtm, timezone as _tz
     if bkey not in CHILD_BLD:
         return {"ok": False, "msg": "ساختمان نامعتبر"}
     con = _db_rw()
@@ -2615,7 +2617,8 @@ def child_upgrade_do(uid: int, cid: int, bkey: str):
             con.commit()
             return {"ok": False, "msg": "این فرزندِ تو نیست!"}
         try:
-            if ch.get("sick_until") and _dtm.now() < _dtm.fromisoformat(ch["sick_until"]):
+            _sick = _dtm_safe(ch.get("sick_until"))
+            if _sick and _dtm.now(_tz.utc) < _sick:
                 con.commit()
                 return {"ok": False, "msg": "🤒 تا سلامتِ فرزند، هیچ ارتقایی ممکن نیست!"}
         except Exception:
@@ -2641,7 +2644,7 @@ def child_upgrade_do(uid: int, cid: int, bkey: str):
 
 
 def child_heal_do(uid: int, cid: int):
-    from datetime import datetime as _dtm
+    from datetime import datetime as _dtm, timezone as _tz
     con = _db_rw()
     try:
         cur = con.cursor()
@@ -2653,7 +2656,8 @@ def child_heal_do(uid: int, cid: int):
         cols = [d[0] for d in cur.description]
         ch = dict(zip(cols, r))
         try:
-            if not (ch.get("sick_until") and _dtm.now() < _dtm.fromisoformat(ch["sick_until"])):
+            _sick = _dtm_safe(ch.get("sick_until"))
+            if not (_sick and _dtm.now(_tz.utc) < _sick):
                 con.commit()
                 return {"ok": False, "msg": "✅ این فرزند سالم است!"}
         except Exception:
