@@ -78,16 +78,18 @@ async def _last_bite_ts(db, user_id):
 
 
 def _roll_rewards():
-    """V181: ارز فانی — طلا/سنگ/اعتبار"""
-    return {
-        "gold": random.randint(*config.BITE_REWARD_GOLD),
-        "stone": random.randint(*config.BITE_REWARD_STONE),
-        "credit": random.randint(*config.BITE_REWARD_CREDIT),
-    }
+    """V214 (فرمانِ مالک): جوایزِ دقیقِ شکارِ کاربران —
+    طلا ۱K-۷۰K | گندم ۲K-۹۰K | سنگ ۲۰۰-۲K | چوب ۲۰۰-۳K | اعتبار ۲-۱۰ | XP ۹۰-۴۰۰ | خون ۲۰-۵۰"""
+    r = config.USER_HUNT_REWARDS
+    return {"gold": random.randint(*r["gold"]), "wheat": random.randint(*r["wheat"]),
+            "stone": random.randint(*r["stone"]), "wood": random.randint(*r["wood"]),
+            "credit": random.randint(*r["credit"]), "xp": random.randint(*r["xp"]),
+            "blood": random.randint(*r["blood"])}
 
 
 REWARD_LINES = (
-    ("gold", "💰 طلا"), ("stone", "🪨 سنگ"), ("credit", "⭐ اعتبار"),
+    ("gold", "💰 طلا"), ("wheat", "🌾 گندم"), ("stone", "🪨 سنگ"),
+    ("wood", "🪵 چوب"), ("credit", "⭐ اعتبار"),
 )
 
 
@@ -150,6 +152,24 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
         race = attacker_eu["race"]
         race_icon = "🧛" if race == RACE_VAMPIRE else "🐺"
         race_name = "خون‌آشام" if race == RACE_VAMPIRE else "گرگینه"
+
+        # ═══ V214: دروازهٔ انرژی — فرسوده شکارِ کاربر نمی‌رود ═══
+        from handlers.entity_common import energy_info as _ei2
+        _e, _lu, _lk, _rs = await _ei2(db, user.id)
+        if _lu or _e <= 0:
+            _dleft = 0
+            try:
+                from datetime import datetime as _dt2, timezone as _tz2
+                if _lu:
+                    _dleft = max(1, (_dt2.fromisoformat(_lu) - _dt2.now(_tz2.utc)).days + 1)
+            except Exception:
+                pass
+            await msg.reply_text(
+                "🪫 <b>انرژیِ شبانه‌ات ته کشیده!</b>\n\n"
+                + (f"⏳ تا بازگشتِ انرژی: <b>~{en_num(_dleft)}</b> روز (سقفِ ۵ روز)\n" if _lu else "")
+                + "🚫 شکارِ کاربران ممنوع — اما <b>شکارِ انفرادی</b> باز است!\n"
+                "⚡ انرژی بعد از قفلِ خودکارِ ۱۰۰۰٪ برمی‌گردد.", parse_mode="HTML")
+            return
 
         # ---- کول‌داون (V155: پشتیبانی از ×۵ گل شاه‌پسند) ----
         cd_min = cooldown_minutes(user.id)
@@ -232,6 +252,11 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
             paid = min(fine, (ar[0] or 0) if ar else 0)
             if paid > 0:
                 await db.execute("UPDATE users SET gold = MAX(0, gold - ?) WHERE user_id = ?", (paid, user.id))
+            # ═══ V214 (فرمان مالک): گل ۵۰-۲۵۰٪ انرژیِ مهاجم را هم می‌کاهد ═══
+            from handlers.entity_common import energy_spend as _es3
+            _e3, _lk3 = await _es3(db, user.id, random.uniform(*config.FLOWER_ENERGY_DRAIN), "users")
+            _flower_lock = (f"\n🪫 انرژی‌ات {en_num(int(_e3))}٪ شد!" if _lk3 is None
+                            else f"\n🪫 انرژی‌ات صفر شد — {en_num(_lk3)} روز شکارِ کاربران ممنوع!")
             await db.commit()
             face = config.BITE_FLOWER_FACE
             cd_real = cooldown_minutes(user.id) * config.BITE_FLOWER_COOLDOWN_MULT
@@ -241,7 +266,7 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
                 f"🌸 گل مصرف شد؛ نیش به بوی شهد خورد.\n{SEP}\n"
                 f"{face} کول‌داونِ تو ×{en_num(config.BITE_FLOWER_COOLDOWN_MULT)} شد: "
                 f"<code>{en_num(cd_real)}</code> دقیقه!\n"
-                f"💸 جریمهٔ گازِ شکسته: <code>-{format_big(paid)}</code> طلا", parse_mode="HTML")
+                f"💸 جریمهٔ گازِ شکسته: <code>-{format_big(paid)}</code> طلا{_flower_lock}", parse_mode="HTML")
             try:
                 await ctx.bot.send_message(
                     victim_id,
@@ -254,12 +279,19 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
                 pass
             return
 
-        # ---- جایزه (V181: همهٔ قربانی‌ها فانی‌اند — ضریب پول بیشتر همیشه فعال) ----
+        # ---- جایزه (V214: محدوده‌هایِ دقیقِ فرمانِ مالک) ----
         rw = _roll_rewards()
-        rw["gold"] = int(rw["gold"] * config.BITE_MORTAL_BONUS)
-        rw["stone"] = int(rw["stone"] * config.BITE_MORTAL_BONUS)
 
         # ---- کسر از قربانی (همان لحظه) + ثبت گاز ----
+        # ═══ V214: گاز، ۱۰-۵۰٪ انرژیِ قربانیِ موجودیت‌دار را هم می‌کاهد ═══
+        _victim_drained = None
+        try:
+            if victim_eu and victim_eu.get("race") in (RACE_VAMPIRE, RACE_WEREWOLF):
+                from handlers.entity_common import energy_spend as _es4
+                _ve, _vlk = await _es4(db, victim_id, random.uniform(*config.BITE_VICTIM_ENERGY_DRAIN), "users")
+                _victim_drained = _vlk
+        except Exception:
+            _victim_drained = None
         victim_loss = {}
         for k, _ in REWARD_LINES:
             have = v_user[k] if k in v_user.keys() else 0
@@ -274,6 +306,14 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
             "INSERT INTO entity_bites (biter_id, victim_id, race, rewards, at) VALUES (?, ?, ?, ?, ?)",
             (user.id, victim_id, race, str(rw), now))
         await db.commit()
+        if _victim_drained:
+            try:
+                await ctx.bot.send_message(
+                    victim_id, f"🪫 انرژی‌ات با گازِ {race_name} ته کشید — {en_num(_victim_drained)} روز "
+                    "شکارِ کاربران ممنوع (شکارِ انفرادی آزاد). ⚡ بعدش خودکار ۱۰۰۰٪ می‌شود.",
+                    parse_mode="HTML")
+            except Exception:
+                pass
         a_name = await get_display_name(db, user.id)
 
         ACTIVE_BITES.add(user.id)
@@ -343,6 +383,11 @@ async def _run_bite(update, ctx, user_id, a_name, victim_id, victim_name,
     db2 = await get_db()
     try:
         await grant_mortal_currencies(db2, user_id, **rw)
+        try:  # V214: XPِ ۹۰-۴۰۰ِ شکارِ کاربران
+            from handlers.entity_common import add_entity_xp as _aex2
+            await _aex2(db2, user_id, int(rw.get("xp", 0)))
+        except Exception:
+            pass
         # V181: گازِ موفق گرگینه روی خون‌آشام → زخم گرگی (پیشنهاد 2 — جانشین زخمِ دوئل)
         if race == RACE_WEREWOLF:
             try:
@@ -364,11 +409,11 @@ async def _run_bite(update, ctx, user_id, a_name, victim_id, victim_name,
                         pass
             except Exception:
                 pass
-        # V155: خونِ تازه → انبار خون خون‌آشام (پیشنهاد 20)
-        if race == RACE_VAMPIRE:
+        # V214 (فرمانِ مالک): خونِ ۲۰-۵۰ واحدی برایِ هر دو — خون‌آشام و گرگینه
+        if race in (RACE_VAMPIRE, RACE_WEREWOLF):
             try:
                 from handlers.entity_blood import bb_earn
-                units = await bb_earn(db2, user_id, config.BLOOD_BITE_UNITS)
+                units = await bb_earn(db2, user_id, int(rw.get("blood", 0)))
                 await db2.commit()
                 try:
                     await ctx.bot.send_message(
