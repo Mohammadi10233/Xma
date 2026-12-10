@@ -1940,6 +1940,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(poem_list(uid))
         if path == "/api/poem_post":
             return self._json(poem_post(uid, data.get("text"), data.get("html")))
+        if path == "/api/poem_del":
+            return self._json(poem_del(uid, data.get("id")))
         if path == "/api/poem_rate":
             return self._json(poem_rate(uid, data.get("id"), data.get("score")))
         # ═══ V207: ژنتیک + درمان + هوش مصنوعی ═══
@@ -2513,7 +2515,8 @@ def _children_ensure(cur):
                        ("buildings", "TEXT DEFAULT '{}'"), ("balance", "TEXT DEFAULT '{}'"),
                        ("last_tick", "TEXT"), ("last_payout", "TEXT"),
                        ("deposit_day", "TEXT"), ("deposited", "TEXT DEFAULT '{}'"),
-                       ("genome_num", "TEXT DEFAULT '{}'")):
+                       ("genome_num", "TEXT DEFAULT '{}'"),
+                       ("activated", "INTEGER DEFAULT 0"), ("seeded", "TEXT DEFAULT '{}'")):
         try:
             cur.execute(f"ALTER TABLE children ADD COLUMN {_col} {_ddl}")
         except Exception:
@@ -2572,22 +2575,46 @@ def children_panel_data(uid: int):
                 sick = bool(ch.get("sick_until")) and (now < (_dtm_safe(ch["sick_until"]) or now))
                 blds = []
                 bb = _child_j(ch.get("buildings"))
+                try:
+                    from db import upgrade_cost as _guc, production_rate as _gpr, BUILDING_MAX_LEVEL as _bml
+                except Exception:
+                    _guc, _gpr, _bml = None, None, 50
+                ch_activated = int(ch.get("activated") or 0)
+                _gmap = {"farm": "farm", "mine": "mine", "wood": "woodshop"}
                 for k, nm in CHILD_BLD.items():
                     b = bb.get(k) or {"lvl": 1, "prog": 0.0}
                     resting = bool(b.get("rest_until")) and (now < (_dtm_safe(b["rest_until"]) or now))
+                    nl = int(b.get("lvl", 1)) + 1
+                    if _guc:
+                        try:
+                            _cost = {kk: int(vv or 0) for kk, vv in dict(_guc(_gmap[k], nl)).items()
+                                     if kk in ("gold", "wheat", "stone", "wood") and int(vv or 0)}
+                            _prod = int(_gpr(_gmap[k], int(b.get("lvl", 1))) or 0)
+                        except Exception:
+                            _cost = {"gold": _child_upgrade_cost(nl)}
+                            _prod = 0
+                    else:
+                        _cost = {"gold": _child_upgrade_cost(nl)}
+                        _prod = 0
                     blds.append({"key": k, "name": nm, "lvl": int(b.get("lvl", 1)),
                                  "pct": min(100, round(100.0 * float(b.get("prog", 0.0)) /
                                                        _child_work_minutes(b.get("lvl", 1)))),
-                                 "resting": resting,
-                                 "cost": _child_upgrade_cost(int(b.get("lvl", 1)) + 1)})
+                                 "resting": resting, "cost": _cost, "prod": _prod,
+                                 "maxed": int(b.get("lvl", 1)) >= int(_bml)})
                 dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == _dtm.now().strftime("%Y-%m-%d") else {}
                 genes = _child_j(ch.get("genome_num"))
                 best_k = max(genes, key=lambda k: genes.get(k, 0)) if genes else None
+                try:
+                    seeded = _child_j(ch.get("seeded"))
+                except Exception:
+                    seeded = {}
                 kids.append({
                     "id": int(ch["id"]), "name": (ch.get("name") or "فرزند")[:20],
                     "gender": ch.get("gender"), "code": ch.get("code") or "—",
                     "age": age, "lifespan": int(ch.get("lifespan_days") or 70),
-                    "sick": sick, "buildings": blds,
+                    "sick": sick, "buildings": blds, "activated": ch_activated,
+                    "seeded": {k: int(seeded.get(k, 0)) for k in CHILD_CURS},
+                    "seed_need": 2000,
                     "balance": {k: int(_child_j(ch.get("balance")).get(k, 0)) for k in CHILD_CURS},
                     "deposited": {k: int(dep.get(k, 0)) for k in CHILD_CURS},
                     "genes": genes, "best_gene": best_k})
@@ -2623,15 +2650,38 @@ def child_upgrade_do(uid: int, cid: int, bkey: str):
                 return {"ok": False, "msg": "🤒 تا سلامتِ فرزند، هیچ ارتقایی ممکن نیست!"}
         except Exception:
             pass
+        if not int(ch.get("activated") or 0):
+            con.commit()
+            return {"ok": False, "msg": "⛔ خزانهٔ فرزند فعال نیست — از «خزانه و دارایی» ۲K از هر ۴ ارز واریز کن"}
         bb = _child_j(ch.get("buildings"))
         b = bb.get(bkey) or {"lvl": 1, "prog": 0.0}
         nl = int(b.get("lvl", 1)) + 1
-        cost = _child_upgrade_cost(nl)
-        row = cur.execute("SELECT gold FROM users WHERE user_id=?", (int(uid),)).fetchone()
-        if not row or int(row[0] or 0) < cost:
+        try:
+            from db import upgrade_cost as _guc, BUILDING_MAX_LEVEL as _bml
+        except Exception:
+            _guc, _bml = None, 50
+        if nl > int(_bml):
             con.commit()
-            return {"ok": False, "msg": f"💰 {cost:,} طلا لازم است".replace(",", "٬")}
-        cur.execute("UPDATE users SET gold=MAX(0,gold-?) WHERE user_id=?", (cost, int(uid)))
+            return {"ok": False, "msg": "🏰 سقفِ سطح — مثلِ خودِ بازی، ۵۰!"}
+        if _guc:
+            _gmap = {"farm": "farm", "mine": "mine", "wood": "woodshop"}
+            try:
+                cost = {kk: int(vv or 0) for kk, vv in dict(_guc(_gmap[bkey], nl)).items()
+                        if kk in ("gold", "wheat", "stone", "wood") and int(vv or 0)}
+            except Exception:
+                cost = {"gold": _child_upgrade_cost(nl)}
+        else:
+            cost = {"gold": _child_upgrade_cost(nl)}
+        row = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        short = {k: v for k, v in cost.items() if v and (not row or int(row[{"gold": 0, "wheat": 1, "stone": 2, "wood": 3}[k]] or 0) < v)}
+        if short:
+            con.commit()
+            fa = {"gold": "طلا", "wheat": "گندم", "stone": "سنگ", "wood": "چوب"}
+            need = " + ".join(f"{v:,} {fa[k]}".replace(",", "٬") for k, v in short.items())
+            return {"ok": False, "msg": f"💰 کم داری: {need}"}
+        for k, v in cost.items():
+            if v:
+                cur.execute(f"UPDATE users SET {k}=MAX(0,{k}-?) WHERE user_id=?", (v, int(uid)))
         b["lvl"] = nl
         b["prog"] = 0.0
         b["rest_until"] = None
@@ -2706,11 +2756,20 @@ def child_deposit_do(uid: int, cid: int, ckey: str, amount):
         bal = _child_j(ch.get("balance"))
         bal[ckey] = int(bal.get(ckey, 0)) + amt
         dep[ckey] = used + amt
-        cur.execute("UPDATE children SET balance=?, deposit_day=?, deposited=? WHERE id=?",
-                    (json.dumps(bal), today, json.dumps(dep), int(cid)))
+        seeded = _child_j(ch.get("seeded"))
+        seeded[ckey] = int(seeded.get(ckey, 0)) + amt
+        activated = int(ch.get("activated") or 0)
+        newly = False
+        if not activated and all(int(seeded.get(k, 0)) >= 2_000 for k in CHILD_CURS):
+            activated, newly = 1, True
+        cur.execute("UPDATE children SET balance=?, deposit_day=?, deposited=?, seeded=?, activated=? WHERE id=?",
+                    (json.dumps(bal), today, json.dumps(dep), json.dumps(seeded), activated, int(cid)))
         con.commit()
-        return {"ok": True, "msg": f"✅ {amt:,} {CHILD_CURS[ckey]} رسید".replace(",", "٬"),
-                "used": used + amt, "cap": CHILD_DEPOSIT_CAP}
+        msg = f"✅ {amt:,} {CHILD_CURS[ckey]} رسید".replace(",", "٬")
+        if newly:
+            msg += " — 🏗 خزانه فعال شد! ساختمان‌ها (عینِ بازی) از حالا کار می‌کنند"
+        return {"ok": True, "msg": msg, "used": used + amt, "cap": CHILD_DEPOSIT_CAP,
+                "activated": activated}
     finally:
         con.close()
 
@@ -2782,12 +2841,15 @@ def poem_list(uid: int):
 
 
 def poem_post(uid: int, text, html_colored=None):
-    from handlers.poetry import profanity_check, POEM_MAX_LEN
+    from handlers.poetry import profanity_check, POEM_MAX_LEN, has_link
+    is_admin = int(uid) == int(ADMIN_ID or 0)
     raw = str(text or "").strip()
     if not raw:
         return {"ok": False, "error": "empty", "msg": "شعر خالی است ✍️"}
     if len(raw) > POEM_MAX_LEN:
         return {"ok": False, "error": "long", "msg": f"سقفِ شعر {POEM_MAX_LEN} کاراکتر است — {len(raw)} فرستادی 📏"}
+    if has_link(raw):
+        return {"ok": False, "error": "link", "msg": "🔗 لینک و آیدیِ خارجی در شعر ممنوع است 🗿"}
     clean, bad = profanity_check(raw)
     if not clean:
         return {"ok": False, "error": "profanity", "word": bad,
@@ -2800,7 +2862,7 @@ def poem_post(uid: int, text, html_colored=None):
         now = _dtm.now().isoformat()
         cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
                     (int(uid), now[:10]))
-        if int(cur.fetchone()[0] or 0) >= 2:
+        if int(cur.fetchone()[0] or 0) >= 2 and not is_admin:
             con.commit()
             return {"ok": False, "error": "limit", "msg": "🕳 سهمیهٔ امروزت پر شد — فردا بیا (۲ شعر در روز)"}
         html_out = _poem_html_mini(str(html_colored) if html_colored else raw)
@@ -2810,8 +2872,9 @@ def poem_post(uid: int, text, html_colored=None):
         cur.execute("INSERT INTO poems (uid, name, text, html, created_at, month) VALUES (?,?,?,?,?,?)",
                     (int(uid), nm, raw, html_out, now, now[:7]))
         con.commit()
-        left = 2 - int(cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
-                                   (int(uid), now[:10])).fetchone()[0])
+        _cc = cur.execute("SELECT COUNT(*) FROM poems WHERE uid=? AND substr(created_at,1,10)=?",
+                          (int(uid), now[:10]))
+        left = 2 - int(_cc.fetchone()[0] or 0)
         return {"ok": True, "msg": "📜 شعرت در تالارِ نیل درخشید!", "left": max(0, left)}
     finally:
         con.close()
@@ -2827,7 +2890,7 @@ def poem_rate(uid: int, pid: int, score: int):
         if not row:
             con.commit()
             return {"ok": False, "error": "not_found"}
-        if int(row[0]) == int(uid):
+        if int(row[0]) == int(uid) and int(uid) != int(ADMIN_ID or 0):  # V215: ادمینِ کل آزاد
             con.commit()
             return {"ok": False, "error": "self", "msg": "🗿 روی شعرِ خودت نمره نمی‌گذارند!"}
         from datetime import datetime as _dtm
@@ -2838,6 +2901,22 @@ def poem_rate(uid: int, pid: int, score: int):
                         (int(pid),)).fetchone()
         con.commit()
         return {"ok": True, "avg": round(float(r[0] or 0), 1), "votes": int(r[1] or 0), "mine": score}
+    finally:
+        con.close()
+
+
+def poem_del(uid: int, pid: int):
+    """V215: حذفِ شعر — فقط ادمینِ کل"""
+    if int(uid) != int(ADMIN_ID or 0):
+        return {"ok": False, "error": "forbidden", "msg": "🔒 فقط فرعونِ اعظم!"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _poem_ensure(cur)
+        cur.execute("DELETE FROM poems WHERE id=?", (int(pid),))
+        cur.execute("DELETE FROM poem_ratings WHERE poem_id=?", (int(pid),))
+        con.commit()
+        return {"ok": True, "msg": f"🗑 شعرِ #{pid} حذف شد"}
     finally:
         con.close()
 
