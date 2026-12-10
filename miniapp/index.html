@@ -828,7 +828,20 @@ body{padding-top:26px}
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
   </section>
   <div id="mapPrep"><div class="mp"><div id="mpBody"></div><div id="mpBtns" style="display:flex;gap:8px;margin-top:10px"></div></div></div>
+  <button class="bigbtn dark" id="brCtl" style="display:none;margin-top:8px">🌉 کنترلِ پلِ نیل — فرمانرواییِ تو</button>
   <div id="mapCine"></div>
+  <div class="uwrap" id="brWrap"><div class="usheet" id="brSheet"></div></div>
+  <div class="uwrap" id="armyWrap"><div class="usheet" id="armySheet"></div></div>
+  <div id="dnaDoc"><div class="dbox"></div></div>
+
+  <!-- ═══ V212: آیینِ مارک‌داون (ادمین) ═══ -->
+  <section class="page" id="pg-md">
+    <div class="panel">
+      <div class="ct" style="color:var(--gold2);font-weight:800">🎨 آیینِ مارک‌داونِ امپراتوری — همهٔ قالب‌ها با نمونهٔ زنده</div>
+      <div id="mdlist"><div class="hint">در حالِ آیین…</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
 
   <!-- ═══ V160 فاز 5: قرض ═══ -->
   <section class="page" id="pg-loan">
@@ -991,6 +1004,41 @@ body{padding-top:26px}
         #ai-box pre.ai-pre{background:#0a0c14;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;overflow-x:auto;direction:ltr;text-align:left}
         #ai-box pre.ai-pre code{background:none;padding:0;color:#c9f3d9}
         #ai-box a{color:#8fc7ff;text-decoration:underline}
+        .ai-spoiler{background:#241a33;color:transparent;border-radius:6px;padding:0 6px;cursor:pointer}
+        .ai-spoiler.on{color:var(--gold);background:rgba(212,175,55,.15)}
+        .ai-kbd{background:#10131f;border:1px solid var(--line);border-bottom-width:2.5px;border-radius:6px;padding:1px 6px;font-size:12px;color:#ffd97a;direction:ltr;unicode-bidi:embed}
+        .ai-badge{display:inline-block;background:linear-gradient(135deg,#d4af37,#8a6d1f);color:#1a1206;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:800;margin:0 2px}
+        .ai-cb{border-radius:10px;padding:8px 10px;margin:6px 0;font-size:12.5px;border:1px solid}
+        .ai-cb b{display:block;margin-bottom:3px}
+        .cb-note{background:rgba(126,195,224,.09);border-color:rgba(126,195,224,.4)} .cb-note b{color:#7ec3e0}
+        .cb-tip{background:rgba(126,224,138,.09);border-color:rgba(126,224,138,.4)} .cb-tip b{color:#7ee08a}
+        .cb-warn{background:rgba(224,195,62,.09);border-color:rgba(224,195,62,.45)} .cb-warn b{color:#e0c33e}
+        .cb-danger{background:rgba(224,80,60,.09);border-color:rgba(224,80,60,.45)} .cb-danger b{color:#ff6b50}
+        .ai-hi{background:linear-gradient(90deg,rgba(212,175,55,.35),rgba(212,175,55,.12));border-radius:4px;padding:0 4px;color:#ffe9b0}
+        .ai-sup{font-size:.72em;vertical-align:super}.ai-sub{font-size:.72em;vertical-align:sub}
+        .ai-chk{margin:2px 0;color:var(--dim)} .ai-chk b{color:var(--gold2)}
+        .ai-codelang{font-size:10.5px;color:var(--dim);background:rgba(255,255,255,.05);border-radius:6px 6px 0 0;padding:2px 8px;margin-top:6px;border:1px solid var(--line);border-bottom:none;display:inline-block}
+        .ai-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+        .ai-acts button{background:rgba(212,175,55,.12);color:var(--gold2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:11.5px;cursor:pointer}
+        #ai-imgrow{display:none;gap:6px;margin-top:6px;flex-wrap:wrap}
+        #ai-imgrow button{background:rgba(212,175,55,.12);color:var(--gold2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px}
+        #ai-imgrow button.on{background:var(--gold3);color:#1a1206;font-weight:800}
+        .cmsg img.ai-img{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:4px;display:block}
+        .uwrap{position:fixed;inset:0;background:rgba(6,8,14,.72);z-index:960;display:none;align-items:flex-end}
+        .usheet{width:100%;max-height:62vh;overflow-y:auto;background:#14101f;border:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 14px 18px;-webkit-overflow-scrolling:touch}
+        .usheet .mp-t{font-weight:800;color:var(--gold2);font-size:15px;margin-bottom:8px}
+        .mp-row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:12.5px}
+        .mp-row span{color:var(--dim)} .mp-row b{color:var(--gold);text-align:left;max-width:62%}
+        .br-log{font-size:11.8px;color:var(--dim);padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+        .br-log b{color:var(--gold2)}
+        .dna-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:6px}
+        .dna-cell{aspect-ratio:1/1;border-radius:5px;cursor:pointer;position:relative;border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+        .dna-cell.gold{outline:2px solid #ffd97a;outline-offset:1px}
+        .dna-cell.gold::after{content:"👑";position:absolute;top:-7px;right:-5px;font-size:9px}
+        .dna-fams{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+        .dna-fams span{font-size:10.5px;border-radius:99px;padding:2px 8px;border:1px solid rgba(255,255,255,.18);color:#fff}
+        #dnaDoc{position:fixed;inset:0;background:rgba(6,8,14,.8);z-index:970;display:none;align-items:center;justify-content:center;padding:14px}
+        #dnaDoc .dbox{width:100%;max-width:420px;max-height:76vh;overflow-y:auto;background:#171226;border:1px solid var(--line);border-radius:14px;padding:14px;-webkit-overflow-scrolling:touch}
         #ai-typing .ai-dots::after{content:'…';animation:aiBlink 1.2s steps(4) infinite}
         @keyframes aiBlink{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'…'}}
         .ai-chip{flex:0 0 auto;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}
@@ -1013,8 +1061,10 @@ body{padding-top:26px}
       <div class="chatbox" id="ai-box" style="height:min(62vh,520px)"><div class="hint">𓂀 از فرعون بپرس…</div></div>
       <div class="chatrow">
         <input class="inp" id="ai-in" maxlength="500" placeholder="از فرعون بپرس…">
+        <button class="buy" id="ai-imgbtn" style="padding:8px 12px" title="ساختِ تصویر">🖼</button>
         <button class="buy" id="ai-send" style="padding:8px 16px">ارسال</button>
       </div>
+      <div id="ai-imgrow"><button data-st="epic" class="on">🏛 حماسی</button><button data-st="war">⚔️ جنگ</button><button data-st="nile">🌊 نیل</button><button data-st="temple">🏺 معبد</button></div>
       <div id="ai-typing" style="display:none;margin-top:8px;color:var(--dim);font-size:12.5px">𓂀 فرعون در حالِ فکرِ عمیق است<span class="ai-dots"></span></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
@@ -2316,13 +2366,10 @@ body{padding-top:26px}
         });
         var tm = document.getElementById('md-traits');
         if (tm) tm.innerHTML = trh;
-        var seq = g.seq || '', dnah = '';
-        var cols = {A: '#7ee08a', C: '#7ec3e0', G: '#e0c97e', T: '#e07e9e'};
-        for (var i = 0; i < seq.length; i++) {
-          dnah += '<span style="display:inline-block;width:8px;height:17px;margin:1px;border-radius:4px;background:' + (cols[seq[i]] || '#888') + ';opacity:.85"></span>';
-        }
+        var seq = g.seq || '';
+        window.__GENOME_DATA = {seq: seq, genes: gs, traits: tr};
         var dn = document.getElementById('md-dna');
-        if (dn) dn.innerHTML = '<div style="line-height:1;word-break:break-all">' + dnah + '</div><div class="hint" style="margin-top:4px">۱۰۰ بازیِ ACGT — رشتهٔ میراثیِ تو؛ ۸ ژنِ طلاییِ وسطش اثرِ واقعی دارند</div>';
+        if (dn) dn.innerHTML = dnaGrid(seq, gs);
         var gh = '';
         Object.keys(gs).forEach(function(k) {
           var x = gs[k], v = x.v || 50;
@@ -2350,6 +2397,46 @@ body{padding-top:26px}
     }, null, function() { var b2 = document.getElementById('md-box'); if (b2) b2.innerHTML = '<div class="hint">بارگذاری نشد</div>'; });
   }
   $('md-refresh').addEventListener('click', loadMedical);
+  (function() {
+    var G = [
+      ['**متن**', 'بولد', '**امپراتوریِ فرعونیان**'],
+      ['*متن*', 'مورب', '*نیلِ جاری*'],
+      ['__متن__', 'زیرخط', '__عهدِ جدید__'],
+      ['~~متن~~', 'خط‌خورده', '~~منسوخ~~'],
+      ['||متن||', 'اسپویلر (بزن تا باز شود)', '||گنجِ مخفیِ مقبره||'],
+      ['==متن==', 'هایلایتِ طلایی', '==لحظهٔ تاج‌گذاری=='],
+      ['^متن^', 'توان (بالانویس)', '۱۰^۳^ سرباز'],
+      ['~متن~', 'زیرنویس', 'سنگِ بنای هرم~۲~'],
+      ['`متن`', 'کدِ خطی', '`/daily`'],
+      ['```js\nکد\n```', 'بلوکِ کد با زبان', '```py\nprint("فرعون")\n```'],
+      ['[[متن]]', 'کلیدِ کیبورد', '[[Enter]]'],
+      ['((g:متن))', 'نشانِ طلایی', '((g:غنیمتِ ویژه))'],
+      ['((c:#رنگ|متن))', 'رنگِ دلخواه', '((c:#e07ea8|لوتوسِ نیل))'],
+      ['## تیتر', 'تیترِ درشت / ریز (###)', '## فرمانِ روز'],
+      ['- آیتم', 'لیستِ گلوله‌ای', '- گندم\n- طلا'],
+      ['1. آیتم', 'لیستِ شماره‌دار', '1. ارابه\n2. لشکر'],
+      ['- [ ] کار', 'چک‌لیست (☐/☑️)', '- [x] خراج گرفت\n- [ ] حمله'],
+      ['> متن', 'نقل‌قول', '> مصرِ باستان، سرزمینِ معجزه‌ها'],
+      ['[!NOTE] متن', 'کال‌اوتِ نکته', '[!NOTE] تولیدِ شبانه فعال است'],
+      ['[!TIP] متن', 'کال‌اوتِ پیشنهادِ نبوغ', '[!TIP] صرافی را شب بزن'],
+      ['[!WARN] متن', 'کال‌اوتِ هشدار', '[!WARN] انبار پر می‌شود!'],
+      ['[!DANGER] متن', 'کال‌اوتِ خطر', '[!DANGER] دزد در نقشه است!'],
+      ['[!PHARAO] متن', 'کال‌اوتِ فرمانِ فرعون', '[!PHARAO] همه به جنگِ پل!'],
+      ['[متن](url)', 'لینک', '[ویکیِ مصر](https://example.com)'],
+      ['---', 'جداکنندهٔ فرعونی', '---'],
+      ['|س|ر|', 'جدول', '|واحد|قدرت|\n|---|---|\n|🐘|۹۰|']
+    ];
+    var box = document.getElementById('mdlist');
+    if (!box) return;
+    var h = '';
+    G.forEach(function(x) {
+      h += '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0">'
+        + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><code style="direction:ltr">' + esc(x[0]) + '</code><b style="color:var(--gold2);font-size:12.5px;white-space:nowrap">' + esc(x[1]) + '</b></div>'
+        + '<div style="background:rgba(0,0,0,.25);border-radius:8px;padding:6px 8px;margin-top:6px" class="ai-md-sample">' + aiMD(x[2]) + '</div></div>';
+    });
+    h += '<div class="hint">𓂀 این‌ها همان قالب‌هایی است که فرعون در مینی‌اپ به‌کار می‌برد — پشتیبانیِ ۱۰۰٪ + ۱۵ قالبِ تازهٔ V212</div>';
+    box.innerHTML = h;
+  })();
   function loadWill(){
     api('/api/will', function(j){
       var w=j.will||{};
@@ -2429,10 +2516,17 @@ var AI_PRESETS = [
 function aiInline(t) {
   return t
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/__([^_]+)__/g, '<b>$1</b>')
+    .replace(/__([^_]+)__/g, '<u>$1</u>')
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,،؛!?])/g, '$1<i>$2</i>')
     .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,،؛!?])/g, '$1<i>$2</i>')
+    .replace(/==([^=\n]+)==/g, '<span class="ai-hi">$1</span>')
+    .replace(/\|\|([^|\n]+)\|\|/g, '<span class="ai-spoiler" onclick="this.classList.toggle(\'on\')">$1</span>')
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/(^|[\s(])\^([^\^\n]+)\^(?=$|[\s).,،؛!?])/g, '$1<span class="ai-sup">$2</span>')
+    .replace(/(^|[\s(])~([^~\n]+)~(?=$|[\s).,،؛!?])/g, '$1<span class="ai-sub">$2</span>')
+    .replace(/\[\[([^\]\n]+)\]\]/g, '<span class="ai-kbd">$1</span>')
+    .replace(/\(\(([^):|\n]+):([^)|\n]+)\)\)/g, '<span class="ai-badge">$2</span>')
+    .replace(/\(\(c:#([0-9a-fA-F]{3,6})\|([^)]+)\)\)/g, '<span style="color:#$1">$2</span>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 }
@@ -2456,8 +2550,8 @@ function aiBuildTable(rows) {
 }
 function aiMD(src) {
   var blocks = [], s = String(src || '').replace(/\r/g, '');
-  s = s.replace(/```[a-zA-Z0-9+#-]*\n([\s\S]*?)```/g, function(m, code) {
-    blocks.push(code); return '\n\u0000B' + (blocks.length - 1) + '\u0000\n';
+  s = s.replace(/```([a-zA-Z0-9+#-]*)\r?\n([\s\S]*?)```/g, function(m, lang, code) {
+    blocks.push({lang: lang, code: code}); return '\n\u0000B' + (blocks.length - 1) + '\u0000\n';
   });
   s = esc(s);
   var lines = s.split('\n'), out = [], list = null;
@@ -2476,6 +2570,11 @@ function aiMD(src) {
       i--;
       out.push(aiBuildTable(rows)); continue;
     }
+    var cb = t.match(/^\[!(NOTE|TIP|WARN|DANGER|PHARAO)\]\s*(.*)$/);
+    if (cb) { closeList(); var cm = {NOTE: '💡 نکته', TIP: '🧠 پیشنهادِ نبوغ', WARN: '⚠️ هشدار', DANGER: '🚫 خطر', PHARAO: '𓂀 فرمانِ فرعون'};
+      out.push('<div class="ai-cb cb-' + cb[1].toLowerCase() + '"><b>' + cm[cb[1]] + '</b>' + aiInline(cb[2]) + '</div>'); continue; }
+    var ck = t.match(/^[-•]\s+\[( |x|X)\]\s+(.*)$/);
+    if (ck) { closeList(); out.push('<div class="ai-chk">' + (ck[1].toLowerCase() === 'x' ? '☑️' : '☐') + ' ' + aiInline(ck[2]) + '</div>'); continue; }
     var ul = t.match(/^[-•]\s+(.*)$/);
     if (ul) { if (list !== 'ul') { closeList(); out.push('<ul class="ai-ls">'); list = 'ul'; } out.push('<li>' + aiInline(ul[1]) + '</li>'); continue; }
     var ol = t.match(/^\d+[.)]\s+(.*)$/);
@@ -2485,7 +2584,9 @@ function aiMD(src) {
   closeList();
   var html = out.join('');
   html = html.replace(/\u0000B(\d+)\u0000/g, function(m, idx) {
-    return '<pre class="ai-pre"><code>' + esc(blocks[+idx] || '') + '</code></pre>';
+    var bb = blocks[+idx] || {lang: '', code: ''};
+    return (bb.lang ? '<div class="ai-codelang">' + esc(bb.lang) + '</div>' : '')
+      + '<pre class="ai-pre"><code>' + esc(bb.code || '') + '</code></pre>';
   });
   return html;
 }
@@ -2494,18 +2595,34 @@ function aiCounter() {
   var c = document.getElementById('ai-left');
   if (c) c.textContent = '💬 ' + fmt(AI.left) + '/' + fmt(AI.limit) + ' پیامِ امروز · هوشِ مصنوعیِ زندهٔ معبد';
 }
-function aiPush(who, inner) {
+function aiPush(who, inner, raw) {
   var box = document.getElementById('ai-box');
-  if (!box) return;
+  if (!box) return null;
   var d = document.createElement('div');
   d.className = 'cmsg' + (who === 'me' ? ' me' : '');
+  d.__raw = raw || '';
   var t = '';
   try { t = new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}); } catch (e) {}
   d.innerHTML = (who === 'me'
     ? '<div class="cu">👑 من <small>' + t + '</small></div>' + inner
     : '<div class="cu">𓂀 فرعون <small>' + t + '</small></div>' + inner);
+  if (who === 'bot' && raw) {
+    var bar = document.createElement('div'); bar.className = 'ai-acts';
+    var b1 = document.createElement('button'); b1.textContent = '📋 کپی';
+    b1.onclick = function() { try { navigator.clipboard.writeText(d.__raw || ''); toast('📋 کپی شد!'); haptic('light'); } catch (e) { toast('کپی نشد'); } };
+    var b2 = document.createElement('button'); b2.textContent = '🔄 بازتولید';
+    b2.onclick = function() { if (!AI.busy) aiRegen(); };
+    var b3 = document.createElement('button'); b3.textContent = '📨 دانلود به چت';
+    b3.onclick = function() {
+      api('/api/ai_send_text', function(jr) { toast(jr && jr.ok ? '📨 در چتِ تلگرام فرستاده شد!' : '❌ فرستاده نشد'); },
+        {text: (d.__raw || '')}, function() { toast('📡 اتصال قطع شد'); });
+    };
+    bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(b3);
+    d.appendChild(bar);
+  }
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
+  return d;
 }
 function aiTyping(on) {
   var el = document.getElementById('ai-typing');
@@ -2531,6 +2648,34 @@ function aiSend(txt) {
   aiTyping(true);
   var sb = document.getElementById('ai-send');
   if (sb) { sb.disabled = true; sb.textContent = '𓂀'; }
+  // 🖼 V212: حالتِ تصویر یا دستورِ /image
+  if (AI.imgMode || /^\/image\s+/i.test(t)) {
+    var prompt = t.replace(/^\/image\s+/i, '');
+    AI.lastQ = prompt;
+    api('/api/ai_image', function(j) {
+      AI.busy = false; aiTyping(false);
+      if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+      if (j && j.ok) {
+        var src = j.b64 ? 'data:image/png;base64,' + j.image : j.image;
+        var h = '<div style="font-size:12px;color:var(--dim);margin-bottom:3px">🖼 تصویرِ فرعونی (' + esc(prompt.slice(0, 60)) + ')</div>'
+          + '<img class="ai-img" src="' + src + '" alt="تصویر">'
+          + '<div style="margin-top:3px">🖼 باقی‌مانده: <b>' + fmt(j.remaining) + '</b>/۱۰ امروز</div>';
+        var im = document.createElement('img');
+        aiPush('bot', h, '🖼 تصویر: ' + prompt);
+        haptic('heavy');
+      } else if (j && j.error === 'limit') {
+        aiPush('bot', aiMD('## 🖼 سقفِ تصویرِ امروز پر شد\nفردا **۱۰ تصویرِ تازه** داری ای فرعون!'));
+      } else {
+        aiPush('bot', aiMD('⚠️ **آتلیهٔ فرعون موقتاً بسته است** — چند لحظه بعد دوباره بزن.'));
+      }
+    }, {text: prompt, style: AI.imgStyle || 'epic'}, function() {
+      AI.busy = false; aiTyping(false);
+      if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+      aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بفرست.'));
+    });
+    return;
+  }
+  AI.lastQ = t;
   api('/api/ai_chat', function(j) {
     AI.busy = false;
     aiTyping(false);
@@ -2538,11 +2683,11 @@ function aiSend(txt) {
     if (j && j.ok) {
       AI.left = j.remaining; AI.limit = j.limit;
       aiCounter();
-      aiPush('bot', aiMD(j.reply));
+      aiPush('bot', aiMD(j.reply), j.reply);
       haptic('light');
     } else if (j && j.error === 'limit') {
       AI.left = 0; AI.limit = j.limit || 40; aiCounter();
-      aiPush('bot', aiMD('## 🚫 سقفِ امروز پر شد\n' + fmt(j.limit || 40) + ' پیامِ امروزت تمام شد ای فرعون — **فردا** دوباره بیا!'));
+      aiPush('bot', aiMD('## 🚫 سقفِ امروز پر شد\n' + fmt(j.limit || 40) + ' پیامِ امروزت تمام شد ای فرعون — **فردا** دوباره بیا!'), 'سقف امروز پر شد');
     } else {
       aiPush('bot', aiMD('⚠️ **معبد موقتاً در دسترس نیست** — چند لحظه بعد دوباره بپرس.'));
     }
@@ -2553,6 +2698,50 @@ function aiSend(txt) {
     aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بفرست ای فرعون.'));
   });
 }
+function aiRegen() {
+  if (AI.busy || !AI.lastQ) return;
+  AI.busy = true;
+  aiTyping(true);
+  var sb = document.getElementById('ai-send');
+  if (sb) { sb.disabled = true; sb.textContent = '𓂀'; }
+  api('/api/ai_chat', function(j) {
+    AI.busy = false; aiTyping(false);
+    if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+    if (j && j.ok) {
+      AI.left = j.remaining; aiCounter();
+      aiPush('bot', aiMD(j.reply), j.reply);
+      haptic('light');
+    } else {
+      aiPush('bot', aiMD('⚠️ بازتولید نشد — دوباره بزن.'));
+    }
+  }, {text: AI.lastQ, regen: true}, function() {
+    AI.busy = false; aiTyping(false);
+    if (sb) { sb.disabled = false; sb.textContent = '➤'; }
+    aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بزن.'));
+  });
+}
+(function() {
+  var ib2 = document.getElementById('ai-imgbtn');
+  var row = document.getElementById('ai-imgrow');
+  if (ib2 && row && !ib2.__wired) {
+    ib2.__wired = 1;
+    ib2.onclick = function() {
+      AI.imgMode = !AI.imgMode;
+      row.style.display = AI.imgMode ? 'flex' : 'none';
+      ib2.style.background = AI.imgMode ? 'var(--gold3)' : '';
+      var inp = document.getElementById('ai-in');
+      if (inp) inp.placeholder = AI.imgMode ? 'توصیفِ تصویر… (مثل: فرعون روی ارابهٔ طلا)' : 'از فرعون بپرس…';
+      toast(AI.imgMode ? '🖼 آتلیهٔ تصویر باز شد — ۱۰ عکس در روز' : '💬 حالتِ گفتگو');
+    };
+    Array.prototype.forEach.call(row.querySelectorAll('button'), function(b) {
+      b.onclick = function() {
+        AI.imgStyle = b.getAttribute('data-st');
+        Array.prototype.forEach.call(row.querySelectorAll('button'), function(x) { x.classList.remove('on'); });
+        b.classList.add('on');
+      };
+    });
+  }
+})();
 (function() {
   var ch = document.getElementById('ai-chips');
   if (ch && !ch.hasChildNodes()) {
@@ -3237,10 +3426,12 @@ window.__gmClose = function() {
       if (!j || !j.ok) { box.innerHTML = '<div class="hint">🌉 پل در دسترس نیست.</div>'; return; }
       window.__BRIDGE_CTRL = j.controller ? { me: j.controller === (window.__MYID || 0),
         name: (j.names && j.names[j.controller]) || 'فرعون' } : null;
+      window.__BRIDGE_DATA = j;
+      brCtlShow(!!(j.controller && j.controller === (window.__MYID || 0)));
       var cn = j.controller ? ((j.names && j.names[j.controller]) || 'فرعون') : 'آزاد';
       var nst = (j.armies || []).length;
       box.innerHTML = '<div class="hint">🌉 پلِ نیل — فرمانروا: <b>' + esc(cn) + '</b> · عوارض: ' + (j.toll_pct || 0)
-        + '٪ · لشکرِ روی پل: ' + fmt(nst) + (j.my ? ' (لشکرِ تو مستقر است ✅)' : '') + ' — برای یورش، روی خودِ پل در نقشه بزن! 🗿</div>';
+        + '٪ · لشکرِ روی پل: ' + fmt(nst) + (j.my ? ' (لشکرِ تو مستقر است ✅)' : '') + ' · عبورِ عوارض‌دارِ امروز: ' + fmt(j.passes_today || 0) + ' بار — برای یورش، روی خودِ پل در نقشه بزن! 🗿</div>';
       try { window.__foldScan && window.__foldScan(box); } catch (e) {}
     });
   }
@@ -3574,6 +3765,18 @@ window.__gmClose = function() {
       } else {
         var pr=ph.phase==='returning'?1:ph.prog;
         _drawCurve(ctx,A2,B2, ph.phase==='returning'?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
+        // ✨ V212: جادهٔ نورِ پیموده‌شده + ذخیرهٔ موقعیت برای تپ
+        try{ var _pts=_routePtsW(A2,B2); var _L=0,_ls=[];
+          for(var _i=1;_i<_pts.length;_i++){ var _d=Math.hypot(_pts[_i].x-_pts[_i-1].x,_pts[_i].y-_pts[_i-1].y); _ls.push(_d); _L+=_d; }
+          var _want=_L*(ph.phase==='returning'?1-pr:pr), _acc=0, _stop=_pts.length-1;
+          for(var _i2=1;_i2<_pts.length;_i2++){ if(_acc+_ls[_i2-1]>=_want){ _stop=_i2; break; } _acc+=_ls[_i2-1]; }
+          ctx.save(); ctx.strokeStyle=ph.phase==='returning'?'rgba(120,220,150,.22)':'rgba(255,215,122,.20)';
+          ctx.lineWidth=8; ctx.lineCap='round';
+          ctx.beginPath(); ctx.moveTo(_pts[0].x,_pts[0].y);
+          for(var _i3=1;_i3<=Math.min(_stop,_pts.length-1);_i3++) ctx.lineTo(_pts[_i3].x,_pts[_i3].y);
+          ctx.stroke(); ctx.restore();
+          MAP3._ap = MAP3._ap || {}; MAP3._ap[a.id] = {x:P.x, y:P.y, a:a};
+        }catch(e){}
         var tt=ph.phase==='returning'?1-pr:pr;
         var P=_curveP(A2,B2,tt);
         ctx.save(); ctx.translate(P.x,P.y);
@@ -3730,8 +3933,243 @@ window.__gmClose = function() {
     cv.addEventListener('dblclick', function(){ mapZoom(1.6); });
   })();
 
-  function mapTap(cx, cy){
+  var DNA_FAMS = [
+  {n:'آلفا', c:'#3fae5a'}, {n:'بتا', c:'#e0c33e'}, {n:'ماگما', c:'#1c1c1c'}, {n:'سیگما', c:'#3e7ee0'},
+  {n:'اوباما', c:'#8a5a2b'}, {n:'ناسا', c:'linear-gradient(135deg,#3e7ee0,#3fae5a,#e03e3e)'},
+  {n:'داعش', c:'linear-gradient(135deg,#141414,#f2f2f2,#e0c33e)'},
+  {n:'مونو', c:'#e07e2b'}, {n:'دی', c:'#e07ea8'}, {n:'تری', c:'#e03e3e'}, {n:'تترا', c:'#efe4d0'},
+  {n:'طلا', c:'#d4af37'}, {n:'پول', c:'#c0c6cf'},
+  {n:'قد', c:'linear-gradient(135deg,#e07ea8,#8a5a2b,#d4af37,#c0c6cf,#141414)'}];
+var DNA_GOLDEN = {28:'str', 33:'imm', 38:'met', 43:'hun', 48:'luc', 53:'reg', 58:'mut', 63:'psy'};
+var DNA_LET = {A: {fa: 'آدنین', hp: 74}, C: {fa: 'سیتوزین', hp: 66}, G: {fa: 'گوانین', hp: 81}, T: {fa: 'تیمین', hp: 69}};
+var DNA_TIPS = {A: 'پیام‌رسانِ قدرت — با آدنینِ قوی، فرمانِ حمله سریع‌تر به لشکر می‌رسد', C: 'حافظهٔ میراث — سنت‌های سلسله را نگاه می‌دارد', G: 'موتورِ انرژی — گوانین سوختِ نبرد است', T: 'سپرِ خاموشی — تیمین در زمانِ صلح بازیابی می‌کند'};
+function dnaFam(i) { return i < 91 ? DNA_FAMS[Math.floor(i / 7)] : DNA_FAMS[13]; }
+function dnaHealth(i, seq, gs) {
+  var gk = DNA_GOLDEN[i];
+  if (gk && gs && gs[gk]) return {v: gs[gk].v || 50, gene: true};
+  var L = DNA_LET[seq.charAt(i)] || {hp: 70};
+  return {v: L.hp, gene: false};
+}
+function dnaGrid(seq, gs) {
+  var h = '<div class="dna-grid">';
+  for (var i = 0; i < 100; i++) {
+    var f = dnaFam(i), gk = DNA_GOLDEN[i];
+    h += '<div class="dna-cell' + (gk ? ' gold' : '') + '" data-i="' + i
+      + '" style="background:' + f.c + '">' + (seq.charAt(i) || '·') + '</div>';
+  }
+  h += '</div><div class="dna-fams">';
+  DNA_FAMS.forEach(function(f, k) {
+    h += '<span style="background:' + f.c + ';color:' + (k === 10 || k === 12 ? '#141414' : '#fff') + '">' + f.n + '</span>';
+  });
+  h += '</div><div class="hint" style="margin-top:6px">۱۰۰ کروموزومِ میراثی در ۱۰×۱۰ — روی هرکدام بزن تا «ابرپزشکِ سلطنتی» گزارشِ کامل بدهد 👑 کروموزوم‌هایِ طلایی = ۸ ژنِ اثرِ واقعی</div>';
+  return h;
+}
+function dnaDoc(i) {
+  var G = window.__GENOME_DATA || {}; var seq = G.seq || ''; var gs = G.genes || {};
+  var L = seq.charAt(i) || '·', f = dnaFam(i), gk = DNA_GOLDEN[i];
+  var H = dnaHealth(i, seq, gs);
+  var row = i < 10 ? (i + 1) : (i + 1);
+  var col = (i % 10) + 1, rw = Math.floor(i / 10) + 1;
+  var healthTxt = H.v >= 75 ? '🟢 عالی (' + H.v + '/۱۰۰)' : H.v >= 50 ? '🟡 متوسط (' + H.v + '/۱۰۰)' : '🔴 ضعیف (' + H.v + '/۱۰۰)';
+  var geneHtml = '';
+  if (gk && gs[gk]) {
+    var x = gs[gk];
+    geneHtml = '<div class="mp-row"><span>👑 ژنِ اثرِ واقعی</span><b>' + esc(x.name || gk) + '</b></div>'
+      + '<div class="mp-row"><span>مقدار و درجه</span><b>' + fmt(x.v || 50) + '/۹۵ · ' + esc(x.grade || '') + '</b></div>'
+      + '<div class="mp-row"><span>هدفِ ژن</span><b>' + esc(x.target || '') + '</b></div>'
+      + '<div class="mp-row"><span>اثرِ واقعی در بازی</span><b>' + esc(x.effect || '') + '</b></div>';
+  } else {
+    geneHtml = '<div class="mp-row"><span>ژنِ اثرِ واقعی</span><b>ندارد — حاملِ میراث است</b></div>';
+  }
+  var pv = i > 0 ? seq.charAt(i - 1) : '—', nx = i < 99 ? seq.charAt(i + 1) : '—';
+  var html = '<div class="mp-t">🧬 گزارشِ ابرپزشکِ سلطنتی — کروموزومِ #' + row + '</div>'
+    + '<div class="mp-row"><span>کدِ کروموزوم</span><b>PH-' + (i + 1 < 10 ? '00' : i + 1 < 100 ? '0' : '') + (i + 1) + '-' + L + '</b></div>'
+    + '<div class="mp-row"><span>موقعیت در رشتهٔ میراثی</span><b>ردیفِ ' + rw + ' × ستونِ ' + col + ' (از ۱۰۰)</b></div>'
+    + '<div class="mp-row"><span>خانوادهٔ ژنی</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + f.c + ';vertical-align:middle"></span> ' + f.n + '</b></div>'
+    + '<div class="mp-row"><span>حرفِ ژنتیکی</span><b>' + L + ' = ' + (DNA_LET[L] ? DNA_LET[L].fa : 'نامعلوم') + '</b></div>'
+    + '<div class="mp-row"><span>نقشِ زیستیِ حرف</span><b>' + (DNA_TIPS[L] || '—') + '</b></div>'
+    + geneHtml
+    + '<div class="mp-row"><span>میزانِ سلامتی</span><b>' + healthTxt + '</b></div>'
+    + '<div class="mp-row"><span>همسایه‌ها</span><b>قبلی: ' + pv + ' · بعدی: ' + nx + '</b></div>'
+    + '<div class="mp-row"><span>خطِ میراث</span><b>' + (i % 2 === 0 ? 'آبایی (از فرعونِ پدر)' : 'مادری (از نیل‌رو)') + '</b></div>'
+    + '<div class="mp-row"><span>توصیهٔ ابرپزشک</span><b>' + (H.v < 50 ? '🔴 جهشِ درخشان را در آیینِ ژنتیک فعال کن!' : H.v < 75 ? '🟡 خوب است — با تغذیهٔ معبد تقویت می‌شود' : '🟢 عالی — نسل‌هایت این را به ارث می‌برند') + '</b></div>'
+    + (DNA_GOLDEN[i] && (G.traits || {}) ? '<div class="hint">این کروموزوم یکی از ۸ ژنِ طلاییِ اثرِ واقعی است و مستقیماً در محاسباتِ جنگ/تولید/درمان تو می‌شمارد ⚗️</div>' : '');
+  var dd = document.getElementById('dnaDoc');
+  dd.querySelector('.dbox').innerHTML = html + '<button class="bigbtn dark" id="dnaClose" style="margin-top:10px">🧬 بستنِ گزارش</button>';
+  dd.style.display = 'flex';
+  document.getElementById('dnaClose').onclick = function() { dd.style.display = 'none'; };
+  dd.onclick = function(e) { if (e.target === dd) dd.style.display = 'none'; };
+  haptic('light');
+}
+(function() {
+  document.addEventListener('click', function(e) {
+    var cell = e.target.closest && e.target.closest('.dna-cell');
+    if (cell) dnaDoc(parseInt(cell.getAttribute('data-i'), 10));
+  });
+})();
+
+var RES_FA = {gold: '🪙 طلا', wheat: '🌾 گندم', stone: '🪨 سنگ', wood: '🪵 چوب'};
+function brCtlShow(me) { var b = document.getElementById('brCtl'); if (b) b.style.display = me ? 'block' : 'none'; }
+function openBrSheet() {
+  document.getElementById('brWrap').style.display = 'flex';
+  renderBrSheet(window.__BRIDGE_DATA);
+  if (!window.__brPoll) {
+    window.__brPoll = setInterval(function() {
+      api('/api/bridge', function(j) {
+        if (j && j.ok) { window.__BRIDGE_DATA = j;
+          var w2 = document.getElementById('brWrap');
+          if (w2 && w2.style.display === 'flex') renderBrSheet(j);
+          brCtlShow(!!(j.controller && j.controller === (window.__MYID || 0))); }
+      });
+    }, 5000);
+  }
+}
+function closeBrSheet() {
+  document.getElementById('brWrap').style.display = 'none';
+  if (window.__brPoll) { clearInterval(window.__brPoll); window.__brPoll = null; }
+}
+function brTollCollect() {
+  var rows = {}, out = [];
+  var box = document.getElementById('brTollRows'); if (!box) return out;
+  Array.prototype.forEach.call(box.querySelectorAll('select'), function(s) {
+    var i = s.getAttribute('data-ti'); rows[i] = rows[i] || {}; rows[i].res = s.value;
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('input'), function(s) {
+    var i = s.getAttribute('data-ti'); rows[i] = rows[i] || {}; rows[i].amt = parseInt(String(s.value).replace(/[^0-9]/g, ''), 10) || 0;
+  });
+  for (var k in rows) if (rows[k].res && rows[k].amt > 0) out.push({res: rows[k].res, amt: rows[k].amt});
+  return out;
+}
+function renderBrSheet(j) {
+  if (!j || !j.ok) return;
+  var sheet = document.getElementById('brSheet');
+  var cn = j.controller ? ((j.names && j.names[j.controller]) || 'فرعون') : 'آزاد';
+  var tollChips = '';
+  (j.tolls || []).forEach(function(t) { tollChips += '<span class="ai-badge">' + (RES_FA[t.res] || t.res) + ': ' + fmt(t.amt) + '</span>'; });
+  if (!tollChips) tollChips = '<span style="color:var(--dim);font-size:12px">بدونِ عوارض — عبورِ آزاد</span>';
+  var sanc = '';
+  (j.sanctions || []).forEach(function(s) { sanc += '<span class="ai-badge">' + esc((j.names && j.names[s]) || ('#' + s)) + '</span>'; });
+  if (!sanc) sanc = '<span style="color:var(--dim);font-size:12px">هیچ‌کس</span>';
+  var ar = '';
+  (j.armies || []).forEach(function(a) {
+    var el = 300 - (Date.now() / 1000 - (new Date(a.at).getTime() / 1000));
+    ar += '<div class="br-log">⚔️ <b>' + esc((j.names && j.names[a.user_id]) || 'فرعون') + '</b> — قدرتِ ' + fmt(a.power || 0) + ' · ' + (el > 0 ? ('استقرار: ' + fmtDur(Math.max(0, el))) : 'فتحِ کامل ✅') + '</div>';
+  });
+  if (!ar) ar = '<div class="br-log">لشکری روی پل نیست — پل بیکار است 😌</div>';
+  var lg = '';
+  (j.log || []).slice(0, 24).forEach(function(e) {
+    var d = e.detail || '';
+    if (e.kind === 'toll') { try { var o = JSON.parse(d); d = (RES_FA[o.res] || o.res) + ' ' + fmt(o.amt); } catch (x) {} }
+    if (e.kind === 'toll_set') { try { var oo = JSON.parse(d); d = oo.map(function(t) { return (RES_FA[t.res] || t.res) + ':' + fmt(t.amt); }).join(' + '); } catch (x) {} }
+    var kk = {send: '⚔️ لشکر رساند', toll: '⚖️ عوارض پرداخت', toll_set: '📝 عوارضِ تازه', sanction: '🚫 تحریم', control: '⚑ فرمانروا'}[e.kind] || e.kind;
+    lg += '<div class="br-log"><b>' + esc((j.names && j.names[e.uid]) || 'فرعون') + '</b> · ' + esc(kk) + (d ? ' — ' + esc(d) : '') + '<small style="color:var(--dim)"> · ' + esc(String(e.ts || '').slice(5, 16)) + '</small></div>';
+  });
+  if (!lg) lg = '<div class="br-log">هنوز کتیبه‌ای نوشته نشده</div>';
+  var trs = '';
+  (j.tolls || []).forEach(function(t, i) {
+    trs += '<div style="display:flex;gap:5px;margin:4px 0">'
+      + '<select class="inp" data-ti="' + i + '" data-tf="res" style="width:auto;padding:5px 6px">'
+      + ['gold', 'wheat', 'stone', 'wood'].map(function(r) { return '<option value="' + r + '"' + (t.res === r ? ' selected' : '') + '>' + RES_FA[r] + '</option>'; }).join('')
+      + '</select><input class="inp" data-ti="' + i + '" data-tf="amt" value="' + (t.amt || 0) + '" inputmode="numeric" style="flex:1;padding:5px 6px">'
+      + '<button class="buy" data-del="' + i + '" style="padding:5px 10px;background:#5c2b2b">✖</button></div>';
+  });
+  sheet.innerHTML = '<div class="mp-t">🌉 کنترلِ پلِ نیل — فرمانرواییِ تو 👑</div>'
+    + '<div class="mp-row"><span>فرمانروا</span><b>' + esc(cn) + '</b></div>'
+    + '<div class="mp-row"><span>عبورِ عوارض‌دارِ امروز</span><b>' + fmt(j.passes_today || 0) + ' بار</b></div>'
+    + '<div class="mp-row"><span>عوارضِ فعلی</span><b>' + tollChips + '</b></div>'
+    + '<div class="mp-row"><span>تحریم‌شده‌ها</span><b>' + sanc + '</b></div>'
+    + '<div style="font-weight:800;color:var(--gold2);margin:8px 0 2px">⚔️ لشکرهای روی پل</div>' + ar
+    + '<div style="font-weight:800;color:var(--gold2);margin:8px 0 2px">📜 کتیبهٔ زندهٔ پل (اطلاعاتِ زنده)</div><div style="max-height:130px;overflow-y:auto">' + lg + '</div>'
+    + '<div style="font-weight:800;color:var(--gold2);margin:10px 0 2px">⚖️ عوارضِ دلخواه — ارزِ دلخواه، مقدارِ دلخواه، ترکیبی</div>'
+    + '<div id="brTollRows">' + trs + '</div>'
+    + '<div style="display:flex;gap:6px;margin-top:6px"><button class="bigbtn dark" id="brTollAdd" style="flex:1">➕ ردیفِ تازه</button><button class="bigbtn" id="brTollGo" style="flex:1">💾 ثبتِ عوارض</button></div>'
+    + '<div style="font-weight:800;color:var(--gold2);margin:10px 0 2px">🚫 تحریم / آزادیِ فرعون (آیدیِ عددی)</div>'
+    + '<div style="display:flex;gap:6px;margin-top:4px"><input class="inp" id="brSanIn" inputmode="numeric" placeholder="آیدیِ فرعون…" style="flex:1">'
+    + '<button class="bigbtn" id="brSanOn" style="padding:8px 12px">🚫</button><button class="bigbtn dark" id="brSanOff" style="padding:8px 12px">✅</button></div>'
+    + '<button class="bigbtn dark" id="brClose" style="margin-top:12px">بستنِ کتیبه</button>';
+  sheet.querySelector('#brClose').onclick = closeBrSheet;
+  sheet.querySelector('#brTollAdd').onclick = function() {
+    var rows = brTollCollect(); rows.push({res: 'gold', amt: 5000});
+    api('/api/bridge_toll', function(jr) { if (jr && jr.ok) { window.__BRIDGE_DATA.tolls = rows; renderBrSheet(window.__BRIDGE_DATA); toast('➕ ردیفِ تازه — بعد «ثبت» بزن'); } }, {tolls: rows});
+  };
+  sheet.querySelector('#brTollGo').onclick = function() {
+    var rows = brTollCollect();
+    api('/api/bridge_toll', function(jr) {
+      if (jr && jr.ok) { toast('⚖️ عوارضِ تازه ثبت شد!'); window.__BRIDGE_DATA.tolls = rows; renderBrSheet(window.__BRIDGE_DATA); haptic('heavy'); }
+      else toast('❌ ثبت نشد: ' + ((jr && jr.error) || 'خطا'));
+    }, {tolls: rows});
+  };
+  Array.prototype.forEach.call(sheet.querySelectorAll('[data-del]'), function(b) {
+    b.onclick = function() {
+      var rows = brTollCollect(); rows.splice(parseInt(b.getAttribute('data-del'), 10), 1);
+      api('/api/bridge_toll', function(jr) { if (jr && jr.ok) { window.__BRIDGE_DATA.tolls = rows; renderBrSheet(window.__BRIDGE_DATA); } }, {tolls: rows});
+    };
+  });
+  sheet.querySelector('#brSanOn').onclick = function() {
+    var t = parseInt(String(sheet.querySelector('#brSanIn').value).replace(/[^0-9]/g, ''), 10);
+    if (!t) { toast('آیدیِ عددی بده'); return; }
+    api('/api/bridge_sanction', function(jr) { toast((jr && jr.msg) || (jr && jr.ok ? '🚫 تحریم شد' : '❌ نشد')); if (jr && jr.ok) openBrSheet(); }, {target: t, on: true});
+  };
+  sheet.querySelector('#brSanOff').onclick = function() {
+    var t = parseInt(String(sheet.querySelector('#brSanIn').value).replace(/[^0-9]/g, ''), 10);
+    if (!t) { toast('آیدیِ عددی بده'); return; }
+    api('/api/bridge_sanction', function(jr) { toast((jr && jr.msg) || (jr && jr.ok ? '✅ آزاد شد' : '❌ نشد')); if (jr && jr.ok) openBrSheet(); }, {target: t, on: false});
+  };
+}
+function openArmySheet(a) {
+  var w = document.getElementById('armyWrap'); w.style.display = 'flex';
+  var sheet = document.getElementById('armySheet');
+  var ph = _warPhaseOf(a);
+  var comp = {}; try { comp = JSON.parse(a.army || '{}'); } catch (e) {}
+  var pw = 0, ar = '';
+  for (var k in comp) { pw += (WAR_PW[k] || 0) * comp[k]; ar += ' <span class="ai-badge">' + (WAR_EM[k] || '') + '×' + fmt(comp[k]) + '</span>'; }
+  var tgt = '؟';
+  (MAPD.castles || []).forEach(function(cc) { if (cc.uid == a.target) tgt = cc.name || ('فرعونِ #' + a.target); });
+  var phTxt = {marching: '⚔️ در راهِ هدف', battle: '💥 در نبردِ تن‌به‌تن', returning: '🏳️ در حالِ بازگشت'}[ph.phase] || ph.phase;
+  var prog = ph.phase === 'battle' ? 100 : ph.phase === 'returning' ? Math.round(Math.max(0, Math.min(100, (1 - ph.left / Math.max(1, (new Date(a.return_ends_at) - new Date(a.started_at)) / 1000))) * 100)) : Math.round((ph.prog || 0) * 100);
+  sheet.innerHTML = '<div class="mp-t">⚔️ ستادِ لشکرِ تو — گزارشِ زنده</div>'
+    + '<div class="mp-row"><span>هدف</span><b>' + esc(tgt) + '</b></div>'
+    + '<div class="mp-row"><span>وضعیت</span><b>' + phTxt + ' — ' + fmtDur(ph.left) + ' مانده</b></div>'
+    + '<div class="mp-row"><span>مسیرِ طی‌شده</span><b>' + prog + '٪</b></div>'
+    + '<div class="mp-row"><span>ترکیبِ لشکر</span><b>' + ar + '</b></div>'
+    + '<div class="mp-row"><span>قدرتِ محاسبه‌ای</span><b>' + fmt(pw) + ' ⚡</b></div>'
+    + (a.atk_power ? '<div class="mp-row"><span>قدرتِ ثبت‌شده (با ژنِ قدرت)</span><b>' + fmt(a.atk_power) + ' ⚡</b></div>' : '')
+    + (a.def_power ? '<div class="mp-row"><span>قدرتِ مدافع</span><b>' + fmt(a.def_power) + ' ⚡</b></div>' : '')
+    + '<div class="mp-row"><span>حرکت از</span><b>' + esc(String(a.started_at || '').slice(5, 16)) + '</b></div>'
+    + '<div id="armyBtns" style="display:flex;gap:6px;margin-top:12px">'
+    + (ph.phase === 'marching' || ph.phase === 'battle' ? '<button class="bigbtn" id="armyRecall" style="flex:1">↩️ برگرداندنِ لشکر</button>' : '')
+    + '<button class="bigbtn dark" id="armyClose" style="flex:1">بستنِ ستاد</button></div>';
+  sheet.querySelector('#armyClose').onclick = function() { w.style.display = 'none'; };
+  var rb = sheet.querySelector('#armyRecall');
+  if (rb) rb.onclick = function() {
+    sheet.innerHTML = '<div class="mp-t">↩️ برگرداندنِ لشکر — تأییدِ نهایی</div>'
+      + '<div class="metatext">لشکر از <b>همین‌جای مسیر</b> برمی‌گردد و بازگشتش <b>همان‌قدر زمان می‌برد</b> که تا اینجا رفته است (' + fmtDur(ph.phase === 'battle' ? 0 : ph.left ? 0 : 0) + Math.round(prog) + '٪ مسیر). لشکرِ کامل سالم برمی‌گردد. مطمئنی؟</div>'
+      + '<div style="display:flex;gap:6px;margin-top:10px"><button class="bigbtn" id="rYes" style="flex:1">✅ بله، برگردان</button><button class="bigbtn dark" id="rNo" style="flex:1">بی‌خیال</button></div>';
+    sheet.querySelector('#rNo').onclick = function() { openArmySheet(a); };
+    sheet.querySelector('#rYes').onclick = function() {
+      api('/api/map_recall', function(jr) {
+        if (jr && jr.ok) { toast('↩️ ' + (jr.msg || 'لشکر برگشت!')); haptic('heavy'); w.style.display = 'none';
+          try { typeof loadMap === 'function' && loadMap(); } catch (e) {} }
+        else toast('❌ نشد: ' + ((jr && jr.error) || 'خطا'));
+      }, {attack_id: a.id});
+    };
+  };
+}
+(function() {
+  var bc = document.getElementById('brCtl');
+  if (bc) bc.onclick = openBrSheet;
+  var bw = document.getElementById('brWrap');
+  if (bw) bw.onclick = function(e) { if (e.target === bw) closeBrSheet(); };
+  var aw = document.getElementById('armyWrap');
+  if (aw) aw.onclick = function(e) { if (e.target === aw) aw.style.display = 'none'; };
+})();
+
+function mapTap(cx, cy){
     if(!MAPD) return;
+    // ⚔️ V212: تپِ لشکرِ در حالِ حرکت — جزئیاتِ کامل + بازگرداندن
+    var _aps = MAP3._ap || {};
+    for (var _id in _aps) { var _q = _aps[_id];
+      if (_q && Math.hypot(_q.x - cx, _q.y - cy) < 26) { openArmySheet(_q.a); return; } }
     var hit=null, best=30;
     MAPD.castles.forEach(function(c){
       var x=c.x*MAP3.zoom+MAP3.ox, y=c.y*MAP3.zoom+MAP3.oy;
@@ -4352,7 +4790,7 @@ window.__gmClose = function() {
         mh.dataset.v206 = '1';
         mh.innerHTML = _hubCard('pg-wallet', 'img/exch.webp', '👛 کیف پول', 'خزانهٔ شخصیِ تو', 'باز ✅')
           + _hubCard('pg-ai', 'img/ai.webp', '🤖 هوش مصنوعی', 'فرعون — ۴۰ پیام/روز', 'زنده 🧠')
-          + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') : '')
+          + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') + _hubCard('pg-md', 'img/ai_brain.webp', '🎨 آیینِ مارک‌داون', 'همهٔ قالب‌ها + نمونهٔ زنده', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
           + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
