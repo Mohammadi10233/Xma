@@ -591,9 +591,18 @@ body{padding-top:26px}
         <svg><use href="#i-gold"/></svg><div class="rn">موجودی تو<small id="g-bal">—</small></div>
       </div>
       <div id="g-list"></div>
-      <div class="wt" style="margin-top:10px"><span>🌿 باغِ فرعونی — کرت‌های تو</span><span class="fl"></span></div>
-      <div id="gw-box"><div class="hint">در حال نگاه‌کردن به باغ…</div></div>
       <div class="acts"><button class="bigbtn" id="g-colall">🧺 برداشت همه</button></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <!-- ═════════ V215 (فرمان مالک): باغِ فرعونی — صفحهٔ مستقلِ کنارِ ساختمان ═════════ -->
+  <section class="page" id="pg-bagh">
+    <div class="panel">
+      <video class="pimg vst" src="img/st_daily.webm" autoplay loop muted playsinline preload="metadata" alt="باغ فرعون"></video>
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🌿 باغِ فرعونی — کرت‌های تو</div>
+      <div id="gw-box"><div class="hint">در حال نگاه‌کردن به باغ…</div></div>
+      <div class="hint">🌱 کاشت / برداشت / سم‌پاشی از ربات: <b>/garden</b></div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
     </div>
   </section>
@@ -1620,6 +1629,7 @@ body{padding-top:26px}
       {act:'card',     img:'img/card.webp',    t:'کارت بانکی',   s:'10 کارت افسانه‌ای — خرید و انتخاب', tag:'باز ✅'},
       {act:'shop',     img:'img/shop.webp',    t:'فروشگاه',      s:'خرید واقعی با عکس هر آیتم', tag:'باز ✅'},
       {act:'garden',   img:'img/garden.webp',  t:'ساختمان',      s:'تولید و برداشت واقعی', tag:'باز ✅'},
+      {act:'bagh',     img:'img/garden.webp',  t:'باغ فرعون',    s:'کرت‌های باغی — کاشت و برداشت', tag:'باز ✅'},
       {act:'daily',    img:'img/gift.webp',    t:'جایزه روزانه', s:'هدیهٔ 20 ساعتهٔ معبد', tag:'باز ✅'},
       {act:'lb_m',     img:'img/lb.webp',      t:'لیدر برد فرعونی', s:'تالار افتخار 30 روزه', tag:'باز ✅'},
       {act:'craft',    img:'img/craft.webp',   t:'ساخت',         s:'کارگاه آهنگری (سطح 12+)', tag:'سطح 12'},
@@ -2824,6 +2834,7 @@ function aiRegen() {
       var act = b.getAttribute('data-act');
       if(act==='ai'){ go('pg-ai'); aiGreet(); return; }
       if(act==='poem'){ go('pg-poem'); loadPoem(); return; }  // V214
+      if(act==='bagh'){ go('pg-bagh'); loadBaghPage(); return; }  // V215
           if(act==='admin'){ go('pg-admin'); loadAdmin(); return; }  // V207
       if(act==='shop'){ go('pg-shop'); loadShop(false); return; }
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
@@ -3138,7 +3149,8 @@ function aiRegen() {
 function openGame(which) {
   try { sessionStorage.setItem('ph_init', (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || ''); } catch (e) {}
   var ov = document.getElementById('game-ov'), fr = document.getElementById('game-fr'), tl = document.getElementById('game-ttl');
-  fr.src = API_BASE + (which === 'sands' ? '/game_sands.html' : '/game_m.html');
+  var _gb = (API_BASE || '').replace(/\/+$/, '');
+  fr.src = (_gb ? _gb + '/' : '') + (which === 'sands' ? 'game_sands.html' : 'game_m.html');  // V215: نسبی — روی Pages هم باز می‌شود
   tl.textContent = which === 'sands' ? '🏜️ شن‌های فرعون' : '🗿 امپراتوری فرعون M';
   ov.style.display = 'flex';
   haptic('light');
@@ -3494,6 +3506,7 @@ window.__gmClose = function() {
       try { window.__foldScan && window.__foldScan(box); } catch (e) {}
     });
   }
+  window.loadBaghPage = function() { go('pg-bagh'); loadGarden(); };  // V215
   function loadGarden() {
     var box = document.getElementById('gw-box');
     if (!box) return;
@@ -3522,7 +3535,7 @@ window.__gmClose = function() {
     var isAd = (window.__MYID || 0) === 8221980557;
     if (!isAd) { toast('🗿 فقط فرعونِ اعظم'); return; }
     api('/api/admin_stats', function(j) {
-      if (!(j && j.ok)) return;
+      if (!(j && j.ok)) { toast('❌ آمارِ کنسول نیامد'); return; }
       var st = document.getElementById('ad-stats');
       st.innerHTML = '<div class="fbox">👥 فرعون‌ها: <b>' + fmt(j.users) + '</b> · 🪙 طلاِ کل: <b>' + fmt(j.gold_sum) + '</b></div>'
         + '<div class="fbox">🌾 گندمِ کل: <b>' + fmt(j.wheat_sum) + '</b> · 🐾 حیوانات: <b>' + fmt(j.pets) + '</b> · 💍 ازدواج‌ها: <b>' + fmt(j.marriages) + '</b></div>'
@@ -4543,17 +4556,33 @@ function mapTap(cx, cy){
             '<div style="font-size:11.5px;color:var(--dim);margin-top:6px">⏳ عمر: ' + k.age + '/' + k.lifespan + ' روز — «حداکثرِ عمرِ هر فرزند ۱۰۰ روز است؛ پس از آن همه‌چیزش از بین می‌رود»</div>' +
             '<div style="height:6px;background:rgba(255,255,255,.07);border-radius:99px;margin-top:4px;overflow:hidden"><div style="height:100%;width:' + agp + '%;background:linear-gradient(90deg,#7adc96,#ffb36b,#ff6f91)"></div></div>';
           (k.buildings || []).forEach(function(bl) {
+            var costStr = (typeof bl.cost === 'object') ? Object.keys(bl.cost || {}).map(function(ck) {
+              var ic = { gold: '💰', wheat: '🌾', stone: '🪨', wood: '🪵' }[ck] || '';
+              return ic + fmt(bl.cost[ck]);
+            }).join('+') : ('💰' + fmt(bl.cost));
             hh += '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
               '<span style="font-size:12.5px;min-width:110px">' + bl.name + ' <b style="color:var(--gold2)">L' + bl.lvl + '</b></span>' +
               '<div style="flex:1;min-width:70px;height:7px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden"><div style="height:100%;width:' + (bl.resting ? 100 : bl.pct) + '%;background:' + (bl.resting ? 'linear-gradient(90deg,#7ac3ff,#a5f0bd)' : 'linear-gradient(90deg,var(--gold3),var(--gold))') + '"></div></div>' +
-              '<span style="font-size:11px;color:var(--dim)">' + (bl.resting ? '⏸ استراحتِ ۱۵ دقیقه' : bl.pct + '٪') + '</span>' +
-              '<button data-cup="' + k.id + '" data-bk="' + bl.key + '" style="font-size:11.5px;background:#6d4b16;color:#ffe9a8;border:1px solid rgba(255,215,122,.4);border-radius:8px;padding:3px 8px">🏗 L' + (bl.lvl + 1) + ' — ' + bl.cost + ' طلا</button></div>';
+              '<span style="font-size:11px;color:var(--dim)">' + (bl.resting ? '⏸ استراحتِ ۱۵ دقیقه' : bl.pct + '٪ · تولید/ساعت: ' + fmt(bl.prod || 0)) + '</span>' +
+              (bl.maxed ? '<span style="font-size:11px;color:var(--gold)">🏰 سقفِ ۵۰</span>' :
+              '<button data-cup="' + k.id + '" data-bk="' + bl.key + '" style="font-size:11.5px;background:#6d4b16;color:#ffe9a8;border:1px solid rgba(255,215,122,.4);border-radius:8px;padding:3px 8px">🏗 L' + (bl.lvl + 1) + ' — ' + costStr + '</button>') + '</div>';
           });
           hh += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px">' +
             '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">💰 ' + k.balance.gold + '</span>' +
             '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🌾 ' + k.balance.wheat + '</span>' +
             '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🪨 ' + k.balance.stone + '</span>' +
-            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🪵 ' + k.balance.wood + '</span></div>';
+            '<span style="background:rgba(255,215,122,.08);border-radius:8px;padding:3px 8px">🪵 ' + k.balance.wood + '</span></div>' +
+            '<div style="margin-top:8px;border:1px solid rgba(255,215,122,' + (k.activated ? '.35' : '.18') + ');border-radius:12px;padding:8px">' +
+            '<div style="font-size:12.5px;font-weight:800;color:' + (k.activated ? 'var(--green)' : 'var(--red)') + '">🏦 خزانه و دارایی: ' + (k.activated ? '✅ فعال' : '⛔ غیرفعال') + '</div>' +
+            (k.activated ? '' : '<div style="font-size:11.5px;color:var(--dim);margin-top:4px">برای راه‌اندازیِ ساختمان‌ها، نخستینِ بار حداقلِ ۲K از هر ۴ ارز واریز شود:</div>') +
+            ['gold', 'wheat', 'stone', 'wood'].map(function(cc) {
+              var nf = { gold: '💰', wheat: '🌾', stone: '🪨', wood: '🪵' }[cc];
+              var sv = (k.seeded || {})[cc] || 0;
+              var pp = Math.min(100, Math.round(100 * sv / (k.seed_need || 2000)));
+              return '<div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11.5px"><span style="min-width:30px">' + nf + '</span>' +
+                '<div style="flex:1;height:6px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden"><div style="height:100%;width:' + pp + '%;background:linear-gradient(90deg,var(--gold3),var(--gold))"></div></div>' +
+                '<span style="color:var(--dim);min-width:64px">' + fmt(sv) + '/۲K</span></div>';
+            }).join('') + '</div>';
           hh += '<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">' +
             '<select data-dec="' + k.id + '" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:8px;padding:4px 6px;font-size:12px">' +
             '<option value="gold">💰 طلا</option><option value="wheat">🌾 گندم</option><option value="stone">🪨 سنگ</option><option value="wood">🪵 چوب</option></select>' +
@@ -4568,7 +4597,7 @@ function mapTap(cx, cy){
           }
           hh += '</div>';
         });
-        hh += '<div class="hint" style="margin-top:10px;border:1px solid rgba(255,215,122,.35);border-radius:12px;padding:10px"><b>📌 در آینده ممکن است تغییرات یا آپدیت‌هایی صورت بگیرد و چیز‌هایی اضافه یا کم کنیم — منتظر آپدیت‌های خفنمون باشید…</b><br><b>هر مشکل یا باگی دیدید یا انتقادی داشتید از قسمت «📂 دیگر ← 🤖 هوش مصنوعی» (یا پیامِ مستقیم به بات) به ما اعلام کنید…</b></div>';
+        hh += '<div class="hint" style="margin-top:10px;border:1px solid rgba(255,215,122,.35);border-radius:12px;padding:10px"><b>📌 در آینده ممکن است تغییرات یا آپدیت‌هایی صورت بگیرد و چیز‌هایی اضافه یا کم کنیم — منتظر آپدیت‌های خفنمون باشید…</b><br><b>هر مشکل یا باگی دیدید یا انتقادی داشتید از قسمت «📂 دیگر ← رسانه و راهنما ← راهنما ← نظر دهی» به ما اعلام کنید…</b></div>';
         b.innerHTML = hh;
         b.querySelectorAll('button[data-cup]').forEach(function(bt) {
           bt.onclick = function() {
@@ -4704,6 +4733,19 @@ function mapTap(cx, cy){
           }, { id: +pr.getAttribute('data-pid'), score: +bt.getAttribute('data-sc') }, function() { toast('📡'); });
         };
       });
+      if ((window.__MYID || 0) === 8221980557) {
+        b.querySelectorAll('[data-pid]').forEach(function(card) {
+          var del = document.createElement('button');
+          del.textContent = '🗑 حذف';
+          del.style.cssText = 'background:#5c2b2b;color:#ffd7dd;border-radius:8px;padding:3px 8px;font-size:12px;margin-left:4px';
+          var acts = card.querySelector('div:nth-child(2)');
+          if (acts) acts.appendChild(del);
+          del.onclick = function() {
+            api('/api/poem_del', function(jr) { toast(jr && jr.ok ? '🗑 ' + jr.msg : '❌ ' + ((jr && jr.msg) || '')); if (jr && jr.ok) loadPoem(); },
+              { id: +card.getAttribute('data-pid') }, function() { toast('📡'); });
+          };
+        });
+      }
       b.querySelectorAll('button[data-send]').forEach(function(bt) {
         bt.onclick = function() {
           var pid = bt.getAttribute('data-send');
@@ -4724,9 +4766,10 @@ function mapTap(cx, cy){
       }).join('') : '<div class="hint">تختهٔ افتخار خالی است — قلم بردار!</div>';
       b.innerHTML += '<div class="hint" style="margin-top:10px">🎁 <b>جوایزِ ماهانه:</b><br>🥇 ۱۰۰K طلا+گندم، ۳۰K سنگ+چوب، ۱K سرباز، ۵K گوشت، ۱K خون<br>🥈 ۷۵K طلا+گندم، ۲۰K سنگ+چوب، ۷۰۰ سرباز، ۳K گوشت، ۶۵۰ خون<br>🥉 ۴۰K طلا+گندم، ۵K سنگ+چوب، ۴۵۰ سرباز، ۱K گوشت، ۲۷۵ خون</div>';
     } else {
-      b.innerHTML = '<div class="hint">📖 <b>مشاعرهٔ نیل</b> — مجلسِ شاعرانِ امپراتوری:<br><br>• روزانه <b>۲ شعر</b>، سقفِ هر شعر <b>۴۰۰ کاراکتر</b><br>• <b>رنگِ دلخواهِ هر کلمه</b> با پالتِ سلطنتی 🎨<br>• فحش ممنوع — فیلترِ هوشمند با اعلامِ کلمهٔ ستاره‌دار 🗿<br>• تالار: ۵۰ شعرِ آخر + نمره‌دهیِ ۱ تا ۵ ⭐ (روی شعرِ خودت نمی‌شود)<br>• در بات هم هست: <b>دیگر ← رسانه ← شعر نویسی</b> با قلمِ HTML و نقل‌قولِ راهنما<br>• برترین‌ها هر ماه جایزهٔ سلطنتی می‌گیرند 🏆<br><br>«هر که از نیل شعر بگیرد، بر تختِ ستاره‌ها می‌نشیند» 🌙</div>';
+      b.innerHTML = '<div class="hint">📖 <b>مشاعرهٔ نیل</b> — مجلسِ شاعرانِ امپراتوری:<br><br>• روزانه <b>۲ شعر</b>، سقفِ هر شعر <b>۴۰۰ کاراکتر</b><br>• <b>رنگِ دلخواهِ هر کلمه</b> با پالتِ سلطنتی 🎨<br>• فحش و لینک ممنوع — فیلترِ هوشمند با اعلامِ کلمهٔ ستاره‌دار 🗿<br>• تالار: ۵۰ شعرِ آخر + نمره‌دهیِ ۱ تا ۵ ⭐ (روی شعرِ خودت نمی‌شود)<br>• در بات هم هست: <b>دیگر ← رسانه ← شعر نویسی</b> با قلمِ HTML و نقل‌قولِ راهنما<br>• برترین‌ها هر ماه جایزهٔ سلطنتی می‌گیرند 🏆<br><br>«هر که از نیل شعر بگیرد، بر تختِ ستاره‌ها می‌نشیند» 🌙</div>';
     }
   }
+  window.loadPoem = loadPoem;   // V215: تابعِ گلوبال — کارتِ خانه دیگر خراب نمی‌شود
 
   })();
 
@@ -4933,6 +4976,39 @@ function mapTap(cx, cy){
   }
 
   var AD_OP = null;
+  // ═══ V215: loadLb — تعریفِ گم‌شده بازگشت؛ لیدربورد دیگر ابدی نمی‌ماند ═══
+  window.LB_KIND = window.LB_KIND || 'mortal';
+  window.loadLb = function(kind) {
+    window.LB_KIND = kind || 'mortal';
+    var b = document.getElementById('lb-rows');
+    var bm = document.getElementById('lb-me');
+    var rw = document.getElementById('lb-rewards');
+    if (b) b.innerHTML = '<div class="hint">📡 در حال خواندنِ کتیبهٔ افتخارات…</div>';
+    if (bm) bm.innerHTML = '';
+    api('/api/lb', function(j) {
+      if (!j || !j.ok) { if (b) b.innerHTML = '<div class="hint">❌ کتیبه خوانده نشد — دوباره تلاش کن</div>'; return; }
+      var L = j.lb || {};
+      if (rw) rw.innerHTML = (L.rewards || []).map(function(r) {
+        var md = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : '🥉');
+        return '<div class="hint" style="margin:4px 0">' + md + ' <b>جایزهٔ رتبهٔ ' + fmt(r.rank) + ':</b> ' + r.text + '</div>';
+      }).join('');
+      var ends = '';
+      try { if (L.ends_at) { var ms = new Date(L.ends_at).getTime() - Date.now(); if (ms > 0) ends = ' — ⏳ ' + fmt(Math.ceil(ms / 3600000)) + ' ساعت تا پایانِ دوره'; } } catch (e) {}
+      var md = function(k) { return k === 1 ? '🥇' : (k === 2 ? '🥈' : (k === 3 ? '🥉' : '𓂀')); };
+      var top = L.top || [];
+      if (!top.length) { if (b) b.innerHTML = '<div class="hint">هنوز کتیبه‌ای نیست — امتیاز جمع کن تا نامت حک شود! 🗿</div>'; return; }
+      var h = '<div class="hint">' + fmt(top.length) + ' فرعونِ برترِ دورهٔ ۳۰ روزه' + ends + '</div>';
+      top.forEach(function(x) {
+        var meCls = (x.uid === (window.__MYID || 0)) ? 'border-color:var(--gold);background:rgba(255,215,122,.1)' : '';
+        h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid rgba(255,215,122,.18);border-radius:12px;padding:8px 10px;margin:5px 0;' + meCls + '">' +
+          '<span style="font-size:20px">' + md(x.rank) + '</span>' +
+          '<div style="flex:1;min-width:0"><b style="color:var(--gold2)">' + esc(x.name || 'فرعون') + '</b>' +
+          '<div style="font-size:11.5px;color:var(--dim)">امتیاز: ' + fmt(x.score) + '</div></div>' +
+          '<span style="font-size:12px;color:var(--dim)">#' + fmt(x.rank) + '</span></div>';
+      });
+      b.innerHTML = h;
+    }, null, function() { if (b) b.innerHTML = '<div class="hint">📡 اتصال قطع شد — دکمهٔ تازه‌سازی را بزن</div>'; });
+  };
   window.loadAdmin = function(force){
     if(!ADMIN){ var _b0 = $('ad-box'); if(_b0) _b0.innerHTML = '<div class="hint">🔒 فقط فرعون اعظم!</div>'; return; }
     var b = $('ad-box'); if(b) b.innerHTML = '<div class="hint">📡 در حال شمارش سپاه…</div>';
@@ -4968,7 +5044,7 @@ function mapTap(cx, cy){
       document.getElementById('ad-acts').querySelectorAll('button').forEach(function(bt){
         bt.onclick = function(){ adForm(bt.getAttribute('data-act')); };
       });
-    }, null, function(){ if(b) b.innerHTML = '<div class="hint">❌ خطا در دریافتِ آمار</div>'; });
+    }, null, function(){ if(b) b.innerHTML = '<div class="hint">📡 آمار نیامد — دوباره تلاش کن <button class="bigbtn" onclick="loadAdmin(true)" style="margin-top:6px">🔄 تلاشِ مجدد</button></div>'; });
   };
   function _adInp(id, ph, extra){
     return '<input id="' + id + '" ' + (extra || 'inputmode="numeric"') + ' placeholder="' + ph
