@@ -285,6 +285,10 @@ async def entity_energy_tick(db, ctx=None):
                             except Exception:
                                 pass
                     continue
+                # V215 (فرمان مالک): زوالِ خودکار فقط ۰۸:۰۰ تا ۲۱:۰۰ تهران — شب آرام است
+                _h = (now.timestamp() + 3.5 * 3600) // 3600 % 24
+                if not (8 <= _h < 21):
+                    continue
                 decay = float(random.uniform(*config.ENERGY_DECAY_PER_HOUR))
                 ne = max(0.0, e - decay)
                 if ne <= 0.0:
