@@ -3085,7 +3085,7 @@ async def _run_bot_once():
 
     # ==================== V214: جوایزِ ماهانهٔ شاعرانِ نیل ====================
     app.job_queue.run_daily(poem_monthly_job,
-                            time=_dtime(0, 5, tzinfo=_dtz(_dtd(hours=3, minutes=30))), first=10)
+                            time=_dtime(0, 5, tzinfo=_dtz(_dtd(hours=3, minutes=30))))  # V213fix: run_daily «first» ندارد
 
     # ==================== V181: پیام عذرخواهی مهاجرت (یک‌بار برای هر جاویدان) ====================
     async def migration_apology_job(ctx):
