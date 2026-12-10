@@ -3432,8 +3432,9 @@ def _ai_img_ensure(cur):
 
 
 def ai_image(uid, text, style="epic"):
-    """V212: تصویرِ فرعونی — ۱۰ عکس در روز (ادمین ∞) با مدلِ تصویرِ Agnes"""
+    """V212→V213: تصویرِ فرعونی — ۱۰ عکس در روز (ادمین ∞) با مدلِ تصویرِ Agnes + b64 همیشگی"""
     import httpx as _hx
+    import base64 as _b64m
     from config import AGNES_BASE_URL, AGNES_API_KEYS, AGNES_IMAGE_MODEL
     prompt = str(text or "").strip()[:600]
     if not prompt:
@@ -3471,12 +3472,18 @@ def ai_image(uid, text, style="epic"):
                     if arr:
                         b64 = arr[0].get("b64_json")
                         if b64:
+                            try:  # V213: کشِ آخرین تصویر برایِ «📨 عکس به چت» بدونِ payloadِ سنگین
+                                globals().setdefault("_AI_IMG_LAST", {})[int(uid)] = (
+                                    _b64m.b64decode(b64), "🖼 تصویرِ فرعونی")
+                            except Exception:
+                                pass
                             return {"ok": True, "image": b64, "b64": True, "remaining": remaining}
                         url = arr[0].get("url")
                         if url:
                             try:  # V213: URL موقتیِ Agnes همان‌جا بایت می‌شود تا همیشه نمایش داده شود
                                 raw = _agnes_img_bytes(url)
                                 import base64 as _b64m
+                                globals().setdefault("_AI_IMG_LAST", {})[int(uid)] = (raw, "🖼 تصویرِ فرعونی")
                                 return {"ok": True, "image": _b64m.b64encode(raw).decode(), "b64": True,
                                         "remaining": remaining}
                             except Exception as _de:
@@ -3506,16 +3513,21 @@ def ai_send_text(uid, text):
         return {"ok": False, "error": "send_fail", "detail": str(e)[:100]}
 
 
-def ai_send_image(uid, image, caption="", is_b64=False):
-    """V213: ارسالِ خودِ تصویر به چتِ تلگرام (sendPhoto چندبخشی) — فقط باتِ اصلی"""
+def ai_send_image(uid, image="", caption="", is_b64=False):
+    """V213: ارسالِ خودِ تصویر به چتِ تلگرام (sendPhoto چندبخشی) — فقط باتِ اصلی.
+    بدونِ payload = آخرین تصویرِ ساخته‌شده از کشِ سرور (بدونِ بارِ سنگین روی API)"""
     import httpx as _hx
     import base64 as _b64m
     import re as _re
+    ent = (globals().get("_AI_IMG_LAST") or {}).get(int(uid))
     src = str(image or "").strip()
+    data, cap = None, str(caption or "")
     if not src:
-        return {"ok": False, "error": "bad_request"}
-    data = None
-    if is_b64 or (src.startswith("data:") and "base64," in src) or (len(src) > 2000 and "://" not in src):
+        if not ent:
+            return {"ok": False, "error": "no_image",
+                    "msg": "اول یک عکس بساز، بعد بفرست 🖼"}
+        data, cap = ent[0], (cap or ent[1])
+    elif is_b64 or ("base64," in src) or (len(src) > 2000 and "://" not in src):
         try:
             raw = src.split("base64,", 1)[1] if "base64," in src else src
             data = _b64m.b64decode(_re.sub(r"\s+", "", raw))
@@ -3531,7 +3543,7 @@ def ai_send_image(uid, image, caption="", is_b64=False):
     tok, un = _send_bot_token()
     try:
         r = _hx.post("https://api.telegram.org/bot" + tok + "/sendPhoto",
-                     data={"chat_id": int(uid), "caption": str(caption or "")[:900]},
+                     data={"chat_id": int(uid), "caption": cap[:900]},
                      files={"photo": ("pharaohs.png", data, "image/png")},
                      timeout=90)
         if r.status_code == 200 and (r.json().get("ok") is True):
