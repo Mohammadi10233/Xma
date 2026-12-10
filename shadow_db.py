@@ -592,13 +592,16 @@ async def get_active_titles(db, user_id):
 
 
 async def titles_line(db, user_id):
-    """خط لقب‌ها برای پروفایل — یا خالی"""
+    """خط لقب‌ها برای پروفایل — V214 (فرمان مالک): فقط ۳ لقبِ آخر تا پروفایل شلوغ نشود"""
     try:
         titles = await get_active_titles(db, user_id)
         if not titles:
             return ""
-        parts = [f"{t.get('icon') or '🎭'} {t['title']}" for t in titles]
-        return " |←🎭 لقب‌ها: " + " | ".join(parts) + "\n"
+        shown = titles[-3:]  # V214: ۳ لقبِ آخر
+        parts = [f"{t.get('icon') or '🎭'} {t['title']}" for t in shown]
+        extra = len(titles) - len(shown)
+        tail = f" (+{extra} لقبِ دیگر)" if extra > 0 else ""
+        return " |←🎭 لقب‌ها: " + " | ".join(parts) + tail + "\n"
     except Exception as e:
         logger.error(f"titles_line: {e}")
         return ""
