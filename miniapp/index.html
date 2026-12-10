@@ -2612,10 +2612,16 @@ function aiPush(who, inner, raw) {
     b1.onclick = function() { try { navigator.clipboard.writeText(d.__raw || ''); toast('📋 کپی شد!'); haptic('light'); } catch (e) { toast('کپی نشد'); } };
     var b2 = document.createElement('button'); b2.textContent = '🔄 بازتولید';
     b2.onclick = function() { if (!AI.busy) aiRegen(); };
-    var b3 = document.createElement('button'); b3.textContent = '📨 دانلود به چت';
+    var b3 = document.createElement('button'); b3.textContent = d.__img ? '📨 عکس به چت' : '📨 دانلود به چت';
     b3.onclick = function() {
-      api('/api/ai_send_text', function(jr) { toast(jr && jr.ok ? '📨 در چتِ تلگرام فرستاده شد!' : '❌ فرستاده نشد'); },
-        {text: (d.__raw || '')}, function() { toast('📡 اتصال قطع شد'); });
+      if (d.__img) {  // 🖼 V213: خودِ عکس با باتِ اصلی به چت می‌رود
+        var b64 = d.__b64 ? d.__img.split('base64,')[1] : null;
+        api('/api/ai_send_image', function(jr) { toast(jr && jr.ok ? '📨 عکس با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!' : '❌ فرستاده نشد'); },
+          {image: (b64 || d.__img), b64: !!b64, caption: '🖼 تصویرِ فرعونی — آتلیهٔ V213'}, function() { toast('📡 اتصال قطع شد'); });
+      } else {
+        api('/api/ai_send_text', function(jr) { toast(jr && jr.ok ? '📨 با 🏰 ' + (jr.bot || 'PHARAOHS') + ' فرستاده شد!' : '❌ فرستاده نشد'); },
+          {text: (d.__raw || '')}, function() { toast('📡 اتصال قطع شد'); });
+      }
     };
     bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(b3);
     d.appendChild(bar);
@@ -2660,8 +2666,9 @@ function aiSend(txt) {
         var h = '<div style="font-size:12px;color:var(--dim);margin-bottom:3px">🖼 تصویرِ فرعونی (' + esc(prompt.slice(0, 60)) + ')</div>'
           + '<img class="ai-img" src="' + src + '" alt="تصویر">'
           + '<div style="margin-top:3px">🖼 باقی‌مانده: <b>' + fmt(j.remaining) + '</b>/۱۰ امروز</div>';
-        var im = document.createElement('img');
-        aiPush('bot', h, '🖼 تصویر: ' + prompt);
+        var bub = aiPush('bot', h, '🖼 تصویر: ' + prompt);
+        if (bub) { bub.__img = src; bub.__b64 = j.b64;
+          try { var ab = bub.querySelectorAll('.ai-acts button')[2]; if (ab) ab.textContent = '📨 عکس به چت'; } catch (e) {} }
         haptic('heavy');
       } else if (j && j.error === 'limit') {
         aiPush('bot', aiMD('## 🖼 سقفِ تصویرِ امروز پر شد\nفردا **۱۰ تصویرِ تازه** داری ای فرعون!'));
