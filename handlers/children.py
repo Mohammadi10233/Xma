@@ -160,7 +160,24 @@ async def _grant_gene_share(db, uid, gene_key, gene_val):
         pass
 
 
+async def _backfill_children(db):
+    """فرزندانِ پیش از V214: کد/عمر/ساختمان‌ها/ژنومِ عددی می‌گیرند"""
+    await ensure_children_cols(db)
+    _cur = await db.execute("SELECT id FROM children WHERE alive=1 AND (code IS NULL OR buildings='{}')")
+    rows = await _cur.fetchall()
+    for r in rows:
+        code = f"{random.randint(10_000_000, 99_999_999)}"
+        lifespan = random.randint(40, 100)
+        await db.execute(
+            "UPDATE children SET code=COALESCE(code,?), lifespan_days=COALESCE(NULLIF(lifespan_days,0),?), "
+            "buildings=CASE WHEN buildings='{}' THEN ? ELSE buildings END, "
+            "last_tick=COALESCE(last_tick,?), genome_num=COALESCE(NULLIF(genome_num,'{}'),?) WHERE id=?",
+            (code, lifespan, json.dumps(_bld_init()), _now().isoformat(), json.dumps({}), r["id"]))
+    await db.commit()
+
+
 async def _alive_children(db, uid):
+    await _backfill_children(db)
     await ensure_children_cols(db)
     _cur = await db.execute(
         "SELECT * FROM children WHERE (parent_id=? OR father_id=? OR mother_id=?) AND alive=1 ORDER BY id",
@@ -456,6 +473,7 @@ async def child_deposit_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cur_
 async def children_tick(db, ctx=None):
     try:
         await ensure_children_cols(db)
+        await _backfill_children(db)
         now = _now()
         _cur = await db.execute("SELECT * FROM children WHERE alive=1")
         rows = await _cur.fetchall()
