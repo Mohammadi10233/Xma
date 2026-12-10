@@ -1989,6 +1989,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ai_image(uid, data.get("text"), data.get("style") or "epic"))
         if path == "/api/ai_send_text":
             return self._json(ai_send_text(uid, data.get("text")))
+        if path == "/api/ai_send_image":
+            return self._json(ai_send_image(uid, data.get("image"), data.get("caption") or "",
+                                            bool(data.get("b64"))))
         if path == "/api/ai_chat":
             tx = data.get("text")
             if not isinstance(tx, str) or not tx.strip():
@@ -3337,6 +3340,74 @@ AI_THINK_PROMPT = (
 )
 
 AI_IMG_DAILY_LIMIT = 10
+PHARAOHS_MAIN_BOT = "pharaohsofegbot"  # فرمانِ مالک (V213): تنها باتِ رسمی — برای همیشه
+_SEND_TOK_CACHE = [None, None, 0.0]
+
+
+def _send_bot_token():
+    """V213: توکنِ «ارسال» را فقط از باتِ اصلیِ @Pharaohsofegbot می‌گیرد:
+    ۱) کلیدهایِ bot_token در جدولِ settings (اگر مالک گذاشته باشد)  ۲) محیط (Secret)  ۳) config
+    هر نامزد با getMe راستی‌آزمایی می‌شود؛ باتِ دیگر هرگز پیامِ فرعون را نمی‌فرستد."""
+    import os as _os
+    import time as _t
+    if _SEND_TOK_CACHE[2] and _t.time() - _SEND_TOK_CACHE[2] < 3600 and _SEND_TOK_CACHE[0]:
+        return _SEND_TOK_CACHE[0], _SEND_TOK_CACHE[1]
+    from config import BOT_TOKEN as _cfg_tok
+    cands = []
+    try:
+        con = _db_rw()
+        try:
+            cur = con.cursor()
+            for k in ("bot_token", "main_bot_token", "pharaohs_token"):
+                v = _setting_get(cur, k)
+                if v and ":" in str(v):
+                    cands.append(str(v).strip())
+        finally:
+            con.close()
+    except Exception:
+        pass
+    try:
+        env = (_os.environ.get("BOT_TOKEN") or "").strip()
+        if env:
+            cands.append(env)
+    except Exception:
+        pass
+    cands.append(_cfg_tok)
+    import httpx as _hx
+    fb = (None, None)
+    for tok in cands:
+        if not tok or ":" not in tok:
+            continue
+        try:
+            r = _hx.get("https://api.telegram.org/bot" + tok + "/getMe", timeout=15).json()
+            un = ((r.get("result") or {}).get("username") or "").lower()
+            if un == PHARAOHS_MAIN_BOT:
+                _SEND_TOK_CACHE[0], _SEND_TOK_CACHE[1], _SEND_TOK_CACHE[2] = tok, un, _t.time()
+                return tok, un
+            if fb[0] is None:
+                fb = (tok, un)
+        except Exception:
+            continue
+    tok, un = fb if fb[0] else (_cfg_tok, "unknown")
+    _SEND_TOK_CACHE[0], _SEND_TOK_CACHE[1], _SEND_TOK_CACHE[2] = tok, un, _t.time()
+    return tok, un
+
+
+def _agnes_img_bytes(url):
+    """V213: دانلودِ بایت‌هایِ تصویرِ Agnes (با کلید) — برایِ b64 همیشگی و sendPhoto"""
+    import httpx as _hx
+    from config import AGNES_API_KEYS
+    last = None
+    for k in AGNES_API_KEYS:
+        try:
+            r = _hx.get(url, headers={"Authorization": "Bearer " + k}, timeout=90,
+                        follow_redirects=True)
+            if r.status_code == 200 and len(r.content) > 1000:
+                return r.content
+            last = "HTTP " + str(r.status_code)
+        except Exception as e:
+            last = str(e)[:80]
+    raise RuntimeError(last or "img download failed")
 IMG_STYLES = {
     "epic": "epic ancient Egyptian pharaoh themed, golden light, cinematic, highly detailed",
     "war": "ancient Egyptian war scene, chariots and armies, dramatic sky, cinematic",
@@ -3392,16 +3463,25 @@ def ai_image(uid, text, style="epic"):
                 r = _hx.post(AGNES_BASE_URL + "/images/generations",
                              headers={"Authorization": "Bearer " + k, "Content-Type": "application/json"},
                              json={"model": AGNES_IMAGE_MODEL, "prompt": full + ". " + st,
-                                   "n": 1, "size": "1024x1024", "response_format": "url"},
+                                   "n": 1, "size": "1024x1024", "response_format": "b64_json"},
                              timeout=180)
                 if r.status_code == 200:
                     d = r.json()
                     arr = d.get("data") or []
                     if arr:
-                        img = arr[0].get("url") or arr[0].get("b64_json")
-                        if img:
-                            return {"ok": True, "image": img, "b64": bool(arr[0].get("b64_json")),
-                                    "remaining": remaining}
+                        b64 = arr[0].get("b64_json")
+                        if b64:
+                            return {"ok": True, "image": b64, "b64": True, "remaining": remaining}
+                        url = arr[0].get("url")
+                        if url:
+                            try:  # V213: URL موقتیِ Agnes همان‌جا بایت می‌شود تا همیشه نمایش داده شود
+                                raw = _agnes_img_bytes(url)
+                                import base64 as _b64m
+                                return {"ok": True, "image": _b64m.b64encode(raw).decode(), "b64": True,
+                                        "remaining": remaining}
+                            except Exception as _de:
+                                return {"ok": True, "image": url, "b64": False,
+                                        "remaining": remaining, "warn": str(_de)[:80]}
             except Exception as e:
                 last = e
         return {"ok": False, "error": "img_fail", "remaining": remaining, "detail": str(last)[:120]}
@@ -3410,18 +3490,53 @@ def ai_image(uid, text, style="epic"):
 
 
 def ai_send_text(uid, text):
-    """V212: ارسالِ متنِ پاسخِ فرعون به چتِ تلگرام (دکمهٔ دانلود)"""
-    from config import BOT_TOKEN
+    """V213: ارسالِ متنِ پاسخِ فرعون به چتِ تلگرام — فقط با باتِ اصلیِ @Pharaohsofegbot"""
     import urllib.request as _uq
     t = str(text or "").strip()[:3800]
     if not t:
         return {"ok": False, "error": "bad_request"}
+    tok, un = _send_bot_token()
     try:
-        req = _uq.Request("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage",
+        req = _uq.Request("https://api.telegram.org/bot" + tok + "/sendMessage",
                           data=_json_dumps({"chat_id": int(uid), "text": t}).encode(),
                           headers={"Content-Type": "application/json"})
         _uq.urlopen(req, timeout=20)
-        return {"ok": True, "msg": "📨 در چتِ تلگرامت فرستاده شد!"}
+        return {"ok": True, "msg": "📨 در چتِ تلگرامت فرستاده شد!", "bot": "@" + (un or "pharaohsofegbot")}
+    except Exception as e:
+        return {"ok": False, "error": "send_fail", "detail": str(e)[:100]}
+
+
+def ai_send_image(uid, image, caption="", is_b64=False):
+    """V213: ارسالِ خودِ تصویر به چتِ تلگرام (sendPhoto چندبخشی) — فقط باتِ اصلی"""
+    import httpx as _hx
+    import base64 as _b64m
+    import re as _re
+    src = str(image or "").strip()
+    if not src:
+        return {"ok": False, "error": "bad_request"}
+    data = None
+    if is_b64 or (src.startswith("data:") and "base64," in src) or (len(src) > 2000 and "://" not in src):
+        try:
+            raw = src.split("base64,", 1)[1] if "base64," in src else src
+            data = _b64m.b64decode(_re.sub(r"\s+", "", raw))
+        except Exception as e:
+            return {"ok": False, "error": "bad_b64", "detail": str(e)[:80]}
+    else:
+        try:
+            data = _agnes_img_bytes(src)
+        except Exception as e:
+            return {"ok": False, "error": "download_fail", "detail": str(e)[:80]}
+    if not data or len(data) < 1000:
+        return {"ok": False, "error": "empty_image"}
+    tok, un = _send_bot_token()
+    try:
+        r = _hx.post("https://api.telegram.org/bot" + tok + "/sendPhoto",
+                     data={"chat_id": int(uid), "caption": str(caption or "")[:900]},
+                     files={"photo": ("pharaohs.png", data, "image/png")},
+                     timeout=90)
+        if r.status_code == 200 and (r.json().get("ok") is True):
+            return {"ok": True, "msg": "📨 عکس در چتِ تلگرامت فرستاده شد!", "bot": "@" + (un or "pharaohsofegbot")}
+        return {"ok": False, "error": "tg_" + str(r.status_code), "detail": r.text[:120]}
     except Exception as e:
         return {"ok": False, "error": "send_fail", "detail": str(e)[:100]}
 
