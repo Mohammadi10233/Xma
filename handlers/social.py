@@ -124,11 +124,14 @@ async def cmd_marry(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
         target = None
         if update.message and update.message.reply_to_message:
-            target = update.message.reply_to_message.from_user
+            _rt = update.message.reply_to_message.from_user
+            if _rt and not _rt.is_bot:  # V214: گاردِ بات
+                target = _rt
         elif ctx.args:
             uname = ctx.args[0].lstrip("@")
             db = await get_db()
-            async with db.execute("SELECT * FROM users WHERE username = ?", (uname,)) as cur:
+            # V214: بدونِ حساسیتِ حروف + پشتیبانی از نامِ تازه‌یافته
+            async with db.execute("SELECT * FROM users WHERE lower(username) = lower(?) LIMIT 1", (uname,)) as cur:
                 row = await cur.fetchone()
             await db.close()
             if row:
@@ -248,13 +251,17 @@ async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
                 return
         except Exception:
             pass
-        if u["gold"] < MARRIAGE_COST_GOLD or u["credit"] < MARRIAGE_COST_CREDIT:
+        # V214: کسرِ اتمی — اگر بینِ پیشنهاد و قبول خرج کرده باشد، اینجا واقعاً چک می‌شود
+        _cur = await db.execute(
+            "UPDATE users SET gold = gold - ?, credit = credit - ?, is_married = 1, "
+            "spouse_id = ? WHERE user_id = ? AND gold >= ? AND credit >= ?",
+            (MARRIAGE_COST_GOLD, MARRIAGE_COST_CREDIT,
+             (u.get("spouse_id") or target_id), proposer_id, MARRIAGE_COST_GOLD, MARRIAGE_COST_CREDIT))
+        if _cur.rowcount == 0:
             await db.close()
-            await q.answer("منابع کافی نیست!", show_alert=True)
+            await q.answer(f"منابعِ پیشنهاددهنده کافی نیست! ({MARRIAGE_COST_GOLD} طلا + {MARRIAGE_COST_CREDIT} اعتبار لازم است)",
+                           show_alert=True)
             return
-        await update_user(db, proposer_id, gold=u["gold"] - MARRIAGE_COST_GOLD,
-                          credit=u["credit"] - MARRIAGE_COST_CREDIT,
-                          is_married=1, spouse_id=u.get("spouse_id") or target_id)
         await update_user(db, target_id, is_married=1, spouse_id=t.get("spouse_id") or proposer_id)
         await db.execute("INSERT INTO marriages (user1_id, user2_id, married_at) VALUES (?, ?, ?)",
                          (proposer_id, target_id, datetime.now(timezone.utc).isoformat()))
@@ -303,31 +310,16 @@ async def marry_reject(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
 
 
 async def cmd_children(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """V214 (فرمان مالک): «فرزندان» → پنلِ کاملِ خانواده — ساختمان/پزشکی/واریز/سودِ ۴٪"""
     try:
-        user = update.effective_user
-        db = await get_db()
-        await ensure_user(db, user.id, user.username, user.first_name)
-        await touch_user(db, user.id)
-        async with db.execute("SELECT * FROM children WHERE parent_id = ? ORDER BY born_at DESC", (user.id,)) as cur:
-            rows = await cur.fetchall()
-        await db.close()
-        if not rows:
-            text = "👶 <b>هنوز فرزندی نداری!</b> برای تولید مثل، /reproduce رو در گروه بزن."
-        else:
-            lines = [f"👶 <b>فرزندان فرعون ({to_persian_num(len(rows))})</b> 👶\n"]
-            for c in rows:
-                gender_emoji = "👦" if c["gender"] == "male" else "👧"
-                twin = " (دوقلو)" if c["is_twin"] else ""
-                lines.append(f"{gender_emoji} {esc(c['name'])}{twin}")
-                born = c["born_at"][:10] if c["born_at"] else "نامشخص"
-                lines.append(f"   📅 تولد: {born}\n")
-            text = "\n".join(lines)
-        await respond(update, ctx, text, back_button("social_menu"), is_important=True)
+        from handlers.children import children_panel
+        await children_panel(update, ctx)
     except Exception as e:
         logger.error(f"cmd_children error: {e}", exc_info=True)
 
 
 async def cmd_reproduce(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # V214: سقفِ ۷ فرزندِ زنده — در اولین گامِ فرمان چک می‌شود
     try:
         user = update.effective_user
         chat = update.effective_chat
@@ -467,6 +459,11 @@ async def baby_born_job(ctx):
                                  (json.dumps(_child_genes), _cur.lastrowid))
             except Exception:
                 pass
+        try:  # V214: کدِ ۸ رقمی + عمرِ ۴۰-۱۰۰ روز + ساختمان‌هایِ خودکار + ژنومِ عددی + هدیهٔ ۱۰٪ ژنِ برتر
+            from handlers.children import _attach_newborn
+            _code, _lifespan = await _attach_newborn(db, _cur.lastrowid, user_id, u.get("spouse_id") or 0)
+        except Exception as _e:
+            logger.error(f"attach_newborn: {_e}")
         # V124-FIX (باگ خطرناک): قبلاً اینجا بود: UPDATE users SET gold = gold + 10 بدون WHERE
 # یعنی موقع هر تولد، همه‌ی بازیکنان کل دیتابیس ۱۰ طلا مجانی می‌گرفتن (تورم بی‌سروصدا)!
         # الان برکت تولد فقط به پدر و مادر میرسه.
