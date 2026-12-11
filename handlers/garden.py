@@ -41,7 +41,11 @@ def _iso(dt):
 
 def _fromiso(s):
     try:
-        return datetime.fromisoformat(s)
+        dt = datetime.fromisoformat(s)
+        # V216fix: ردیفِ نایو (نوشتهٔ وب) — تهران را ببند تا مقایسه نترکد
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=3, minutes=30)))
+        return dt
     except Exception:
         return None
 
