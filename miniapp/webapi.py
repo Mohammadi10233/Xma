@@ -3012,11 +3012,11 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
     """V216: باغِ مینی‌اپ — کاشت/برداشت/سم‌پاشی؛ عینِ منطقِ handlers/garden.py"""
     import random as _rnd
     from datetime import datetime as _dtm2, timedelta as _td2
-    from handlers.garden import prod as _gprod, DISEASE_REASONS as _gdis
+    from handlers.garden import prod as _gprod, DISEASE_REASONS as _gdis, _now as _gnow, _iso as _giso, _fromiso as _gfromiso
     con = _db_rw()
     try:
         cur = con.cursor()
-        now = _dtm2.now()
+        now = _gnow()  # V216fix: همان ساعتِ آگاهِ بات — ISO نایو باعثِ خطایِ مقایسه می‌شد
         g = cur.execute("SELECT * FROM garden WHERE user_id=?", (int(uid),)).fetchone()
         if not g:
             cur.execute("INSERT OR IGNORE INTO garden (user_id) VALUES (?)", (int(uid),))
@@ -3024,7 +3024,8 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
             g = cur.execute("SELECT * FROM garden WHERE user_id=?", (int(uid),)).fetchone()
         gcols = [d[0] for d in cur.description]
         g = dict(zip(gcols, g))
-        pest_active = bool(g.get("pesticide_until") and str(g["pesticide_until"]) > _iso_loc(now))
+        _pu = g.get("pesticide_until")
+        pest_active = bool(_pu and _gfromiso(str(_pu)) and _gfromiso(str(_pu)) > now)
         if action == "plant":
             pr = _gprod(str(product))
             if not pr:
@@ -3057,7 +3058,7 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
                 "ON CONFLICT(user_id, plot_idx) DO UPDATE SET product=excluded.product, "
                 "planted_at=excluded.planted_at, ready_at=excluded.ready_at, value_penalty=0, "
                 "sick=excluded.sick, sick_reason=excluded.sick_reason, notif=0",
-                (int(uid), int(plot_idx), str(product), _iso_loc(now), _iso_loc(ready), sickf, reason))
+                (int(uid), int(plot_idx), str(product), _giso(now), _giso(ready), sickf, reason))
             cur.execute(f"UPDATE garden SET {pr['seed_col']}={pr['seed_col']}-1, "
                         f"planted_total=planted_total+1 WHERE user_id=?", (int(uid),))
             con.commit()
@@ -3071,7 +3072,7 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
             if not row or not row[0]:
                 return {"ok": False, "msg": "کرت خالی است!"}
             product_s, ready_s, sickf, reason = row[0], row[1], row[2] or 0, row[3]
-            ready = _dtm2.fromisoformat(ready_s) if ready_s else None
+            ready = _gfromiso(ready_s) if ready_s else None
             if not ready or ready > now:
                 left = int((ready - now).total_seconds() // 60) if ready else 0
                 return {"ok": False, "msg": f"🔴 هنوز نرسیده! {left} دقیقه مانده"}
@@ -3079,7 +3080,7 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
             cur.execute("DELETE FROM garden_plots WHERE user_id=? AND plot_idx=?", (int(uid), int(plot_idx)))
             if sickf:
                 cur.execute("INSERT INTO garden_sick (user_id, product, reason, harvested_at, sprayed) "
-                            "VALUES (?, ?, ?, ?, 0)", (int(uid), product_s, reason or "دلیل نامعلوم", _iso_loc(now)))
+                            "VALUES (?, ?, ?, ?, 0)", (int(uid), product_s, reason or "دلیل نامعلوم", _giso(now)))
             cur.execute(f"UPDATE garden SET prod_{product_s}=prod_{product_s}+1, "
                         f"harvest_total=harvest_total+1 WHERE user_id=?", (int(uid),))
             con.commit()
@@ -3102,9 +3103,6 @@ def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
     finally:
         con.close()
 
-
-def _iso_loc(dt):
-    return dt.isoformat()
 
 
 def map_attack_do(uid: int, target_id: int, comp=None):
