@@ -1958,6 +1958,9 @@ class Handler(BaseHTTPRequestHandler):
         # ═══ V209 (فرمان مالک): باغ + پلِ نیل + ادمینِ مینی‌اپ ═══
         if path == "/api/garden":
             return self._json(garden_of(uid))
+        if path == "/api/garden_act":
+            return self._json(garden_do(uid, data.get("act"), data.get("plot"),
+                                        data.get("product"), data.get("sid")))
         if path == "/api/bridge":
             return self._json(bridge_of(uid))
         if path == "/api/bridge_send":
@@ -3005,6 +3008,105 @@ def map_of(uid: int):
         con.close()
 
 
+def garden_do(uid: int, action, plot_idx=None, product=None, sid=None):
+    """V216: باغِ مینی‌اپ — کاشت/برداشت/سم‌پاشی؛ عینِ منطقِ handlers/garden.py"""
+    import random as _rnd
+    from datetime import datetime as _dtm2, timedelta as _td2
+    from handlers.garden import prod as _gprod, DISEASE_REASONS as _gdis
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        now = _dtm2.now()
+        g = cur.execute("SELECT * FROM garden WHERE user_id=?", (int(uid),)).fetchone()
+        if not g:
+            cur.execute("INSERT OR IGNORE INTO garden (user_id) VALUES (?)", (int(uid),))
+            con.commit()
+            g = cur.execute("SELECT * FROM garden WHERE user_id=?", (int(uid),)).fetchone()
+        gcols = [d[0] for d in cur.description]
+        g = dict(zip(gcols, g))
+        pest_active = bool(g.get("pesticide_until") and str(g["pesticide_until"]) > _iso_loc(now))
+        if action == "plant":
+            pr = _gprod(str(product))
+            if not pr:
+                return {"ok": False, "msg": "محصول نامعتبر!"}
+            busy = cur.execute("SELECT product FROM garden_plots WHERE user_id=? AND plot_idx=?",
+                               (int(uid), int(plot_idx))).fetchone()
+            if busy and busy[0]:
+                return {"ok": False, "msg": "این کرت پر است!"}
+            have = int(g.get(pr["seed_col"]) or 0)
+            if have <= 0:
+                return {"ok": False, "msg": "❌ تخم نداری — از فروشگاهِ باغ (بات) بخر"}
+            mp = pr.get("max_plots")
+            if mp:
+                pn = int(cur.execute("SELECT COUNT(*) FROM garden_plots WHERE user_id=? AND product=?",
+                                     (int(uid), str(product))).fetchone()[0])
+                if pn >= mp:
+                    return {"ok": False, "msg": f"⛔ حداکثر {mp} کرتِ همزمان"}
+            pest_pct = config.GARDEN_PESTICIDE_PEST_PCT if pest_active else pr["pest"]
+            sickf = 1 if _rnd.random() * 100 < pest_pct else 0
+            reason = _rnd.choice(_gdis.get(str(product), ["دلیل نامعلوم!"])) if sickf else None
+            try:
+                from handlers.events import event_plant_mult as _epm
+                _ph = float(pr["hours"]) * float(_epm())
+            except Exception:
+                _ph = float(pr["hours"])
+            ready = now + _td2(hours=_ph)
+            cur.execute(
+                "INSERT INTO garden_plots (user_id, plot_idx, product, planted_at, ready_at, "
+                "value_penalty, sick, sick_reason, notif) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 0) "
+                "ON CONFLICT(user_id, plot_idx) DO UPDATE SET product=excluded.product, "
+                "planted_at=excluded.planted_at, ready_at=excluded.ready_at, value_penalty=0, "
+                "sick=excluded.sick, sick_reason=excluded.sick_reason, notif=0",
+                (int(uid), int(plot_idx), str(product), _iso_loc(now), _iso_loc(ready), sickf, reason))
+            cur.execute(f"UPDATE garden SET {pr['seed_col']}={pr['seed_col']}-1, "
+                        f"planted_total=planted_total+1 WHERE user_id=?", (int(uid),))
+            con.commit()
+            msg = f"🌾 {pr.get('name')} کاشته شد! {int(_ph)} ساعت تا برداشت"
+            if sickf:
+                msg += " — ☣️ آفت گرفت! بعد از برداشت سم‌پاشی لازم است"
+            return {"ok": True, "msg": msg}
+        if action == "harvest":
+            row = cur.execute("SELECT product, ready_at, sick, sick_reason FROM garden_plots "
+                              "WHERE user_id=? AND plot_idx=?", (int(uid), int(plot_idx))).fetchone()
+            if not row or not row[0]:
+                return {"ok": False, "msg": "کرت خالی است!"}
+            product_s, ready_s, sickf, reason = row[0], row[1], row[2] or 0, row[3]
+            ready = _dtm2.fromisoformat(ready_s) if ready_s else None
+            if not ready or ready > now:
+                left = int((ready - now).total_seconds() // 60) if ready else 0
+                return {"ok": False, "msg": f"🔴 هنوز نرسیده! {left} دقیقه مانده"}
+            pr = _gprod(product_s)
+            cur.execute("DELETE FROM garden_plots WHERE user_id=? AND plot_idx=?", (int(uid), int(plot_idx)))
+            if sickf:
+                cur.execute("INSERT INTO garden_sick (user_id, product, reason, harvested_at, sprayed) "
+                            "VALUES (?, ?, ?, ?, 0)", (int(uid), product_s, reason or "دلیل نامعلوم", _iso_loc(now)))
+            cur.execute(f"UPDATE garden SET prod_{product_s}=prod_{product_s}+1, "
+                        f"harvest_total=harvest_total+1 WHERE user_id=?", (int(uid),))
+            con.commit()
+            msg = f"🟢 {pr.get('name') if pr else product_s} به انبار رفت!"
+            if sickf:
+                msg += " ☣️ تا سم‌پاشیِ ۲۴ ساعته، فروش ممنوع"
+            return {"ok": True, "msg": msg}
+        if action == "spray":
+            if int(g.get("pesticide") or 0) <= 0:
+                return {"ok": False, "msg": "🧪 آفت‌کش نداری — از فروشگاهِ باغِ بات (۶۰K طلا)"}
+            row = cur.execute("SELECT id FROM garden_sick WHERE id=? AND user_id=? AND sprayed=0",
+                              (int(sid), int(uid))).fetchone()
+            if not row:
+                return {"ok": False, "msg": "این محصول از قبل سم‌پاشی شده!"}
+            cur.execute("UPDATE garden_sick SET sprayed=1 WHERE id=?", (int(sid),))
+            cur.execute("UPDATE garden SET pesticide=pesticide-1 WHERE user_id=?", (int(uid),))
+            con.commit()
+            return {"ok": True, "msg": "🧪 سم‌پاشی شد — حالا قابلِ فروش است!"}
+        return {"ok": False, "msg": "اکشنِ نامعتبر"}
+    finally:
+        con.close()
+
+
+def _iso_loc(dt):
+    return dt.isoformat()
+
+
 def map_attack_do(uid: int, target_id: int, comp=None):
     """V188: حملهٔ واقعی — ترکیب لشکر + مسافت + زمان پرواز/نبرد/بازگشت"""
     import json as _js
@@ -3678,8 +3780,56 @@ def garden_of(uid: int):
                     (datetime.fromisoformat(str(v["ready_at"])) <= now))
         growing = sum(1 for v in plots.values() if v and not v.get("sick"))
         sick = [v for v in plots.values() if v and v.get("sick")]
+        # V216: قابلِ کاشت + آفت‌زده‌هایِ انبار + آفت‌کش — باغِ مینی‌اپ عملیاتی شود
+        try:
+            from handlers.garden import prod as _gprod, PRODUCT_ORDER as _pord
+            from handlers.events import event_plant_mult as _epm
+        except Exception:
+            _gprod, _pord, _epm = None, None, None
+        plantable = []
+        if _gprod and _pord:
+            for pk in _pord:
+                try:
+                    pr = _gprod(pk)
+                except Exception:
+                    continue
+                have = 0
+                try:
+                    _sr = cur.execute(f"SELECT {pr['seed_col']} FROM garden WHERE user_id=?", (int(uid),)).fetchone()
+                    have = int(_sr[0] or 0) if _sr else 0
+                except Exception:
+                    pass
+                mp = pr.get("max_plots")
+                planted_n = 0
+                if mp:
+                    try:
+                        planted_n = int(cur.execute("SELECT COUNT(*) FROM garden_plots WHERE user_id=? AND product=?", (int(uid), pk)).fetchone()[0])
+                    except Exception:
+                        planted_n = 0
+                plantable.append({"product": pk, "name": pr.get("name") or pk, "icon": pr.get("icon") or "🌱",
+                                  "have": have, "hours": pr.get("hours") or 0,
+                                  "locked": bool(mp and planted_n >= mp)})
+        sick_list = []
+        try:
+            for (sid, sp, sr, sh) in cur.execute(
+                    "SELECT id, product, reason, harvested_at FROM garden_sick WHERE user_id=? AND sprayed=0 ORDER BY id DESC LIMIT 8",
+                    (int(uid),)).fetchall():
+                sick_list.append({"id": int(sid), "product": sp, "reason": sr or ""})
+        except Exception:
+            pass
+        pesticide = 0
+        pest_until = None
+        try:
+            _gr = cur.execute("SELECT pesticide, pesticide_until FROM garden WHERE user_id=?", (int(uid),)).fetchone()
+            if _gr:
+                pesticide = int(_gr[0] or 0)
+                pest_until = _gr[1]
+        except Exception:
+            pass
         return {"ok": True, "level": lvl, "plots": n_plots, "ready": ready, "growing": growing,
                 "sick": len(sick), "plot_list": plots, "seeds": seeds,
+                "plantable": plantable, "sick_list": sick_list,
+                "pesticide": pesticide, "pesticide_until": pest_until,
                 "products": [{"k": k, "name": v["name"], "icon": v["icon"], "hours": v["hours"]}
                              for k, v in _cfg.GARDEN_PRODUCTS.items()]}
     finally:
@@ -4390,6 +4540,18 @@ def _war_resolve_attack(cur, aid):
             "return_ends_at": ret_iso}
 
 
+def _map_target_xy(cur, tgt: int):
+    """V216: مختصاتِ قلعهٔ هدفِ حمله — اگر در فهرستِ ۶۰ قلعه نیست، لشکر کور می‌ماند!"""
+    try:
+        r = cur.execute("SELECT user_id FROM users WHERE user_id=?", (int(tgt),)).fetchone()
+        if not r:
+            return None, None
+        x, y = _phalo_pos(_map_rank(int(tgt)))
+        return x, y
+    except Exception:
+        return None, None
+
+
 def map_state_do(uid: int, attack_id=None):
     """V188: وضعیت زندهٔ حمله‌ها — پیش‌روی فازها + حل خودکار نبرد رسیده"""
     import json as _js
@@ -4413,25 +4575,26 @@ def map_state_do(uid: int, attack_id=None):
         out = []
         resolved = []
         for (aid, tgt, phase, te, be, re_, aj, pa, pd, status, rj, srt) in rows:
+            _txv, _tyv = _map_target_xy(cur, int(tgt))  # V216
             if (phase or "") == "returning" and status == "flying":
                 # V214: لشکرِ فراخوانی‌شده (V212) — دیگر به‌عنوانِ نبرد حل نمی‌شود و تلفاتِ خیالی نمی‌گیرد
                 re_d = _war_parse(re_)
                 if re_d and now >= re_d:
                     _war_restore_if_unresolved(cur, int(aid), aj)
                     cur.execute("UPDATE map_attacks SET status='done' WHERE id=?", (int(aid),))
-                    out.append({"id": int(aid), "phase": "done", "target": int(tgt), "recalled": True})
+                    out.append({"id": int(aid), "phase": "done", "target": int(tgt), "tx": _txv, "ty": _tyv, "recalled": True})
                 else:
-                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt),
+                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt), "tx": _txv, "ty": _tyv,
                                 "started_at": srt, "return_ends_at": re_, "recalled": True})
                 continue
             if status == "returning":
                 re_d = _war_parse(re_)
                 if re_d and now >= re_d:
                     cur.execute("UPDATE map_attacks SET status='done' WHERE id=?", (int(aid),))
-                    out.append({"id": int(aid), "phase": "done", "target": int(tgt),
+                    out.append({"id": int(aid), "phase": "done", "target": int(tgt), "tx": _txv, "ty": _tyv,
                                 "result": (json.loads(rj) if rj else None)})
                 else:
-                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt),
+                    out.append({"id": int(aid), "phase": "returning", "target": int(tgt), "tx": _txv, "ty": _tyv,
                                 "started_at": srt, "return_ends_at": re_})
                 continue
             be_d = _war_parse(be)
@@ -4441,10 +4604,10 @@ def map_state_do(uid: int, attack_id=None):
                 if r and r.get("state") == "battle_done":
                     resolved.append({"id": int(aid), "won": r["won"], "result": r["result"],
                                      "return_ends_at": r.get("return_ends_at")})
-                    out.append({"id": int(aid), "phase": "battle_done", "target": int(tgt),
+                    out.append({"id": int(aid), "phase": "battle_done", "target": int(tgt), "tx": _txv, "ty": _tyv,
                                 "started_at": srt, "return_ends_at": r.get("return_ends_at")})
                 else:
-                    out.append({"id": int(aid), "phase": "marching", "target": int(tgt),
+                    out.append({"id": int(aid), "phase": "marching", "target": int(tgt), "tx": _txv, "ty": _tyv,
                                 "started_at": srt, "battle_ends_at": be})
                 continue
             te_d = _war_parse(te)
@@ -4452,7 +4615,7 @@ def map_state_do(uid: int, attack_id=None):
             if ph != (phase or "marching"):
                 cur.execute("UPDATE map_attacks SET phase=? WHERE id=?", (ph, int(aid)))
                 con.commit()
-            out.append({"id": int(aid), "phase": ph, "target": int(tgt),
+            out.append({"id": int(aid), "phase": ph, "target": int(tgt), "tx": _txv, "ty": _tyv,
                         "started_at": srt, "travel_ends_at": te, "battle_ends_at": be,
                         "army": aj, "atk_power": pa, "def_power": pd})
         con.commit()
