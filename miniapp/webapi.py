@@ -3774,8 +3774,12 @@ def garden_of(uid: int):
                 rr = cur.execute("SELECT %s FROM users WHERE user_id=?" % sc, (int(uid),)).fetchone()
                 seeds[pkey] = int(rr[0] or 0) if rr else 0
         now = datetime.now(timezone.utc)
+        try:
+            from handlers.garden import _fromiso as _gfi
+        except Exception:
+            _gfi = None
         ready = sum(1 for v in plots.values() if v and v.get("ready_at") and
-                    (datetime.fromisoformat(str(v["ready_at"])) <= now))
+                    ((_gfi(str(v["ready_at"])) if _gfi else datetime.fromisoformat(str(v["ready_at"]))) <= now))
         growing = sum(1 for v in plots.values() if v and not v.get("sick"))
         sick = [v for v in plots.values() if v and v.get("sick")]
         # V216: قابلِ کاشت + آفت‌زده‌هایِ انبار + آفت‌کش — باغِ مینی‌اپ عملیاتی شود
