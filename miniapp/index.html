@@ -3512,25 +3512,71 @@ window.__gmClose = function() {
     if (!box) return;
     api('/api/garden', function(j) {
       if (!j || !j.ok) { box.innerHTML = '<div class="hint">🌿 باغ هنوز کاشته نشده — با /garden در ربات شروع کن!</div>'; return; }
-      var icons = {};
-      (j.products || []).forEach(function(x) { icons[x.k] = x.icon; });
-      var h = '<div class="cats">';
+      var PA = {};
+      (j.plantable || []).forEach(function(p) { PA[p.product] = p; });
+      var h = '<div class="hint">🧪 آفت‌کش: ' + fmt(j.pesticide || 0) + (j.pesticide_until ? ' · 🛡 محافظِ فعال' : '') +
+        ' · 🌱 کاشت / 🧺 برداشت / 🧪 سم‌پاشی همین‌جا!</div><div class="cats">';
       Object.keys(j.plot_list || {}).forEach(function(i) {
         var v = j.plot_list[i];
-        if (!v) { h += '<button class="cat">🕳 کرتِ ' + fmt(i) + ' — خالی</button>'; return; }
-        if (v.sick) { h += '<button class="cat">☣️ کرتِ ' + fmt(i) + ' — آفت‌زده!</button>'; return; }
+        if (!v) {
+          h += '<button class="cat" data-ga="choose" data-gp="' + i + '">🕳 کرتِ ' + fmt(i) + ' — کاشت 🌱</button>';
+          return;
+        }
         var ready = false;
         try { ready = v.ready_at && (new Date(v.ready_at).getTime() <= Date.now()); } catch (e) {}
-        h += '<button class="cat">' + (icons[v.product] || '🌱') + ' کرتِ ' + fmt(i) + (ready ? ' — ✅ آمادِ برداشت' : ' — ⏳ در حالِ رشد') + '</button>';
+        var pr = PA[v.product] || {};
+        if (ready) h += '<button class="cat" data-ga="harvest" data-gp="' + i + '" style="border-color:var(--green)">' + (pr.icon || '🌱') + ' کرتِ ' + fmt(i) + ' — برداشت 🧺' + (v.sick ? ' ☣️' : '') + '</button>';
+        else if (v.sick) h += '<button class="cat" style="opacity:.85">☣️ کرتِ ' + fmt(i) + ' — آفت‌زده (' + (pr.name || v.product) + ')</button>';
+        else {
+          var left = '';
+          try { var ms = new Date(v.ready_at).getTime() - Date.now(); if (ms > 0) left = ' — ⏳ ' + fmt(Math.ceil(ms / 3600000)) + 'س'; } catch (e) {}
+          h += '<button class="cat">' + (pr.icon || '🌱') + ' کرتِ ' + fmt(i) + ' — در حالِ رشد' + left + '</button>';
+        }
       });
       h += '</div>';
+      if (chooseSeed) {  // V216: انتخابِ تخم برایِ کرتِ خالی
+        var ch = '<div style="font-weight:800;color:var(--gold2);margin:8px 0 4px">🌱 کاشت در کرتِ ' + fmt(chooseSeed) + ' — تخم را بزن:</div><div class="cats">';
+        var anySeed = false;
+        (j.plantable || []).forEach(function(p) {
+          if (p.have <= 0) return;
+          anySeed = true;
+          if (p.locked) { ch += '<button class="cat" style="opacity:.5">' + p.icon + ' ' + p.name + ' — ⛔ سقفِ کرت</button>'; return; }
+          ch += '<button class="cat" data-ga="plant" data-gp="' + chooseSeed + '" data-pr="' + p.product + '" style="border-color:var(--green)">' + p.icon + ' ' + p.name + ' ×' + fmt(p.have) + ' — ' + fmt(p.hours) + 'ساعت</button>';
+        });
+        ch += '</div>';
+        if (!anySeed) ch += '<div class="hint">❌ هیچ تخمی نداری — از <b>فروشگاه ← فروشگاه باغ</b> در ربات بخر (دانهٔ انگور از نبردِ فانی سطحِ ۸+)</div>';
+        h += ch;
+      }
       var sd = [];
-      Object.keys(j.seeds || {}).forEach(function(k) { if (j.seeds[k] > 0) sd.push((icons[k] || '🌱') + ' تخم: ' + fmt(j.seeds[k])); });
-      if (sd.length) h += '<div class="hint">🌾 ' + sd.join(' · ') + '</div>';
-      h += '<div class="hint">✅ آماده: ' + fmt(j.ready) + ' · ⏳ در حالِ رشد: ' + fmt(j.growing) + ' · ☣️ آفت: ' + fmt(j.sick) + ' — کاشت/برداشت/سم‌پاشی از ربات: <b>/garden</b></div>';
+      Object.keys(j.seeds || {}).forEach(function(k) { if (j.seeds[k] > 0) sd.push('🌱 ' + fmt(j.seeds[k])); });
+      if (sd.length) h += '<div class="hint">🌾 تخم‌ها: ' + sd.join(' · ') + '</div>';
+      h += '<div class="hint">✅ آماده: ' + fmt(j.ready) + ' · ⏳ در حالِ رشد: ' + fmt(j.growing) + ' · ☣️ آفت: ' + fmt(j.sick) + '</div>';
+      if ((j.sick_list || []).length) {
+        h += '<div style="font-weight:800;color:var(--gold2);margin:8px 0 4px">☣️ آفت‌زده‌هایِ انبار — سم‌پاشیِ فوری با آفت‌کش:</div><div class="cats">';
+        j.sick_list.forEach(function(s) {
+          var pr = PA[s.product] || {};
+          h += '<button class="cat" data-ga="spray" data-sid="' + s.id + '" style="border-color:var(--gold)">🧪 ' + (pr.name || s.product) + ' — سم‌پاشی</button>';
+        });
+        h += '</div>';
+      }
+      h += '<div class="hint">🛒 تخم و آفت‌کش از «فروشگاه باغ» در ربات؛ فروشِ محصول‌ها هم از انبارِ باغِ ربات.</div>';
       box.innerHTML = h;
+      box.querySelectorAll('[data-ga]').forEach(function(bt) {
+        bt.onclick = function() {
+          var act = bt.getAttribute('data-ga'), gp = bt.getAttribute('data-gp');
+          if (act === 'choose') { chooseSeed = +gp; loadGarden(); return; }
+          var body = { act: act, plot: gp ? +gp : undefined, product: bt.getAttribute('data-pr'), sid: bt.getAttribute('data-sid') ? +bt.getAttribute('data-sid') : undefined };
+          api('/api/garden_act', function(jr) {
+            toast((jr && jr.msg) || (jr && jr.ok ? '✅' : '❌'));
+            if (jr && jr.ok) { chooseSeed = null; haptic('light'); }
+            loadGarden();
+          }, body, function() { toast('📡 اتصال قطع'); });
+        };
+      });
     });
   }
+  var chooseSeed = null;
+  window.loadBaghPage = function() { go('pg-bagh'); chooseSeed = null; loadGarden(); };  // V216
   function loadAdmin() {
     var isAd = (window.__MYID || 0) === 8221980557;
     if (!isAd) { toast('🗿 فقط فرعونِ اعظم'); return; }
@@ -3823,7 +3869,9 @@ window.__gmClose = function() {
       ctx.restore();
 
     (MAP3.att||[]).forEach(function(a){
-      var A=me, B=pts[a.target]; if(!A||!B) return;
+      var A=me, B=pts[a.target];
+      if(!B && a.tx!=null && a.ty!=null) B={x:a.tx, y:a.ty, uid:a.target};  // V216: هدفِ بیرونِ فهرستِ ۶۰تایی
+      if(!A||!B) return;
       var ph=_warPhaseOf(a);
       var A2={x:px(A.x),y:py(A.y),uid:A.uid}, B2={x:px(B.x),y:py(B.y),uid:B.uid};
       // V190 بهینه: اگر کل مسیر بیرون از دید است، اصلاً رسم نکن
@@ -4494,6 +4542,13 @@ function mapTap(cx, cy){
     requestAnimationFrame(f);
   })();
   setInterval(function(){ if($('pg-map').classList.contains('on') && MAPD) loadMap(); }, 30000);
+  // V216 (فرمان مالک): حرکتِ روانِ لشکر روی خطوطِ مسیر — هر ثانیه بازترسیم وقتی حمله‌ای در راه است
+  setInterval(function(){
+    try {
+      if ($('pg-map').classList.contains('on') && MAPD && MAP3.att && MAP3.att.length &&
+          MAP3.att.some(function(a){ return a.phase !== 'done'; }) && !document.hidden) drawMap();
+    } catch (e) {}
+  }, 1000);
 
   // ═══ تنظیمات V188 — رسانه + اعلان‌ها (سرور) ═══
   (function(){
@@ -5012,7 +5067,21 @@ function mapTap(cx, cy){
   window.loadAdmin = function(force){
     if(!ADMIN){ var _b0 = $('ad-box'); if(_b0) _b0.innerHTML = '<div class="hint">🔒 فقط فرعون اعظم!</div>'; return; }
     var b = $('ad-box'); if(b) b.innerHTML = '<div class="hint">📡 در حال شمارش سپاه…</div>';
+    // V216: اتورتریِ خودکار — هیچ‌وقت ابدیِ «شمارشِ سپاه» نمی‌مانیم
+    try {
+      var _pg = document.getElementById('pg-admin');
+      if (_pg && _pg.classList.contains('on')) {
+        clearTimeout(window.__adRetryT);
+        window.__adRetryT = setTimeout(function run() {
+          if (document.getElementById('pg-admin').classList.contains('on') &&
+              window.__adRetryN < 6 && $('ad-box') && String($('ad-box').textContent || '').indexOf('شمارش') >= 0) {
+            window.__adRetryN = (window.__adRetryN || 0) + 1; loadAdmin(true);
+          }
+        }, 3500);
+      }
+    } catch (e) {}
     api('/api/admin', function(j){
+      window.__adRetryN = 0;
       if(!j.ok || !j.admin){ if(b) b.innerHTML = '<div class="hint">🔒 دسترسی نداری</div>'; return; }
       var a = j.admin;
       var L = {users:'👥 فرعون‌ها', active:'🔥 فعالِ امروز', jailed:'⛓️ زندانی', blocked:'🚫 مسدود',
