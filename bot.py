@@ -220,7 +220,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V216"  # V216 = ۴ گزارشِ مالک: خطایِ «شعرها» (POEM_PAGE بدونِ ایمپورت در روتر)، پنلِ ادمین (اتورتریِ خودکار + ضدکش)، حرکتِ لشکر (مختصاتِ هدفِ بیرونِ فهرستِ ۶۰تایی + بازترسیمِ روانِ هر ثانیه — همان خطوطِ قبلی)، باغِ مینی‌اپ عملیاتی (کاشت/برداشت/سم‌پاشی از مینی‌اپ، عینِ منطقِ ربات) — پایه: V215 رفعِ همهٔ گزارش‌هایِ مالک: رنگِ دکمه‌ها، خطایِ «شعرها»، تالارِ شعرِ مینی‌اپ (تابعِ گلوبال)، لیدربورد (loadLb گم‌شده)، شمارشِ سپاه (errcb)، بازی‌ها (مسیرِ نسبی)، باغِ مستقلِ کنارِ ساختمان، عوارضِ دلخواهِ پل، ساختمانِ فرزندان عینِ بازی + خزانه و دارایی (فعال‌سازیِ 2K×4)، ممنوعِ لینکِ شعر، ادمینِ کلِ شعرها (حذف)، انرژی در پنلِ موجودیت + زوالِ فقط ۸-۲۱ — پایه: V214 تالارِ شعرِ نیل (بات+مینی‌اپ با رنگِ کلمه‌ها و جوایزِ ماهانه) + انرژیِ ۱۰۰۰٪ موجودیت‌ها + جوایزِ تازهٔ شکار + پنلِ فرزندان (ساختمانِ خودکار/واریزِ کدی/بیماری/ژنِ برتر/مرگ) + ازدواجِ اتمی + ژن‌هایِ زخمی و ترمیمِ ۱K + نقشهٔ لشکرِ دوباره‌متحرک — پایه: V213  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
+BOT_VERSION = "V217"  # V217 = ریشهٔ «باتِ خاموش» کشته شد: واچ‌داگِ درونِ بات — اگر تلگرام ۳ دقیقه هیچ آپدیتی به وبهوک نفرستد، خودش به Polling می‌رود (هیچ وابستگی به تونل) + supervisor با --force و آگاهیِ حالت + دیپلویِ نقشه: مسیرِ لشکر world-space شد (خط در هر زومی همان شکل — حرکتِ لشکر روی خودِ خط)، زوم تا ۹۰۰٪، بومِ ۱۵۰۰×۱۲۰۰، قلعه‌ها با پراکندگیِ ۱٫۴× بازتر — پایه: V216 ۴ گزارشِ مالک: خطایِ «شعرها» (POEM_PAGE بدونِ ایمپورت در روتر)، پنلِ ادمین (اتورتریِ خودکار + ضدکش)، حرکتِ لشکر (مختصاتِ هدفِ بیرونِ فهرستِ ۶۰تایی + بازترسیمِ روانِ هر ثانیه — همان خطوطِ قبلی)، باغِ مینی‌اپ عملیاتی (کاشت/برداشت/سم‌پاشی از مینی‌اپ، عینِ منطقِ ربات) — پایه: V215 رفعِ همهٔ گزارش‌هایِ مالک: رنگِ دکمه‌ها، خطایِ «شعرها»، تالارِ شعرِ مینی‌اپ (تابعِ گلوبال)، لیدربورد (loadLb گم‌شده)، شمارشِ سپاه (errcb)، بازی‌ها (مسیرِ نسبی)، باغِ مستقلِ کنارِ ساختمان، عوارضِ دلخواهِ پل، ساختمانِ فرزندان عینِ بازی + خزانه و دارایی (فعال‌سازیِ 2K×4)، ممنوعِ لینکِ شعر، ادمینِ کلِ شعرها (حذف)، انرژی در پنلِ موجودیت + زوالِ فقط ۸-۲۱ — پایه: V214 تالارِ شعرِ نیل (بات+مینی‌اپ با رنگِ کلمه‌ها و جوایزِ ماهانه) + انرژیِ ۱۰۰۰٪ موجودیت‌ها + جوایزِ تازهٔ شکار + پنلِ فرزندان (ساختمانِ خودکار/واریزِ کدی/بیماری/ژنِ برتر/مرگ) + ازدواجِ اتمی + ژن‌هایِ زخمی و ترمیمِ ۱K + نقشهٔ لشکرِ دوباره‌متحرک — پایه: V213  # V207 = کارتِ مینیمال + هوش مصنوعیِ مینی‌اپ + ژنتیکِ ۱۰۰٪ + تم‌های ۸گانه + نقشهٔ فینگرفلور — پایه: V206 = ضدِ کشِ نامیزبانِ DNS (NXDOMAIN) روی سبدومینِ تازهٔ تونل: تأخیرِ اولیهٔ ۳۰ ثانیه قبلِ اولین setWebhook + چرخشِ خودکارِ تونل بعد از ۳ شکستِ پیاپیِ ensure (سبدومینِ تازه = کشِ تمیز) — پایهٔ V194.2 (retry ۱۵×۱۰s، exit-0، continue-on-error، supervisorِ خودترمیم) — پایهٔ V194.1 (مهاجرتِ Webhook/FastAPI/uvicorn، توکن از Secret، snapshot رمزشدهٔ دیتابیس) — پایهٔ V193 (شکارچی/مسافر/جوایزِ روزانهٔ موجودیت‌ها/ضدِ اسپمِ فرشته‌ها)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -3230,6 +3230,11 @@ async def _lifespan(_fastapi_app):
             await asyncio.sleep(restart_delay)
     logger.info(f"🚀 Webhook mode ready — {BOT_VERSION}")
     try:
+        if _WD_TASK["t"] is None or _WD_TASK["t"].done():
+            _WD_TASK["t"] = asyncio.create_task(_poll_watchdog())  # V217
+    except Exception as _e:
+        logger.error(f"watchdog start: {_e}")
+    try:
         yield
     finally:
         try:
@@ -3289,6 +3294,7 @@ async def _health():
 async def telegram_webhook(request: Request):
     """دریافت آپدیت‌های تلگرام — تحویل به Application.process_update
     (concurrent_updates=1024 فعال است؛ dispatch سریع، بدونِ صفِ سنگین)"""
+    _LAST_UPD["ts"] = time.time()  # V217: هر تماسِ تلگرام یعنی وبهوک زنده است
     ptb_app = _PTB_APP
     if ptb_app is None:
         return JSONResponse({"ok": False, "error": "bot starting"}, status_code=503)
@@ -3318,6 +3324,32 @@ async def telegram_webhook(request: Request):
 # قبول کرد، برگشتِ خودکار به webhook انجام می‌شود. مینی‌اپ سالم می‌ماند (DNS کاربر).
 # ════════════════════════════════════════════════════════════════════
 _RUN_MODE = {"mode": "webhook", "polling_task": None}
+_LAST_UPD = {"ts": time.time()}  # V217: زمانِ آخرین تماسِ تلگرام با وبهوک
+_WD_TASK = {"t": None}
+
+
+async def _poll_watchdog():
+    """V217 (فرمان مالک): «باتِ هرگز-خاموش-نمی‌ماند» — اگر تلگرام ۳ دقیقه هیچ
+    آپدیتی به وبهوک نفرستاد (وبهوکِ گم‌شده / تونلِ خفته / backoff تلگرام)، خودِ بات
+    سوییچ می‌کند به Polling که به هیچ تونلی نیاز ندارد. دیگر هرگز خاموش نمی‌ماند."""
+    await asyncio.sleep(150)
+    while True:
+        try:
+            if _RUN_MODE["mode"] == "webhook" and _PTB_APP is not None:
+                idle = time.time() - _LAST_UPD["ts"]
+                if idle > 180:
+                    logger.warning(f"🛟 V217: {int(idle)}s هیچ آپدیتی از وبهوک نرسید — سوییچِ خودکار به Polling")
+                    print("🛟 هیچ آپدیتی از وبهوک نرسید — Pollingِ خودکار فعال شد؛ بات زنده است!", flush=True)
+                    try:
+                        await _PTB_APP.bot.delete_webhook(drop_pending_updates=False)
+                    except Exception:
+                        pass
+                    await _PTB_APP.updater.start_polling(drop_pending_updates=True)
+                    _RUN_MODE["mode"] = "polling"
+                    _LAST_UPD["ts"] = time.time()
+        except Exception as _e:
+            logger.error(f"🛟 watchdog خطا: {_e}")
+        await asyncio.sleep(60)
 
 
 def _internal_ok(request: Request) -> bool:
@@ -3368,6 +3400,7 @@ async def _internal_set_mode(request: Request):
                 kw["secret_token"] = _sec
             d = await ptb_app.bot.set_webhook(**kw)
             _RUN_MODE["mode"] = "webhook" if d else _RUN_MODE["mode"]
+            _LAST_UPD["ts"] = time.time()  # V217
             logger.info(f"✅ برگشت به Webhook: {_url}/webhook → {d}")
             print(f"✅ برگشت به حالتِ Webhook: {d}")
         else:
