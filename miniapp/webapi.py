@@ -2381,7 +2381,7 @@ def _phalo_pos(i: int):
     فاصلهٔ همسایه‌ها ~۹ تا ۱۳ متر است یعنی «حداقل ۵ متر» تضمینی و هیچ دو قلعه‌ای تو‌در‌تو نمی‌شوند"""
     import math as _m
     GA = 2.39996322972865332  # زاویهٔ طلایی
-    r = 42.0 + 26.0 * _m.sqrt(max(0, int(i)))  # V207b: گامِ بزرگ — پراکنده و نفس‌دار
+    r = 58.0 + 36.0 * _m.sqrt(max(0, int(i)))  # V217: پراکندگیِ بیشتر — خانه‌ها بازتر (فرمان مالک)
     a = int(i) * GA
     return (round(r * _m.cos(a), 1), round(r * _m.sin(a), 1))
 
@@ -3000,7 +3000,7 @@ def map_of(uid: int):
         except Exception:
             pass
         import math as _m2
-        _half = int(42.0 + 26.0 * _m2.sqrt(max(60, _tot)) + 150)
+        _half = int(58.0 + 36.0 * _m2.sqrt(max(60, _tot)) + 190)
         return {"ok": True, "map": {"size": [_half, _half], "castles": castles,
                                     "my_army": my, "my_power": _war_army_power(my),
                                     "attacks": mine, "incoming": incoming}}
