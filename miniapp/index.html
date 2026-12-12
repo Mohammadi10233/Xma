@@ -3919,6 +3919,8 @@ window.__gmClose = function() {
         var ret=ph.phase==='returning';
         var pr=ph.prog, tt=ret?1-pr:pr;
         var P=_pAtS(spts,tt);   // V217: لشکر دقیقاً روی همان خطِ رندرشده حرکت می‌کند
+        var Pw=_pAtS(spts, Math.max(0, Math.min(1, tt + 0.007*Math.sin(Date.now()/500))));  // V217: گامِ مشهودِ مارش
+        var ms=1+0.09*Math.sin(Date.now()/300);  // تپِ نشانگر
         _drawCurveS(ctx,spts, ret?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
         // ✨ جادهٔ نورِ پیموده‌شده — همان سبکِ قبلی
         try{
@@ -3933,10 +3935,10 @@ window.__gmClose = function() {
           ctx.stroke(); ctx.restore();
           MAP3._ap = MAP3._ap || {}; MAP3._ap[a.id] = {x:P.x, y:P.y, a:a};
         }catch(e){}
-        ctx.save(); ctx.translate(P.x,P.y);
+        ctx.save(); ctx.translate(Pw.x,Pw.y);
         ctx.shadowColor=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.shadowBlur=16;
         ctx.fillStyle='rgba(20,12,40,.88)';
-        ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.fill();
+        ctx.beginPath(); ctx.arc(0,0,16*ms,0,7); ctx.fill();
         ctx.strokeStyle=ph.phase==='returning'?'#7adc96':'#ffd97a'; ctx.lineWidth=2.5; ctx.stroke();
         ctx.shadowBlur=0; ctx.font='14px sans-serif'; ctx.textAlign='center';
         ctx.fillText(ph.phase==='returning'?'🏳️':'⚔️',0,5);
@@ -4011,7 +4013,7 @@ window.__gmClose = function() {
 
     var hud=$('mapHud');
     if(hud && me) hud.innerHTML='👑 <b>'+esc(me.name)+'</b> · 🪖 '+fmtShort(MAPD.my_power||0)+' ⚡ · 🔍 '+Math.round(MAP3.zoom*100)+'٪';
-    try{ window.__DBG={zoom:MAP3.zoom, ap:MAP3._ap||{}}; }catch(e){}  // V217: هوکِ تستِ خودکار
+    try{ window.__DBG={zoom:MAP3.zoom, ap:MAP3._ap||{}}; window.__zoomTest=function(z){ MAP3.zoom=Math.max(.35,Math.min(9,z)); clampView(); drawMap(); }; }catch(e){}  // V217: هوکِ تستِ خودکار
   }
 
   function fmtShort(n){ n=+n||0; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return ''+n; }
