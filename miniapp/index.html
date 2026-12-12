@@ -828,12 +828,12 @@ body{padding-top:26px}
   <section class="page" id="pg-map">
       <div class="ct" style="color:var(--gold2);font-weight:700">🗺️ نقشهٔ مصر — قصرهای فراعنه، مارسِ زنده و جنگ سینمایی</div>
       <div class="mapwrap" id="mapWrap">
-        <canvas id="mapCv" width="1200" height="960"></canvas>
+        <canvas id="mapCv" width="1500" height="1200"></canvas>  <!-- V217: نقشهٔ بزرگ‌تر -->
         <div class="zoombar"><button id="mzIn">＋</button><button id="mzOut">−</button><button id="mzReset">⟲</button><button id="mzHome" title="قصر من">🏠</button></div>
         <div class="maphud" id="mapHud">🏛 در حال نقشه‌خوانی…</div>
       </div>
       <div id="mapBridge" style="margin:10px auto 0;max-width:780px"><div class="hint">🌉 در حال خواندنِ وضعیتِ پلِ نیل…</div></div>
-      <div class="hint" id="mapInfo">📍 روی قصرِ حریف بزن → سه صفحهٔ اطلاعات → تأیید → لشکر با هولوگرام روی مسیرِ منحنیِ فرعونی حرکت می‌کند! 🤏 پینچ/چرخ برای زوم قوی (تا 4٫5×) · ✋ بکش برای گشتن · 🏠 همیشه برمی‌گردد به قصرِ خودت 😌</div>
+      <div class="hint" id="mapInfo">📍 روی قصرِ حریف بزن → سه صفحهٔ اطلاعات → تأیید → لشکر با هولوگرام روی مسیرِ منحنیِ فرعونی حرکت می‌کند! 🤏 پینچ/چرخ برای زوم قوی (تا ۹۰۰٪) · ✋ بکش برای گشتن · 🏠 همیشه برمی‌گردد به قصرِ خودت 😌</div>
       <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
   </section>
   <div id="mapPrep"><div class="mp"><div id="mpBody"></div><div id="mpBtns" style="display:flex;gap:8px;margin-top:10px"></div></div></div>
@@ -3704,47 +3704,45 @@ window.__gmClose = function() {
   // V209 (فرمان مالک): مسیرِ واقعی — خط راست/کجِ چندقطعه‌ای که از کنارِ قلعه‌ها می‌گذرد
   // و همیشه از 🌉 پلِ نیل عبور می‌کند؛ مثل جاده‌های دنیای واقعی در هر نقطه می‌تواند بپیچد.
   // V211: بیرونِ راندنِ هر نقطه از دایرهٔ قلعه‌ها — خط‌ها و رود از داخلِ قلعه رد نمی‌شوند
-  function __avoidPt(x, y, pad) {
+  function __avoidPt(x, y, pad) {  // V217: مختصاتِ جهان — شکلِ مسیر دیگر با زوم عوض نمی‌شود
     try {
-      var cs = (MAPD && MAPD.castles) || [], z = MAP3.zoom || 1, ox = MAP3.ox || 0, oy = MAP3.oy || 0;
+      var cs = (MAPD && MAPD.castles) || [];
       for (var pass = 0; pass < 2; pass++) {
         for (var i = 0; i < cs.length; i++) {
-          var cx = cs[i].x * z + ox, cy = cs[i].y * z + oy;
+          var cx = cs[i].x, cy = cs[i].y;
           var dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy);
-          var rr = 34 + (pad || 0);
+          var rr = 44 + (pad || 0);
           if (d < rr) { if (d < 0.01) { dx = 1; dy = 0; d = 1; } x = cx + dx / d * rr; y = cy + dy / d * rr; }
         }
       }
     } catch (e) {}
     return { x: x, y: y };
   }
-  function _routePtsW(a, b) {
+  function _routePtsW(a, b) {  // V217: ورودی/خروجیِ مختصاتِ جهان — خط در همهٔ زوم‌ها همان است
     var cs = (MAPD && MAPD.castles) || [];
-    var z = MAP3.zoom || 1, ox = MAP3.ox || 0, oy = MAP3.oy || 0;
-    var css = cs.map(function (cc) { return { x: cc.x * z + ox, y: cc.y * z + oy }; });
     var pts = [{ x: a.x, y: a.y }];
     var way = [];
-    if (window.__BRIDGE) way.push({ x: window.__BRIDGE.sx, y: window.__BRIDGE.sy });
+    if (window.__BRIDGE_W) way.push({ x: window.__BRIDGE_W.sx, y: window.__BRIDGE_W.sy });
     way.push({ x: b.x, y: b.y });
     var prev = pts[0];
     for (var w = 0; w < way.length; w++) {
       var tgt = way[w];
       for (var k = 0; k < 4; k++) {
         var blocker = null, bd = 0, bx = 0, by = 0;
-        for (var i = 0; i < css.length; i++) {
-          var cc = css[i];
+        for (var i = 0; i < cs.length; i++) {
+          var cc = cs[i];
           var dx = tgt.x - prev.x, dy = tgt.y - prev.y, L2 = dx * dx + dy * dy || 1;
           var t = ((cc.x - prev.x) * dx + (cc.y - prev.y) * dy) / L2;
           if (t <= 0.03 || t >= 0.97) continue;
           var cxp = prev.x + dx * t, cyp = prev.y + dy * t;
           var dd = Math.hypot(cc.x - cxp, cc.y - cyp);
-          if (dd < 62 && (!blocker || dd < bd)) { blocker = cc; bd = dd; bx = cxp; by = cyp; }
+          if (dd < 58 && (!blocker || dd < bd)) { blocker = cc; bd = dd; bx = cxp; by = cyp; }
         }
         if (!blocker) break;
         var dx2 = tgt.x - prev.x, dy2 = tgt.y - prev.y, L = Math.hypot(dx2, dy2) || 1;
         var ddx = blocker.x - bx, ddy = blocker.y - by, dd2 = Math.hypot(ddx, ddy) || 1;
         var sgn = ((ddx * dy2 - ddy * dx2) >= 0) ? 1 : -1;
-        var off = (62 - bd) + 36;
+        var off = (58 - bd) + 26;
         var wpt = { x: bx + (-dy2 / L) * sgn * off, y: by + (dx2 / L) * sgn * off };
         pts.push(wpt); prev = wpt;
       }
@@ -3756,7 +3754,7 @@ window.__gmClose = function() {
       var p0 = pts[s], p1 = pts[s + 1];
       if (!p1) { out.push(__avoidPt(p0.x, p0.y, 0)); continue; }
       var seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-      var steps = Math.max(1, Math.ceil(seg / 9));
+      var steps = Math.max(1, Math.ceil(seg / 7));
       for (var q = 0; q < steps; q++) {
         var fx = p0.x + (p1.x - p0.x) * q / steps, fy = p0.y + (p1.y - p0.y) * q / steps;
         out.push(__avoidPt(fx, fy, 0));
@@ -3764,7 +3762,7 @@ window.__gmClose = function() {
     }
     return out;
   }
-  function _curveP(a, b, t) {
+  function _curveP(a, b, t) {  // V217: جهان → جهان
     var pts = _routePtsW(a, b);
     var L = 0, segs = [];
     for (var i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y); segs.push(d); L += d; }
@@ -3778,8 +3776,34 @@ window.__gmClose = function() {
     }
     return pts[pts.length - 1];
   }
-  function _drawCurve(ctx, a, b, style) {
-    var pts = _routePtsW(a, b);
+  function _resampleS(pts, maxseg) {  // V217: نرم‌سازیِ صفحه‌ای — خطِ صاف در هر زومی
+    var out = [];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[i], p1 = pts[i + 1];
+      out.push(p0);
+      var seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      var steps = Math.floor(seg / maxseg);
+      for (var q = 1; q <= steps; q++)
+        out.push({ x: p0.x + (p1.x - p0.x) * q / (steps + 1), y: p0.y + (p1.y - p0.y) * q / (steps + 1) });
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  function _pAtS(pts, t) {  // V217: نقطهٔ رویِ مسیرِ صفحه‌ای با کسریِ t
+    var L = 0, segs = [];
+    for (var i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y); segs.push(d); L += d; }
+    var want = L * t, acc = 0;
+    for (var i2 = 1; i2 < pts.length; i2++) {
+      if (acc + segs[i2-1] >= want) {
+        var f = (want - acc) / (segs[i2-1] || 1);
+        return { x: pts[i2-1].x + (pts[i2].x - pts[i2-1].x) * f, y: pts[i2-1].y + (pts[i2].y - pts[i2-1].y) * f };
+      }
+      acc += segs[i2-1];
+    }
+    return pts[pts.length - 1];
+  }
+  function _drawCurveS(ctx, pts, style) {  // V217
+    if (!pts || pts.length < 2) return;
     ctx.strokeStyle = style; ctx.lineWidth = 3.5; ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -3831,6 +3855,7 @@ window.__gmClose = function() {
       var _sx=0, _sy=0, _ymin=1e9, _ymax=-1e9;
       MAPD.castles.forEach(function(cc){ _sx+=cc.x; _sy+=cc.y; _ymin=Math.min(_ymin,cc.y); _ymax=Math.max(_ymax,cc.y); });
       var bx=_sx/MAPD.castles.length, by=_sy/MAPD.castles.length;
+      window.__BRIDGE_W={sx:bx, sy:by};  // V217: پل در مختصاتِ جهان برایِ مسیرِ مقیاس‌پایدر
       var top=py(_ymin-130), bot=py(_ymax+130), bxp=px(bx), byp=py(by);
       // V211: بسترِ رود از میانِ قلعه‌ها رد نمی‌شود — نمونه‌برداری + انحراف
       var _rp = [];
@@ -3873,34 +3898,38 @@ window.__gmClose = function() {
       if(!B && a.tx!=null && a.ty!=null) B={x:a.tx, y:a.ty, uid:a.target};  // V216: هدفِ بیرونِ فهرستِ ۶۰تایی
       if(!A||!B) return;
       var ph=_warPhaseOf(a);
-      var A2={x:px(A.x),y:py(A.y),uid:A.uid}, B2={x:px(B.x),y:py(B.y),uid:B.uid};
-      // V190 بهینه: اگر کل مسیر بیرون از دید است، اصلاً رسم نکن
-      if((A2.x<-160&&B2.x<-160)||(A2.x>W+160&&B2.x>W+160)||
-         (A2.y<-160&&B2.y<-160)||(A2.y>H+160&&B2.y>H+160)) return;
+      // V217 (فرمان مالک): مسیر در مختصاتِ جهان — در هر زومی همان خط؛ فقط تبدیلِ صفحه در لحظهٔ رسم
+      var wpts=_routePtsW({x:A.x,y:A.y},{x:B.x,y:B.y});
+      var spts=wpts.map(function(p){ return {x:px(p.x), y:py(p.y)}; });
+      spts=_resampleS(spts, 14);
+      var B2s=spts[spts.length-1], A2s=spts[0];
+      if((A2s.x<-160&&B2s.x<-160)||(A2s.x>W+160&&B2s.x>W+160)||
+         (A2s.y<-160&&B2s.y<-160)||(A2s.y>H+160&&B2s.y>H+160)) return;
       ctx.save();
       if(ph.phase==='battle'){
         var pulse=1+0.12*Math.sin(Date.now()/140);
-        _drawCurve(ctx,A2,B2,'rgba(255,80,60,.95)');
+        _drawCurveS(ctx,spts,'rgba(255,80,60,.95)');
         ctx.shadowColor='#ff5040'; ctx.shadowBlur=20*pulse;
-        ctx.fillStyle='#ff6b50'; ctx.beginPath(); ctx.arc(B2.x,B2.y,17*pulse,0,7); ctx.fill();
+        ctx.fillStyle='#ff6b50'; ctx.beginPath(); ctx.arc(B2s.x,B2s.y,17*pulse,0,7); ctx.fill();
         ctx.shadowBlur=0; ctx.font='bold 20px sans-serif'; ctx.textAlign='center';
-        ctx.fillText('⚔️💥',B2.x,B2.y+6);
+        ctx.fillText('⚔️💥',B2s.x,B2s.y+6);
         ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif';
-        ctx.fillText('جنگ! '+fmtDur(ph.left),B2.x,B2.y-30);
+        ctx.fillText('جنگ! '+fmtDur(ph.left),B2s.x,B2s.y-30);
       } else {
         var ret=ph.phase==='returning';
         var pr=ph.prog, tt=ret?1-pr:pr;
-        var P=_curveP(A2,B2,tt);   // V214: موقعیت قبل از جاده — باگِ P تعریف‌نشده مُرد
-        _drawCurve(ctx,A2,B2, ret?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
-        // ✨ V212: جادهٔ نورِ پیموده‌شده + ذخیرهٔ موقعیت برای تپ (V214: بعد از P)
-        try{ var _pts=_routePtsW(A2,B2); var _L=0,_ls=[];
-          for(var _i=1;_i<_pts.length;_i++){ var _d=Math.hypot(_pts[_i].x-_pts[_i-1].x,_pts[_i].y-_pts[_i-1].y); _ls.push(_d); _L+=_d; }
-          var _want=_L*(ret?1-pr:pr), _acc=0, _stop=_pts.length-1;
-          for(var _i2=1;_i2<_pts.length;_i2++){ if(_acc+_ls[_i2-1]>=_want){ _stop=_i2; break; } _acc+=_ls[_i2-1]; }
+        var P=_pAtS(spts,tt);   // V217: لشکر دقیقاً روی همان خطِ رندرشده حرکت می‌کند
+        _drawCurveS(ctx,spts, ret?'rgba(120,220,150,.9)':'rgba(255,215,122,.95)');
+        // ✨ جادهٔ نورِ پیموده‌شده — همان سبکِ قبلی
+        try{
+          var _L=0,_ls=[];
+          for(var _i=1;_i<spts.length;_i++){ var _d=Math.hypot(spts[_i].x-spts[_i-1].x,spts[_i].y-spts[_i-1].y); _ls.push(_d); _L+=_d; }
+          var _want=_L*(ret?1-pr:pr), _acc=0, _stop=spts.length-1;
+          for(var _i2=1;_i2<spts.length;_i2++){ if(_acc+_ls[_i2-1]>=_want){ _stop=_i2; break; } _acc+=_ls[_i2-1]; }
           ctx.save(); ctx.strokeStyle=ret?'rgba(120,220,150,.22)':'rgba(255,215,122,.20)';
           ctx.lineWidth=8; ctx.lineCap='round';
-          ctx.beginPath(); ctx.moveTo(_pts[0].x,_pts[0].y);
-          for(var _i3=1;_i3<=Math.min(_stop,_pts.length-1);_i3++) ctx.lineTo(_pts[_i3].x,_pts[_i3].y);
+          ctx.beginPath(); ctx.moveTo(spts[0].x,spts[0].y);
+          for(var _i3=1;_i3<=Math.min(_stop,spts.length-1);_i3++) ctx.lineTo(spts[_i3].x,spts[_i3].y);
           ctx.stroke(); ctx.restore();
           MAP3._ap = MAP3._ap || {}; MAP3._ap[a.id] = {x:P.x, y:P.y, a:a};
         }catch(e){}
@@ -3965,15 +3994,17 @@ window.__gmClose = function() {
       var el=Date.now()-window.__BANIM.t0;
       if (el<2600 && me) {
         var pr=el/2600;
-        var A={x:px(me.x), y:py(me.y), uid:me.uid};
-        var B={x:window.__BRIDGE.sx, y:window.__BRIDGE.sy, uid:99001};
-        var pos=_curveP(A, B, pr);
+        if (!window.__BRIDGE_W) return;
+        var A={x:me.x, y:me.y, uid:me.uid};
+        var B={x:window.__BRIDGE_W.sx, y:window.__BRIDGE_W.sy, uid:99001};
+        var posw=_curveP(A, B, pr);   // V217: جهان → صفحه
+        var pos={x:px(posw.x), y:py(posw.y)};
         ctx.save();
         ctx.strokeStyle='rgba(255,215,122,.5)'; ctx.lineWidth=3;
         ctx.beginPath(); ctx.arc(pos.x,pos.y,10,0,7); ctx.stroke();
         ctx.font='18px sans-serif'; ctx.textAlign='center';
         ctx.fillText('🛡️', pos.x, pos.y+6);
-        if (pr>0.92) ctx.fillText('💥', window.__BRIDGE.sx, window.__BRIDGE.sy-20);
+        if (pr>0.92) ctx.fillText('💥', px(B.x), py(B.y)-20);
         ctx.restore();
       } else if (el>=2600) { window.__BANIM=null; loadBridge(); }
     }
@@ -3994,7 +4025,7 @@ window.__gmClose = function() {
   function mapZoom(f, cx, cy){  // V207: زومِ روانِ فیلمی + بازهٔ ۳۵٪ تا ۶۰۰٪
     var cv=$('mapCv');
     if(cx===undefined){ cx=cv.width/2; cy=cv.height/2; }
-    var zt=Math.min(6, Math.max(.35, MAP3.zoom*f));
+    var zt=Math.min(9, Math.max(.35, MAP3.zoom*f));  // V217: تا ۹۰۰٪
     cancelAnimationFrame(MAP3.zanim);
     var z0=MAP3.zoom, ox0=MAP3.ox, oy0=MAP3.oy, t0=performance.now();
     (function anim(ts){
@@ -4046,7 +4077,7 @@ window.__gmClose = function() {
         var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
         var sc=cv.getBoundingClientRect();
         var cx=(pinch0.mx-sc.left)*(cv.width/sc.width), cy=(pinch0.my-sc.top)*(cv.height/sc.height);
-        var z2=Math.min(4.5,Math.max(.5,pinch0.z*(d/pinch0.d)));
+        var z2=Math.min(9,Math.max(.5,pinch0.z*(d/pinch0.d)));  // V217: تا ۹۰۰٪
         MAP3.ox=cx-(cx-MAP3.ox)*(z2/MAP3.zoom); MAP3.oy=cy-(cy-MAP3.oy)*(z2/MAP3.zoom);
         MAP3.zoom=z2; clampView(); drawMap(); }
       else if(e.touches.length===1 && MAP3.drag){ var cv3=$('mapCv'); var sc3=cv3.getBoundingClientRect();
