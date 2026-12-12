@@ -404,7 +404,8 @@ async def poem_rate_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, pid: int,
     db = await get_db()
     try:
         await ensure_poem_tables(db)
-        row = await db.execute("SELECT uid FROM poems WHERE id=?", (pid,)).fetchone()
+        _cur = await db.execute("SELECT uid FROM poems WHERE id=?", (pid,))
+        row = await _cur.fetchone()  # V217fix: ExecProxy فاقدِ fetchone است (ریشهٔ «امتیازِ اشعار خرابه»)
         if not row:
             await db.commit()
             await q.answer("شعر پیدا نشد!", show_alert=True)
@@ -517,7 +518,8 @@ async def poem_monthly_job(context: ContextTypes.DEFAULT_TYPE):
     db = await get_db()
     try:
         await ensure_poem_tables(db)
-        done = await db.execute("SELECT COUNT(*) FROM poem_winners WHERE month=? AND paid=1", (prev,)).fetchone()
+        _cur2 = await db.execute("SELECT COUNT(*) FROM poem_winners WHERE month=? AND paid=1", (prev,))
+        done = await _cur2.fetchone()  # V217fix: همان الگویِ خراب
         if done and done[0]:
             await db.commit()
             await db.close()
