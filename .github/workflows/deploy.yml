@@ -7,8 +7,9 @@ name: Pharaoh Bot Runtime
 
 on:
   schedule:
-    # هر ۵ ساعت یک‌بار (ساعتِ UTC)
-    - cron: "*/30 * * * *"
+    # V217fix (فرمان مالک): واقعاً هر ۵ ساعت — قبلاً */30 یعنی هر ۳۰ دقیقه بود و
+    # با cancel-in-progress باتِ زنده را نیم‌ساعتی یک‌بار می‌کشت (ریشهٔ «باتِ خاموش»)!
+    - cron: "0 */5 * * *"
   workflow_dispatch: {}   # اجرای دستی از تبِ Actions (برای اولین راه‌اندازی)
 
 permissions:
@@ -19,7 +20,7 @@ permissions:
 # → خاموشی از ساعت‌ها به ~۳ دقیقه (فقط زمانِ بوت) — هر ۳۰ دقیقه شِدول، نهایتاً یک صف
 concurrency:
   group: pharaoh-bot
-  cancel-in-progress: true  # V217: دیپلویِ تازه، اجرایِ قبلی را تمیز کنسل می‌کند
+  cancel-in-progress: false  # V217fix: اجرایِ جدید «صف» می‌شود؛ هرگز باتِ زنده را نمی‌کشد (ریشهٔ خاموشی‌ها همین بود)
 
 jobs:
   run-bot:
