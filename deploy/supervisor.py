@@ -237,35 +237,51 @@ def main():
         # ---------- ۳) وبهوکِ خودترمیم (--ensure) + فال‌بکِ Polling ----------
         if tunnel_url and time.time() - last_ensure >= ENSURE_EVERY:
             last_ensure = time.time()
-            r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                tunnel_url, "--ensure"], capture_output=True, text=True,
-                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0",
-                                    "WEBHOOK_RETRY_MAX": "1"})
-            out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
-            if "ناموفق ماند" in out:
-                total_fails += 1
-                print(f"🔁 [{mins:5.1f}m] ensure شکست #{total_fails}: {out[:180]}", flush=True)
-                if total_fails == ROTATE_AFTER:
-                    restart_tunnel("کشِ نامیزبانِ DNS روی این سبدومین")
-                elif total_fails >= ROTATE_AFTER * 2 and not polling_on:
-                    # تلگرام با این تونلِ Quick هم وبهوک را قبول نکرد → فال‌بکِ تضمینی
-                    print("🛟 تلگرام وبهوک را بعد از ۲ چرخش هم قبول نکرد — فال‌بکِ Polling فعال می‌شود", flush=True)
-                    if set_bot_mode("polling"):
-                        polling_on = True
-            elif "موفق" in out:
-                total_fails = 0
-                if polling_on:
-                    print("✅ تلگرام وبهوک را قبول کرد — برگشت از Polling به Webhook...", flush=True)
+            # V217: اگر بات در حالتِ Polling است، وبهوک را دست نزن (جلوگیری از 409)
+            _skip = False
+            try:
+                _hdrs = {}
+                _sec = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+                if _sec:
+                    _hdrs["X-Telegram-Bot-Api-Secret-Token"] = _sec
+                _mr = requests.get(f"http://127.0.0.1:{PORT}/internal/mode", headers=_hdrs, timeout=8).json()
+                if (_mr or {}).get("mode") == "polling":
+                    print(f"✅ [{mins:5.1f}m] بات با Polling زنده است — وبهوک دست نمی‌خورد", flush=True)
+                    total_fails = 0
+                    _skip = True
+            except Exception:
+                pass
+            if not _skip:
+                # V217: --force هر ۲ دقیقه — ریسِتِ backoff تلگرام؛ ستِ تکراری بی‌خطر است
+                r = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
+                                    tunnel_url, "--force"], capture_output=True, text=True,
+                                   env={**os.environ, "WEBHOOK_INITIAL_DELAY": "0",
+                                        "WEBHOOK_RETRY_MAX": "2"})
+                out = (r.stdout or r.stderr or "").strip().replace("\n", " | ")
+                if "ناموفق ماند" in out:
+                    total_fails += 1
+                    print(f"🔁 [{mins:5.1f}m] ensure شکست #{total_fails}: {out[:180]}", flush=True)
+                    if total_fails == ROTATE_AFTER:
+                        restart_tunnel("کشِ نامیزبانِ DNS روی این سبدومین")
+                    elif total_fails >= ROTATE_AFTER * 2 and not polling_on:
+                        # تلگرام با این تونلِ Quick هم وبهوک را قبول نکرد → فال‌بکِ تضمینی
+                        print("🛟 تلگرام وبهوک را بعد از ۲ چرخش هم قبول نکرد — فال‌بکِ Polling فعال می‌شود", flush=True)
+                        if set_bot_mode("polling"):
+                            polling_on = True
+                elif "موفق" in out:
+                    total_fails = 0
+                    if polling_on:
+                        print("✅ تلگرام وبهوک را قبول کرد — برگشت از Polling به Webhook...", flush=True)
+                        if set_bot_mode("webhook"):
+                            polling_on = False
+                    else:
+                        print(f"✅ [{mins:5.1f}m] وبهوک ست شد", flush=True)
+                elif (not out) and polling_on:
+                    # وبهوک سالم است ولی بات هنوز polling می‌کشد → برگشت به webhook
+                    print("✅ وبهوک سالم — برگشت از Polling به Webhook...", flush=True)
                     if set_bot_mode("webhook"):
                         polling_on = False
-                else:
-                    print(f"✅ [{mins:5.1f}m] وبهوک ست شد", flush=True)
-            elif (not out) and polling_on:
-                # وبهوک سالم است ولی بات هنوز polling می‌کشد → برگشت به webhook
-                print("✅ وبهوک سالم — برگشت از Polling به Webhook...", flush=True)
-                if set_bot_mode("webhook"):
-                    polling_on = False
-            # خروجیِ خالی و polling خاموش = همه‌چیز سالم — بی‌صدا
+                # خروجیِ خالی و polling خاموش = همه‌چیز سالم — بی‌صدا
 
         # ---------- ۴) اسنپ‌شاتِ دیتابیس ----------
         if time.time() - last_snap >= SNAP_EVERY * 60:
