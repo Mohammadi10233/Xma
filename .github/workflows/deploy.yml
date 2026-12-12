@@ -19,7 +19,7 @@ permissions:
 # → خاموشی از ساعت‌ها به ~۳ دقیقه (فقط زمانِ بوت) — هر ۳۰ دقیقه شِدول، نهایتاً یک صف
 concurrency:
   group: pharaoh-bot
-  cancel-in-progress: false
+  cancel-in-progress: true  # V217: دیپلویِ تازه، اجرایِ قبلی را تمیز کنسل می‌کند
 
 jobs:
   run-bot:
