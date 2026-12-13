@@ -741,7 +741,7 @@ def battle_preview_do(uid: int, reroll: bool = False):
         except Exception:
             pass
         print(f"[miniapp] battle_preview skip: {e}")
-        return {"ok": False, "error": "server"}
+        return {"ok": False, "error": "server", "detail": str(e)[:120]}
     finally:
         con.close()
 
@@ -894,7 +894,7 @@ def entity_hunt_preview_do(uid: int, reroll: bool = False):
         except Exception:
             pass
         print(f"[miniapp] entity_preview skip: {e}")
-        return {"ok": False, "error": "server"}
+        return {"ok": False, "error": "server", "detail": str(e)[:120]}
     finally:
         con.close()
 
@@ -979,7 +979,7 @@ def entity_hunt_do(uid: int):
         except Exception:
             pass
         print(f"[miniapp] entity_hunt skip: {e}")
-        return {"ok": False, "error": "server"}
+        return {"ok": False, "error": "server", "detail": str(e)[:120]}
     finally:
         con.close()
 
