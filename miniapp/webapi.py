@@ -654,7 +654,7 @@ REROLL_COST = {"gold": 50, "wheat": 50, "stone": 3, "wood": 3}
 _BATTLE_PREVIEW = {}  # uid → {"foe": uid, "ts": float, "chance": float}
 
 
-def _battle_gene_mult(cur, uid):
+def _battle_battle_gene_mult(cur, uid):
     """ضریبِ ژنتیکیِ نبرد — ژنِ قدرت (str) و ایمنی (imm) واقعاً اثر دارند 🧬"""
     r = cur.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
     try:
@@ -725,8 +725,8 @@ def battle_preview_do(uid: int, reroll: bool = False):
         if foe is None:
             con.rollback()
             return {"ok": False, "error": "no_target"}
-        my_p = max(1, int(_army_power(cur, uid) * _battle_gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
-        foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _battle_gene_mult(cur, foe["user_id"])) + 300 * int(foe["player_level"] or 1))
+        my_p = max(1, int(_army_power(cur, uid) * _battle_battle_gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
+        foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _battle_battle_gene_mult(cur, foe["user_id"])) + 300 * int(foe["player_level"] or 1))
         chance = max(0.20, min(0.85, my_p / max(1, my_p + foe_p) + 0.05))
         _BATTLE_PREVIEW[int(uid)] = {"foe": int(foe["user_id"]), "ts": time.time(), "chance": chance}
         con.commit()
@@ -819,7 +819,7 @@ def _wizard_energy(cur, uid):
 
 def _entity_power(cur, uid, race):
     base = _army_power(cur, uid) + 1500
-    mult = ENTITY_RACE_POWER.get(race, 1.0) * _gene_mult(cur, uid)
+    mult = ENTITY_RACE_POWER.get(race, 1.0) * _battle_gene_mult(cur, uid)
     return max(1, int(base * mult))
 
 
@@ -1050,8 +1050,8 @@ def battle_do(uid: int, insured: bool = False):
             con.rollback()
             return {"ok": False, "error": "no_target"}
         # V218: شانسِ واقعیِ ژنتیکی — قدرتِ لشکر × ژنِ قدرت/ایمنی + سطح
-        _my_p = max(1, int(_army_power(cur, uid) * _battle_gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
-        _foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _battle_gene_mult(cur, foe["user_id"])) + 300 * 50)
+        _my_p = max(1, int(_army_power(cur, uid) * _battle_battle_gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
+        _foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _battle_battle_gene_mult(cur, foe["user_id"])) + 300 * 50)
         win_chance = max(0.20, min(0.85, 0.55 + (_my_p - _foe_p) / max(1, _my_p + _foe_p) * 0.30))
         attacker_wins = random.random() < win_chance
         if attacker_wins:
