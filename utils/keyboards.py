@@ -619,12 +619,13 @@ def category_kb(items):
 
 
 def build_menu_kb():
+    # V218 (فرمان مالک): فقط ایموجی — چهار تا کنار هم، بعد «جمع‌آوریِ همه»، بعد برگشت
     return KB([
-        [IKB("🌾 مزرعه", "build_farm", COLOR_YELLOW),
-         IKB("⛰️ معدن", "build_mine", COLOR_YELLOW),
-         IKB("🪓 چوببری", "build_woodshop", COLOR_YELLOW)],
-        [IKB("💎 طلاسازی", "build_goldfactory", COLOR_YELLOW),
-         IKB("📥 جمع‌آوری همه", "collect_all", COLOR_GREEN)],
+        [IKB("🌾", "build_farm", COLOR_YELLOW),
+         IKB("🪓", "build_woodshop", COLOR_YELLOW),
+         IKB("⛰️", "build_mine", COLOR_YELLOW),
+         IKB("💎", "build_goldfactory", COLOR_YELLOW)],
+        [IKB("📥 جمع‌آوریِ همه", "collect_all", COLOR_GREEN)],
         [IKB("🔙", "main_menu", COLOR_BLUE)],
     ])
 
