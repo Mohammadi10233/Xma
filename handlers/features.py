@@ -251,11 +251,44 @@ async def cmd_repay(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 # ==================== 5. سیستم ساخت ====================
 CRAFT_RECIPES = {
-    "meat_from_wheat": {"name": "🍖 گوشت از گندم", "inputs": {"wheat": 40, "stone": 20}, "output": ("food", "meat", 1)},  # V113: 60% less
-    "sword_from_wood": {"name": "⚔️ شمشیر از چوب", "inputs": {"wood": 40, "stone": 20}, "output": ("weapon", "آهنی", 1)},  # V113: 60% less
-    "soldier_from_resources": {"name": "⚔️ سرباز از منابع", "inputs": {"wheat": 200, "wood": 80, "stone": 80}, "output": ("army", "soldier", 1)},  # V113: 60% less
-    "wolf_from_resources": {"name": "🐺 گرگ از منابع", "inputs": {"wheat": 40, "wood": 20}, "output": ("army", "wolf", 1)},  # V113: 60% less
+    "meat_from_wheat": {"name": "🍖 گوشت از گندم", "inputs": {"wheat": 40, "stone": 20}, "output": ("food", "meat", 1), "minutes": 5},   # V113: 60% less
+    "sword_from_wood": {"name": "⚔️ شمشیر از چوب", "inputs": {"wood": 40, "stone": 20}, "output": ("weapon", "آهنی", 1), "minutes": 10},  # V113: 60% less
+    "soldier_from_resources": {"name": "⚔️ سرباز از منابع", "inputs": {"wheat": 200, "wood": 80, "stone": 80}, "output": ("army", "soldier", 1), "minutes": 15},  # V113: 60% less
+    "wolf_from_resources": {"name": "🐺 گرگ از منابع", "inputs": {"wheat": 40, "wood": 20}, "output": ("army", "wolf", 1), "minutes": 6},  # V113: 60% less
 }
+
+
+async def _crafts_ensure(db):
+    await db.execute("""CREATE TABLE IF NOT EXISTS crafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+        recipe TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1,
+        ready_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)""")
+
+
+async def _crafts_deliver(db, uid, ctx=None):
+    """ساخته‌هایِ آماده را تحویل می‌دهد — خروجی: [(نام, تعداد)]"""
+    await _crafts_ensure(db)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    async with db.execute("SELECT id, recipe, qty FROM crafts WHERE user_id=? AND done=0 AND ready_at<=?",
+                          (int(uid), now_iso)) as cur:
+        rows = await cur.fetchall()
+    out = []
+    for rid, rkey, qty in rows:
+        recipe = CRAFT_RECIPES.get(rkey)
+        if not recipe:
+            continue
+        out_type, out_name, out_qty = recipe["output"]
+        total = int(out_qty) * int(qty)
+        if out_type == "army":
+            await add_army_units(db, uid, out_name, total)
+        elif out_type == "food":
+            from db import add_army_food
+            await add_army_food(db, uid, out_name, total)
+        else:
+            await add_inventory(db, uid, out_type, out_name, total)
+        await db.execute("UPDATE crafts SET done=1 WHERE id=?", (rid,))
+        out.append((recipe["name"], total))
+    return out
 
 
 async def cmd_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -265,22 +298,47 @@ async def cmd_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         db = await get_db()
         u = await ensure_user(db, user.id, user.username, user.first_name)
         await touch_user(db, user.id)
+        # V218: تحویلِ ساخته‌هایِ آماده + فهرستِ در-راه
+        ready = await _crafts_deliver(db, user.id)
+        now = datetime.now(timezone.utc)
+        async with db.execute("SELECT recipe, qty, ready_at FROM crafts WHERE user_id=? AND done=0 ORDER BY ready_at",
+                              (user.id,)) as cur:
+            pend = await cur.fetchall()
+        await db.commit()
         await db.close()
-        lines = ["🔨 <b>سیستم ساخت</b>\n\n"]
+        lines = ["🔨 <b>کارگاهِ ساختِ امپراتوری</b> — V218\n"]
+        if ready:
+            for nm, tq in ready:
+                lines.append(f"🎉 تحویل شد: <b>{nm} ×{to_persian_num(tq)}</b>")
+            lines.append("")
+        if pend:
+            lines.append("⏳ <b>در راهِ کارگاه:</b>")
+            for rkey, pqty, rat in pend:
+                rc = CRAFT_RECIPES.get(rkey, {})
+                try:
+                    ra = datetime.fromisoformat(rat)
+                    left = max(0, int((ra - now).total_seconds() // 60)) + 1
+                except Exception:
+                    left = int(rc.get("minutes", 5))
+                lines.append(f"   • {rc.get('name', rkey)} ×{to_persian_num(pqty)} — {to_persian_num(left)} دقیقه مانده")
+            lines.append("")
+        lines.append("⏱ هر ساخته بینِ <b>۵ تا ۱۵ دقیقه</b> زمان می‌برد و می‌توانی چندتاییِ یکجا بسازی 🗿\n")
         kb_rows = []
         for key, recipe in CRAFT_RECIPES.items():
-            lines.append(f"{recipe['name']}")
             inputs_text = " + ".join(f"{to_persian_num(v)} {k}" for k, v in recipe["inputs"].items())
-            lines.append(f"   نیاز: {inputs_text}\n")
-            kb_rows.append([IKB(f"🔨 ساخت: {recipe['name']}", f"craft_{key}", COLOR_GREEN)])
+            lines.append(f"{recipe['name']} — ⏱ {to_persian_num(recipe['minutes'])} دقیقه")
+            lines.append(f"   نیازِ هر واحد: {inputs_text}\n")
+            kb_rows.append([IKB(f"🔨×۱ ({to_persian_num(recipe['minutes'])}د)", f"craft_{key}_1", COLOR_GREEN),
+                            IKB("×۵", f"craft_{key}_5", COLOR_YELLOW),
+                            IKB("×۱۰", f"craft_{key}_10", COLOR_YELLOW)])
         kb_rows.append([IKB("🔙 برگشت", "main_menu", COLOR_BLUE)])
         await respond(update, ctx, "\n".join(lines), KB(kb_rows), is_important=True)
     except Exception as e:
         logger.error(f"cmd_craft error: {e}", exc_info=True)
 
 
-async def do_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE, recipe_key: str):
-    """انجام ساخت"""
+async def do_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE, recipe_key: str, qty: int = 1):
+    """انجام ساخت — V218: چندتایی + زمانِ ۵ تا ۱۵ دقیقه"""
     try:
         q = update.callback_query
         user = update.effective_user
@@ -288,22 +346,36 @@ async def do_craft(update: Update, ctx: ContextTypes.DEFAULT_TYPE, recipe_key: s
         if not recipe:
             await q.answer("دستور یافت نشد!", show_alert=True)
             return
+        qty = max(1, min(10_000, int(qty or 1)))
         db = await get_db()
         u = await get_user(db, user.id)
         if not u:
             await db.close()
             return
-        # بررسی منابع
+        # بررسی منابع × تعداد
         for res, amt in recipe["inputs"].items():
-            if u.get(res, 0) < amt:
+            if u.get(res, 0) < amt * qty:
                 await db.close()
-                await q.answer(f"❌ {res} کافی نیست! نیاز: {to_persian_num(amt)}", show_alert=True)
+                await q.answer(f"❌ {res} کافی نیست! نیاز: {to_persian_num(amt * qty)}", show_alert=True)
                 return
-        # کسر منابع
+        # کسر منابع × تعداد
         updates = {}
         for res, amt in recipe["inputs"].items():
-            updates[res] = u[res] - amt
+            updates[res] = u[res] - amt * qty
         await update_user(db, user.id, **updates)
+        # V218: صفِ ساخت — بعد از minutes دقیقه آماده می‌شود
+        await _crafts_ensure(db)
+        ready_at = (datetime.now(timezone.utc) + timedelta(minutes=int(recipe["minutes"]))).isoformat()
+        await db.execute("INSERT INTO crafts (user_id, recipe, qty, ready_at, done) VALUES (?,?,?,?,0)",
+                         (user.id, recipe_key, qty, ready_at))
+        await db.commit()
+        await db.close()
+        await q.answer(f"🔨 {recipe['name']} ×{to_persian_num(qty)} واردِ کارگاه شد — {to_persian_num(recipe['minutes'])} دقیقه دیگر آماده است!", show_alert=True)
+        try:
+            await cmd_craft(update, ctx)
+        except Exception:
+            pass
+        return
         # افزودن خروجی
         out_type, out_name, out_qty = recipe["output"]
         if out_type == "army":
