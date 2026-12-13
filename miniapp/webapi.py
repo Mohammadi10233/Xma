@@ -119,9 +119,11 @@ def validate_init_data(init_data: str, max_age_hours: int = 72):
 # خرید با BEGIN IMMEDIATE و شرط موجودی در همان تراکنش انجام می‌شود (ضد TOCTOU).
 GIFT_COOLDOWN = 20 * 3600  # هدیهٔ معبد هر ۲۰ ساعت
 GIFT_REWARDS = {"gold": 5000, "wheat": 500, "stone": 200, "credit": 50}
-MA_CATEGORIES = ("weapons", "pets", "army", "food")  # V188 (فرمان مالک): لوکس حذف شد — سپرها فقط از ربات
-MA_CAT_TITLES = {"weapons": "⚔️ سلاح‌ها", "pets": "🐾 حیوانات",
-                 "army": "🏰 لشکر فرعون", "food": "🍖 غذای لشکر"}
+# V218 (فرمان مالک): پاریتیِ کامل — هر چیزی که در فروشگاهِ بات هست اینجا هم هست، نه کم نه بیش
+MA_CATEGORIES = ("shields", "weapons", "pets", "luxury", "army", "food", "entity")
+MA_CAT_TITLES = {"shields": "🛡️ سپرها", "weapons": "⚔️ سلاح‌ها", "pets": "🐾 حیوانات",
+                 "luxury": "👑 لوکسِ سلطنتی", "army": "🏰 لشکر فرعون",
+                 "food": "🍖 غذای لشکر", "entity": "🧙 موجودیت"}
 MA_QTYS = (1, 10)
 _buy_rl = {}  # ضد اسپم خرید: uid → آخرین زمان خرید
 _IMG_DIR = os.path.join(_THIS, "img")
@@ -218,7 +220,7 @@ def buy_item(uid: int, item_key: str, qty):
     item_type, item_name, _ = ITEM_INFO_MAP[item_key]
     # V157-FIX (باگ پول‌سوز): سپرها و هر نوعِ بدون منطق تحویل در معبد ممنوعند —
     # در غیر این صورت طلا کم می‌شد و چیزی تحویل نمی‌شد (سپر فقط از ربات با منطق وضعیتش).
-    if item_type not in ("weapon", "potion", "pet", "luxury", "army", "food"):
+    if item_type not in ("weapon", "potion", "pet", "luxury", "army", "food", "shield", "entity"):
         return {"ok": False, "error": "no_item"}
     con = _db_rw()
     try:
@@ -255,11 +257,30 @@ def buy_item(uid: int, item_key: str, qty):
         # اثر خرید — دقیقاً همان قواعد فروشگاه ربات
         if item_type == "weapon" and "sword" in item_key:
             cur.execute("UPDATE users SET sword_count=sword_count+? WHERE user_id=?", (qty, int(uid)))
-        elif item_type in ("weapon", "potion", "luxury"):
+        elif item_type in ("weapon", "potion", "luxury", "entity"):
             cur.execute(
                 "INSERT INTO inventory (user_id, item_type, item_name, quantity) VALUES (?,?,?,?) "
                 "ON CONFLICT(user_id, item_type, item_name) DO UPDATE SET quantity=quantity+?",
                 (int(uid), item_type, item_name, qty, qty))
+        elif item_type == "shield":
+            # V218: پاریتیِ کاملِ سپرها — دقیقاً همان قواعدِ فروشگاهِ بات
+            from utils.helpers import SHIELD_INFO, shield_category
+            from datetime import timedelta as _tdd
+            info = SHIELD_INFO.get(item_name)
+            cat = shield_category(item_name)
+            hours = info["hours"] if info else 15
+            _until = (datetime.now(timezone.utc) + _tdd(hours=hours)).isoformat()
+            if cat == "destroy":
+                cur.execute("UPDATE users SET shield_count=1, shield_type=?, shield_until=?, "
+                            "shield_destroy_type=?, shield_destroy_until=? WHERE user_id=?",
+                            (item_name, _until, item_name, _until, int(uid)))
+            elif cat == "attack":
+                cur.execute("UPDATE users SET shield_count=1, shield_type=?, shield_until=?, "
+                            "shield_attack_type=?, shield_attack_until=? WHERE user_id=?",
+                            (item_name, _until, item_name, _until, int(uid)))
+            else:
+                cur.execute("UPDATE users SET shield_count=1, shield_type=?, shield_until=? WHERE user_id=?",
+                            (item_name, _until, int(uid)))
         elif item_type == "pet":
             cur.execute(
                 "INSERT OR IGNORE INTO pets (user_id, pet_type, acquired_at) VALUES (?,?,?)",
@@ -628,6 +649,341 @@ def build_upgrade_do(uid: int, btype: str):
 
 
 # ────────────────── میدان نبرد (آینهٔ battle.py) ──────────────────
+# ═══ V218 (فرمان مالک): پیش‌نمایشِ حریف + حریفِ بعدی با هزینه + ژنتیکِ واقعی ═══
+REROLL_COST = {"gold": 50, "wheat": 50, "stone": 3, "wood": 3}
+_BATTLE_PREVIEW = {}  # uid → {"foe": uid, "ts": float, "chance": float}
+
+
+def _gene_mult(cur, uid):
+    """ضریبِ ژنتیکیِ نبرد — ژنِ قدرت (str) و ایمنی (imm) واقعاً اثر دارند 🧬"""
+    r = cur.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
+    try:
+        g = (json.loads(r[0] or "{}").get("genes") or {}) if r else {}
+    except Exception:
+        g = {}
+    try:
+        strv = float(g.get("str", 50))
+        immv = float(g.get("imm", 50))
+    except Exception:
+        strv, immv = 50.0, 50.0
+    return max(0.6, min(1.6, 1.0 + (strv - 50.0) / 220.0 + (immv - 50.0) / 380.0))
+
+
+def _army_power(cur, uid):
+    tot = 0
+    for r in cur.execute("SELECT unit_type, count FROM army_units WHERE user_id=? AND count>0",
+                         (int(uid),)).fetchall():
+        tot += int(WAR_ARMY_PW.get(r[0], 0)) * int(r[1] or 0)
+    return tot
+
+
+def battle_preview_do(uid: int, reroll: bool = False):
+    """حریفِ بعدی — بارِ اول رایگان؛ هر رفرش: ۵۰ طلا + ۵۰ گندم + ۳ سنگ + ۳ چوب"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        me = cur.execute("SELECT user_id, first_name, player_level, sword_count, wins, losses,"
+                         " is_jailed, is_frozen, is_blocked FROM users WHERE user_id=?",
+                         (int(uid),)).fetchone()
+        if not me:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if me["is_jailed"] or me["is_frozen"] or me["is_blocked"]:
+            con.rollback()
+            return {"ok": False, "error": "locked"}
+        if reroll:
+            poor = {}
+            for k, v in REROLL_COST.items():
+                have = cur.execute(f"SELECT {k} FROM users WHERE user_id=?", (int(uid),)).fetchone()
+                if int(have[0] or 0) < v:
+                    poor[k] = v
+            if poor:
+                con.rollback()
+                return {"ok": False, "error": "poor_reroll", "need": poor}
+            sets = ", ".join(f"{k}=max(0,{k}-?)" for k in REROLL_COST)
+            cur.execute(f"UPDATE users SET {sets} WHERE user_id=?",
+                        (*REROLL_COST.values(), int(uid)))
+        b = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?",
+                        (int(uid),)).fetchone()
+        cands = cur.execute(
+            "SELECT user_id, first_name, player_level, gold, shield_attack_until"
+            " FROM users WHERE user_id != ? AND is_admin = 0 AND is_jailed = 0"
+            "  AND is_frozen = 0 AND is_blocked = 0 AND gold > 200"
+            " ORDER BY RANDOM() LIMIT 30", (int(uid),)).fetchall()
+        foe = None
+        for c in cands:
+            until = c["shield_attack_until"]
+            if until:
+                try:
+                    if datetime.fromisoformat(str(until)) > datetime.now(timezone.utc):
+                        continue
+                except Exception:
+                    pass
+            foe = c
+            break
+        if foe is None:
+            con.rollback()
+            return {"ok": False, "error": "no_target"}
+        my_p = max(1, int(_army_power(cur, uid) * _gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
+        foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _gene_mult(cur, foe["user_id"])) + 300 * int(foe["player_level"] or 1))
+        chance = max(0.20, min(0.85, my_p / max(1, my_p + foe_p) + 0.05))
+        _BATTLE_PREVIEW[int(uid)] = {"foe": int(foe["user_id"]), "ts": time.time(), "chance": chance}
+        con.commit()
+        return {"ok": True, "foe": {"name": foe["first_name"] or "فرعون", "level": int(foe["player_level"] or 1),
+                                    "power": foe_p},
+                "me": {"power": my_p}, "chance": round(chance, 3),
+                "reroll_cost": REROLL_COST,
+                "balances": {"gold": b["gold"], "wheat": b["wheat"], "stone": b["stone"], "wood": b["wood"]}}
+    except Exception as e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] battle_preview skip: {e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+# ═══ V218 (فرمان مالک): موجودیتِ مینی‌اپ — پنل + شکارِ کاربران 🌙 ═══
+ENTITY_RACE_FA = {"werewolf": "🐺 گرگینه", "vampire": "🦇 خون‌آشام", "hunter": "🏹 شکارچی", "wizard": "🧙 جادوگر"}
+ENTITY_RACE_POWER = {"werewolf": 1.25, "vampire": 1.0, "hunter": 1.15, "wizard": 0.95}
+ENTITY_HUNT_CD_MIN = 60          # شکارِ کاربران در مینی‌اپ — یک بار در ساعت
+ENTITY_LOOT_PCT = (0.05, 0.12)   # ۵ تا ۱۲٪ داراییِ شکار
+
+def _my_entity(cur, uid):
+    r = cur.execute("SELECT race, hunts_total, hunts_won, hunt_last_start, hunter_stage, tattoo_pct"
+                    " FROM entity_users WHERE user_id=?", (int(uid),)).fetchone()
+    if not r:
+        return None
+    return {"race": r[0], "hunts_total": int(r[1] or 0), "hunts_won": int(r[2] or 0),
+            "last_start": r[3], "hunter_stage": int(r[4] or 0), "tattoo_pct": float(r[5] or 0)}
+
+
+def entity_panel_do(uid: int):
+    from datetime import datetime as _dtm, timezone as _tz
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        me = cur.execute("SELECT player_level, genome, gold, wheat, stone, wood FROM users WHERE user_id=?",
+                         (int(uid),)).fetchone()
+        if not me:
+            return {"ok": False, "error": "no_user"}
+        eu = _my_entity(cur, uid)
+        lvl_req = 15
+        cd_left = 0
+        if eu and eu.get("last_start"):
+            try:
+                ls = _dtm.fromisoformat(str(eu["last_start"]))
+                if ls.tzinfo is None:
+                    ls = ls.replace(tzinfo=_tz.utc)
+                cd_left = max(0, int(ENTITY_HUNT_CD_MIN - (now_ts() - ls.timestamp()) / 60.0))
+            except Exception:
+                cd_left = ENTITY_HUNT_CD_MIN
+        genes = {}
+        try:
+            genes = (json.loads(me["genome"] or "{}").get("genes") or {})
+        except Exception:
+            genes = {}
+        blood = 0
+        try:
+            br = cur.execute("SELECT units FROM entity_blood_bank WHERE user_id=?", (int(uid),)).fetchone()
+            blood = int(br[0]) if br else 0
+        except Exception:
+            blood = 0
+        return {"ok": True, "level": int(me["player_level"] or 1), "level_req": lvl_req,
+                "race": (eu or {}).get("race"), "races": ENTITY_RACE_FA,
+                "energy": _wizard_energy(cur, uid) if eu and eu["race"] == "wizard" else None,
+                "blood": blood if eu and eu["race"] == "vampire" else None,
+                "hunter": ({"stage": eu["hunter_stage"], "tattoo": int(eu["tattoo_pct"])} if eu and eu["race"] == "hunter" else None),
+                "hunts": {"total": (eu or {}).get("hunts_total", 0), "won": (eu or {}).get("hunts_won", 0)},
+                "cd_left": cd_left, "genes": genes,
+                "balances": {"gold": me["gold"], "wheat": me["wheat"], "stone": me["stone"], "wood": me["wood"]}}
+    finally:
+        con.close()
+
+
+def now_ts():
+    import time as _t
+    return _t.time()
+
+
+def _wizard_energy(cur, uid):
+    try:
+        r = cur.execute("SELECT energy FROM entity_wizards WHERE user_id=?", (int(uid),)).fetchone()
+        return int(r[0]) if r and r[0] is not None else None
+    except Exception:
+        return None
+
+
+def _entity_power(cur, uid, race):
+    base = _army_power(cur, uid) + 1500
+    mult = ENTITY_RACE_POWER.get(race, 1.0) * _gene_mult(cur, uid)
+    return max(1, int(base * mult))
+
+
+def entity_hunt_preview_do(uid: int, reroll: bool = False):
+    """شکارِ کاربران — حریفِ بعدی با همان هزینهٔ میدان نبرد؛ ده لول خفن‌تر 🌙"""
+    from datetime import datetime as _dtm, timezone as _tz
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        me = cur.execute("SELECT player_level, is_jailed, is_frozen, is_blocked FROM users WHERE user_id=?",
+                         (int(uid),)).fetchone()
+        if not me:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if me["is_jailed"] or me["is_frozen"] or me["is_blocked"]:
+            con.rollback()
+            return {"ok": False, "error": "locked"}
+        eu = _my_entity(cur, uid)
+        if not eu or not eu.get("race"):
+            con.rollback()
+            return {"ok": False, "error": "no_race", "msg": "اول از «دیگر ← موجودیت» در بات نژادت را انتخاب کن"}
+        if eu.get("last_start"):
+            try:
+                ls = _dtm.fromisoformat(str(eu["last_start"]))
+                if ls.tzinfo is None:
+                    ls = ls.replace(tzinfo=_tz.utc)
+                left = max(0, int(ENTITY_HUNT_CD_MIN - (now_ts() - ls.timestamp()) / 60.0))
+                if left > 0:
+                    con.rollback()
+                    return {"ok": False, "error": "cooldown", "left": left}
+            except Exception:
+                pass
+        if reroll:
+            poor = {}
+            for k, v in REROLL_COST.items():
+                have = cur.execute(f"SELECT {k} FROM users WHERE user_id=?", (int(uid),)).fetchone()
+                if int(have[0] or 0) < v:
+                    poor[k] = v
+            if poor:
+                con.rollback()
+                return {"ok": False, "error": "poor_reroll", "need": poor}
+            sets = ", ".join(f"{k}=max(0,{k}-?)" for k in REROLL_COST)
+            cur.execute(f"UPDATE users SET {sets} WHERE user_id=?", (*REROLL_COST.values(), int(uid)))
+        cands = cur.execute(
+            "SELECT user_id, first_name, player_level, gold, wheat, stone, wood, genome"
+            " FROM users WHERE user_id != ? AND is_admin = 0 AND is_jailed = 0"
+            "  AND is_frozen = 0 AND is_blocked = 0 AND gold > 300"
+            " ORDER BY RANDOM() LIMIT 30", (int(uid),)).fetchall()
+        prey = cands[0] if cands else None
+        if prey is None:
+            con.rollback()
+            return {"ok": False, "error": "no_target"}
+        pr = cur.execute("SELECT race FROM entity_users WHERE user_id=?", (prey["user_id"],)).fetchone()
+        prey_race = pr[0] if pr else None
+        my_p = _entity_power(cur, uid, eu["race"])
+        fo_p = _entity_power(cur, prey["user_id"], prey_race)
+        chance = max(0.25, min(0.88, my_p / max(1, my_p + fo_p) + (0.10 if eu["race"] == "werewolf" else 0.0)))
+        _BATTLE_PREVIEW[int(uid)] = {"foe": int(prey["user_id"]), "ts": time.time(), "chance": chance,
+                                     "mode": "hunt"}
+        b = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        con.commit()
+        return {"ok": True, "my_race": eu["race"], "races_fa": ENTITY_RACE_FA,
+                "prey": {"name": prey["first_name"] or "فرعون", "level": int(prey["player_level"] or 1),
+                         "race": prey_race, "power": fo_p,
+                         "assets": {"gold": prey["gold"], "wheat": prey["wheat"], "stone": prey["stone"], "wood": prey["wood"]}},
+                "me": {"power": my_p}, "chance": round(chance, 3),
+                "balances": {"gold": b["gold"], "wheat": b["wheat"], "stone": b["stone"], "wood": b["wood"]}}
+    except Exception as e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] entity_preview skip: {e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
+def entity_hunt_do(uid: int):
+    """یورشِ نهایی به شکار — غنیمت ۵ تا ۱۲٪ داراییِ طعمه؛ شکست = ۳٪ طلای تو"""
+    import random as _rd
+    from datetime import datetime as _dtm, timezone as _tz
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        con.execute("BEGIN IMMEDIATE")
+        me = cur.execute("SELECT first_name, gold, wheat, stone, wood, is_jailed, is_frozen, is_blocked"
+                         " FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not me:
+            con.rollback()
+            return {"ok": False, "error": "no_user"}
+        if me["is_jailed"] or me["is_frozen"] or me["is_blocked"]:
+            con.rollback()
+            return {"ok": False, "error": "locked"}
+        pv = _BATTLE_PREVIEW.pop(int(uid), None)
+        if not pv or pv.get("mode") != "hunt" or time.time() - float(pv.get("ts", 0)) > 600:
+            con.rollback()
+            return {"ok": False, "error": "no_preview"}
+        prey = cur.execute("SELECT user_id, first_name, gold, wheat, stone, wood, shield_attack_until"
+                           " FROM users WHERE user_id=?", (int(pv["foe"]),)).fetchone()
+        if not prey or int(prey["user_id"]) == int(uid):
+            con.rollback()
+            return {"ok": False, "error": "no_target"}
+        until = prey["shield_attack_until"]
+        if until:
+            try:
+                if datetime.fromisoformat(str(until)) > datetime.now(timezone.utc):
+                    con.rollback()
+                    return {"ok": False, "error": "shielded"}
+            except Exception:
+                pass
+        eu = _my_entity(cur, uid)
+        race = (eu or {}).get("race") or "werewolf"
+        my_p = _entity_power(cur, uid, race)
+        pr = cur.execute("SELECT race FROM entity_users WHERE user_id=?", (prey["user_id"],)).fetchone()
+        fo_p = _entity_power(cur, prey["user_id"], pr[0] if pr else None)
+        chance = max(0.25, min(0.88, pv.get("chance") or my_p / max(1, my_p + fo_p)))
+        won = _rd.random() < chance
+        now_iso = datetime.now(_tz.utc).isoformat()
+        loot = {}
+        if won:
+            fa = {"gold": prey["gold"] or 0, "wheat": prey["wheat"] or 0,
+                  "stone": prey["stone"] or 0, "wood": prey["wood"] or 0}
+            pct = _rd.uniform(*ENTITY_LOOT_PCT)
+            loot = {k: int(v * pct) for k, v in fa.items()}
+            loot["gold"] = max(0, min(loot["gold"], fa["gold"]))
+            loot["wheat"] = max(0, min(loot["wheat"], fa["wheat"]))
+            loot["stone"] = max(0, min(loot["stone"], fa["stone"]))
+            loot["wood"] = max(0, min(loot["wood"], fa["wood"]))
+            cur.execute("UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, wood=wood+? WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(uid)))
+            cur.execute("UPDATE users SET gold=max(0,gold-?), wheat=max(0,wheat-?), stone=max(0,stone-?), wood=max(0,wood-?)"
+                        " WHERE user_id=?",
+                        (loot["gold"], loot["wheat"], loot["stone"], loot["wood"], int(prey["user_id"])))
+            _player_xp_delta(cur, uid, 30)
+            _e_score_mirror(cur, uid, "entity_hunt_win", 15)
+        else:
+            lose = int((me["gold"] or 0) * 0.03)
+            cur.execute("UPDATE users SET gold=max(0,gold-?) WHERE user_id=?", (lose, int(uid)))
+            cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (lose, int(prey["user_id"])))
+            _player_xp_delta(cur, uid, 8)
+        cur.execute(
+            "INSERT INTO entity_users (user_id, race, hunts_total, hunts_won, hunt_last_start)"
+            " VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET"
+            " hunts_total=hunts_total+1, hunts_won=hunts_won+?, hunt_last_start=?",
+            (int(uid), race, 1, 1 if won else 0, now_iso, 1 if won else 0, now_iso))
+        con.commit()
+        b = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        return {"ok": True, "won": bool(won), "chance": round(chance, 3),
+                "prey_name": prey["first_name"] or "فرعون", "loot": loot if won else None,
+                "lose_gold": 0 if won else lose,
+                "balances": {"gold": b["gold"], "wheat": b["wheat"], "stone": b["stone"], "wood": b["wood"]}}
+    except Exception as e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] entity_hunt skip: {e}")
+        return {"ok": False, "error": "server"}
+    finally:
+        con.close()
+
+
 def battle_do(uid: int, insured: bool = False):
     """نبرد واقعی با حریف تصادفی — دقیقاً فرمول battle.py:
     شانس ۰.۵۵ (کلمپ ۰.۲۰-۰.۸۵) · غنیمت بر پایهٔ pure_wins حریف و سقف دارایی‌اش
@@ -661,6 +1017,16 @@ def battle_do(uid: int, insured: bool = False):
                 con.rollback()
                 return {"ok": False, "error": "no_gold_ins", "premium": premium}
         now_iso = datetime.now(timezone.utc).isoformat()
+        # V218: حریفِ پیش‌نمایش‌شده (حریفِ بعدی) اولویت دارد — همان که دیدی، همان را می‌جنگی
+        _pv = _BATTLE_PREVIEW.pop(int(uid), None)
+        if _pv and time.time() - float(_pv.get("ts", 0)) < 600:
+            _f = cur.execute(
+                "SELECT user_id, first_name, gold, wheat, stone, wood, pure_wins, shield_attack_until"
+                " FROM users WHERE user_id=?", (int(_pv["foe"]),)).fetchone()
+            if _f and int(_f["user_id"]) != int(uid):
+                foe = _f
+        if foe is None:
+            pass
         # حریف تصادفی: غیرادمین، سالم، با غنیمت معنی‌دار، بدون سپر حملهٔ فعال
         cands = cur.execute(
             "SELECT user_id, first_name, gold, wheat, stone, wood, pure_wins,"
@@ -683,7 +1049,10 @@ def battle_do(uid: int, insured: bool = False):
         if foe is None:
             con.rollback()
             return {"ok": False, "error": "no_target"}
-        win_chance = 0.55  # بدون debuff بیماری در معبد — آینهٔ پایهٔ battle.py
+        # V218: شانسِ واقعیِ ژنتیکی — قدرتِ لشکر × ژنِ قدرت/ایمنی + سطح
+        _my_p = max(1, int(_army_power(cur, uid) * _gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
+        _foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _gene_mult(cur, foe["user_id"])) + 300 * 50)
+        win_chance = max(0.20, min(0.85, 0.55 + (_my_p - _foe_p) / max(1, _my_p + _foe_p) * 0.30))
         attacker_wins = random.random() < win_chance
         if attacker_wins:
             loot_gold = random.randint(40, min(10000, 40 + (foe["pure_wins"] or 0) * 5))
@@ -1781,6 +2150,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/battle":
             ins = bool(data.get("insured"))
             return self._json(battle_do(uid, insured=ins))
+        if path == "/api/battle_preview":
+            return self._json(battle_preview_do(uid, reroll=bool(data.get("reroll"))))
+        if path == "/api/entity_panel":
+            return self._json(entity_panel_do(uid))
+        if path == "/api/entity_hunt_preview":
+            return self._json(entity_hunt_preview_do(uid, reroll=bool(data.get("reroll"))))
+        if path == "/api/entity_hunt":
+            return self._json(entity_hunt_do(uid))
         if path == "/api/insurance_quote":
             q = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
             try:
@@ -1804,14 +2181,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(pet_feed(uid, pt))
         # ═══ V183: کارگاه ساخت + چت و تابلوی قبیله (فانی — پورت از V178) ═══
         if path == "/api/craft":
-            from miniapp.features_v162 import craft_of
-            return self._json({"ok": True, "craft": craft_of(uid)})
+            from miniapp.features_v162 import craft_of, craft_deliver
+            _ready = craft_deliver(uid)  # V218: تحویلِ آماده‌ها هنگامِ بازکردنِ کارگاه
+            return self._json({"ok": True, "craft": craft_of(uid), "delivered": [{"name": n, "qty": q} for n, q in _ready]})
         if path == "/api/craft_do":
             from miniapp.features_v162 import craft_do
             rk = data.get("recipe")
+            _cq = data.get("qty") or 1
+            if not isinstance(_cq, int):
+                _cq = 1
             if not isinstance(rk, str) or len(rk) > 32:
                 return self._json({"ok": False, "error": "bad_request"}, 400)
-            return self._json(craft_do(uid, rk))
+            return self._json(craft_do(uid, rk, _cq))  # V218: چندتایی
         if path == "/api/clan_chat":
             from miniapp.features_v162 import clan_chat_of
             return self._json({"ok": True, "chat": clan_chat_of(uid)})
@@ -2509,8 +2890,46 @@ CHILD_MAX_ALIVE = 7
 CHILD_DEPOSIT_CAP = 20_000
 CHILD_UPGRADE_BASE = 3_000
 CHILD_HEAL_COST = 5_000
-CHILD_BLD = {"farm": "🌾 مزرعهٔ کوچک", "mine": "⛏ معدنِ خانوادگی", "wood": "🪓 جنگلِ کوچک"}
+# V218 (فرمان مالک): فقط ۴ ساختمانِ فرزند — همان عددهایِ handlers.children
+try:
+    from handlers.children import (CHILD_BUILDINGS as _CHB, child_rate_per_min as _ch_rate,
+                                   child_storage_cap as _ch_cap, child_upgrade_cost as _ch_cost,
+                                   CHILD_BUILDING_MAX as _CH_MAX)
+except Exception:
+    _CHB = {
+        "wheat": {"name": "🌾 گندم‌سازی", "cur": "wheat", "r0": 25, "dr": 20,
+                  "cap0": 500, "dcap": 100, "costs": {"gold": 800, "stone": 400, "wood": 400}},
+        "wood":  {"name": "🪓 چوب‌بری",   "cur": "wood",  "r0": 7,  "dr": 7,
+                  "cap0": 500, "dcap": 100, "costs": {"gold": 800, "stone": 300, "wheat": 300}},
+        "stone": {"name": "⛰️ گنجِ سنگ",  "cur": "stone", "r0": 7,  "dr": 7,
+                  "cap0": 500, "dcap": 100, "costs": {"gold": 800, "wheat": 300, "wood": 300}},
+        "gold":  {"name": "💎 طلاسازی",   "cur": "gold",  "r0": 10, "dr": 11,
+                  "cap0": 500, "dcap": 150, "costs": {"gold": 1500, "stone": 500, "wood": 500, "wheat": 500}},
+    }
+    def _ch_rate(bk, lvl):
+        b = _CHB[bk]; return int(b["r0"] + b["dr"] * (max(1, int(lvl)) - 1))
+    def _ch_cap(bk, lvl):
+        b = _CHB[bk]; return int(b["cap0"] + b["dcap"] * (max(1, int(lvl)) - 1))
+    def _ch_cost(bk, nl):
+        f = max(1.0, float(nl)) ** 1.35
+        return {k: int(round(v * f / 10.0) * 10) for k, v in _CHB[bk]["costs"].items()}
+    _CH_MAX = 10
+CHILD_BLD = {k: v["name"] for k, v in _CHB.items()}
+CHILD_OLD_KEYS = {"farm": "wheat", "mine": "stone", "wood": "wood"}
 CHILD_CURS = {"gold": "طلا", "wheat": "گندم", "stone": "سنگ", "wood": "چوب"}
+
+
+def _child_migrate_blds(bb):
+    """V218: کلیدهایِ قدیمی ← تازه + ۴تاییِ کامل"""
+    out = {}
+    for k, v in (bb or {}).items():
+        nk = CHILD_OLD_KEYS.get(k, k)
+        if nk in _CHB:
+            out[nk] = v if isinstance(v, dict) else {"lvl": 1, "prog": 0.0}
+    for k in _CHB:
+        if k not in out:
+            out[k] = {"lvl": 1, "prog": 0.0}
+    return out
 
 
 def _children_ensure(cur):
@@ -2578,33 +2997,21 @@ def children_panel_data(uid: int):
                 age = max(0, int((now - born).total_seconds() // 86400)) if born else 0
                 sick = bool(ch.get("sick_until")) and (now < (_dtm_safe(ch["sick_until"]) or now))
                 blds = []
-                bb = _child_j(ch.get("buildings"))
-                try:
-                    from db import upgrade_cost as _guc, production_rate as _gpr, BUILDING_MAX_LEVEL as _bml
-                except Exception:
-                    _guc, _gpr, _bml = None, None, 50
-                ch_activated = int(ch.get("activated") or 0)
-                _gmap = {"farm": "farm", "mine": "mine", "wood": "woodshop"}
-                for k, nm in CHILD_BLD.items():
+                bb = _child_migrate_blds(_child_j(ch.get("buildings")))
+                ch_activated = 1  # V218: ساختمان‌ها از تولد می‌چرخند
+                for k, binfo in _CHB.items():
                     b = bb.get(k) or {"lvl": 1, "prog": 0.0}
                     resting = bool(b.get("rest_until")) and (now < (_dtm_safe(b["rest_until"]) or now))
-                    nl = int(b.get("lvl", 1)) + 1
-                    if _guc:
-                        try:
-                            _cost = {kk: int(vv or 0) for kk, vv in dict(_guc(_gmap[k], nl)).items()
-                                     if kk in ("gold", "wheat", "stone", "wood") and int(vv or 0)}
-                            _prod = int(_gpr(_gmap[k], int(b.get("lvl", 1))) or 0)
-                        except Exception:
-                            _cost = {"gold": _child_upgrade_cost(nl)}
-                            _prod = 0
-                    else:
-                        _cost = {"gold": _child_upgrade_cost(nl)}
-                        _prod = 0
-                    blds.append({"key": k, "name": nm, "lvl": int(b.get("lvl", 1)),
-                                 "pct": min(100, round(100.0 * float(b.get("prog", 0.0)) /
-                                                       _child_work_minutes(b.get("lvl", 1)))),
-                                 "resting": resting, "cost": _cost, "prod": _prod,
-                                 "maxed": int(b.get("lvl", 1)) >= int(_bml)})
+                    lvl = int(b.get("lvl", 1))
+                    cap = _ch_cap(k, lvl)
+                    prog = min(cap, float(b.get("prog", 0.0) or 0.0))
+                    blds.append({"key": k, "name": binfo["name"], "lvl": lvl,
+                                 "pct": min(100, round(100.0 * prog / max(1, cap))),
+                                 "prog": int(prog), "cap": cap,
+                                 "resting": resting,
+                                 "cost": _ch_cost(k, lvl + 1) if lvl < _CH_MAX else {},
+                                 "prod": _ch_rate(k, lvl),
+                                 "maxed": lvl >= _CH_MAX})
                 dep = _child_j(ch.get("deposited")) if (ch.get("deposit_day") or "") == _dtm.now().strftime("%Y-%m-%d") else {}
                 genes = _child_j(ch.get("genome_num"))
                 best_k = max(genes, key=lambda k: genes.get(k, 0)) if genes else None
@@ -2618,7 +3025,7 @@ def children_panel_data(uid: int):
                     "age": age, "lifespan": int(ch.get("lifespan_days") or 70),
                     "sick": sick, "buildings": blds, "activated": ch_activated,
                     "seeded": {k: int(seeded.get(k, 0)) for k in CHILD_CURS},
-                    "seed_need": 2000,
+                    "seed_need": 2000,  # منسوخ — UI سازگار می‌ماند
                     "balance": {k: int(_child_j(ch.get("balance")).get(k, 0)) for k in CHILD_CURS},
                     "deposited": {k: int(dep.get(k, 0)) for k in CHILD_CURS},
                     "genes": genes, "best_gene": best_k})
@@ -2654,28 +3061,13 @@ def child_upgrade_do(uid: int, cid: int, bkey: str):
                 return {"ok": False, "msg": "🤒 تا سلامتِ فرزند، هیچ ارتقایی ممکن نیست!"}
         except Exception:
             pass
-        if not int(ch.get("activated") or 0):
-            con.commit()
-            return {"ok": False, "msg": "⛔ خزانهٔ فرزند فعال نیست — از «خزانه و دارایی» ۲K از هر ۴ ارز واریز کن"}
-        bb = _child_j(ch.get("buildings"))
+        bb = _child_migrate_blds(_child_j(ch.get("buildings")))
         b = bb.get(bkey) or {"lvl": 1, "prog": 0.0}
         nl = int(b.get("lvl", 1)) + 1
-        try:
-            from db import upgrade_cost as _guc, BUILDING_MAX_LEVEL as _bml
-        except Exception:
-            _guc, _bml = None, 50
-        if nl > int(_bml):
+        if nl > int(_CH_MAX):
             con.commit()
-            return {"ok": False, "msg": "🏰 سقفِ سطح — مثلِ خودِ بازی، ۵۰!"}
-        if _guc:
-            _gmap = {"farm": "farm", "mine": "mine", "wood": "woodshop"}
-            try:
-                cost = {kk: int(vv or 0) for kk, vv in dict(_guc(_gmap[bkey], nl)).items()
-                        if kk in ("gold", "wheat", "stone", "wood") and int(vv or 0)}
-            except Exception:
-                cost = {"gold": _child_upgrade_cost(nl)}
-        else:
-            cost = {"gold": _child_upgrade_cost(nl)}
+            return {"ok": False, "msg": f"🏰 سقفِ سطحِ ساختمانِ فرزند — {_CH_MAX}!"}
+        cost = _ch_cost(bkey, nl)
         row = cur.execute("SELECT gold, wheat, stone, wood FROM users WHERE user_id=?", (int(uid),)).fetchone()
         short = {k: v for k, v in cost.items() if v and (not row or int(row[{"gold": 0, "wheat": 1, "stone": 2, "wood": 3}[k]] or 0) < v)}
         if short:
