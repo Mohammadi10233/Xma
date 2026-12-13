@@ -115,8 +115,64 @@ def _craft_data():
 CRAFT_LVL = 12
 
 
+def _crafts_ensure(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS crafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+        recipe TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1,
+        ready_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)""")
+
+
+def craft_deliver(uid):
+    """V218: تحویلِ ساخته‌هایِ آماده — خروجی: [(نام, تعداد)]"""
+    from datetime import datetime as _dtm, timezone as _tz
+    W = _w()
+    recipes = _craft_data()
+    con = W._db_rw()
+    try:
+        cur = con.cursor()
+        _crafts_ensure(con)
+        now = _dtm.now(_tz.utc)
+        rows = cur.execute("SELECT id, recipe, qty FROM crafts WHERE user_id=? AND done=0 AND ready_at<=?",
+                           (int(uid), now.isoformat())).fetchall()
+        out = []
+        for rid, rkey, qty in rows:
+            recipe = recipes.get(rkey)
+            if not recipe:
+                continue
+            out_type, out_name, out_qty = recipe["output"]
+            total = int(out_qty) * int(qty)
+            if out_type == "army":
+                cur.execute("INSERT INTO army_units (user_id, unit_type, count) VALUES (?,?,?)"
+                            " ON CONFLICT(user_id, unit_type) DO UPDATE SET count = count + ?",
+                            (int(uid), out_name, total, total))
+            elif out_type == "food":
+                cur.execute("INSERT INTO army_food (user_id, food_type, count) VALUES (?,?,?)"
+                            " ON CONFLICT(user_id, food_type) DO UPDATE SET count = count + ?"
+                            " WHERE true",
+                            (int(uid), out_name, total, total))
+            else:
+                cur.execute("INSERT INTO inventory (user_id, item_type, item_name, quantity)"
+                            " VALUES (?,?,?,?) ON CONFLICT(user_id, item_type, item_name)"
+                            " DO UPDATE SET quantity = quantity + ?",
+                            (int(uid), out_type, out_name, total, total))
+            cur.execute("UPDATE crafts SET done=1 WHERE id=?", (rid,))
+            out.append((recipe["name"], total))
+        con.commit()
+        return out
+    except Exception as e:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        print(f"[miniapp] craft_deliver skip: {e}")
+        return []
+    finally:
+        con.close()
+
+
 def craft_of(uid):
-    """کاتالوگ ساخت + منابع کاربر (فقط-خواندنی)"""
+    """کاتالوگ ساخت + منابع کاربر + صفِ ساخت (V218)"""
+    from datetime import datetime as _dtm, timezone as _tz
     W = _w()
     recipes = _craft_data()
     con = sqlite3.connect(f"file:{W.DB_PATH}?mode=ro", uri=True, timeout=6)
@@ -130,10 +186,25 @@ def craft_of(uid):
         for r in con.execute("SELECT item_type, item_name, quantity FROM inventory WHERE user_id=?",
                              (int(uid),)):
             inv[f"{r['item_type']}:{r['item_name']}"] = r["quantity"]
+        now = _dtm.now(_tz.utc)
+        pend = []
+        for r in con.execute("SELECT recipe, qty, ready_at FROM crafts WHERE user_id=? AND done=0 ORDER BY ready_at",
+                             (int(uid),)).fetchall():
+            rc = recipes.get(r["recipe"], {})
+            try:
+                ra = _dtm.fromisoformat(r["ready_at"])
+                if ra.tzinfo is None:
+                    ra = ra.replace(tzinfo=_tz.utc)
+                left = max(0, int((ra - now).total_seconds() // 60)) + 1
+            except Exception:
+                left = int(rc.get("minutes", 5))
+            pend.append({"recipe": r["recipe"], "name": rc.get("name", r["recipe"]),
+                         "qty": int(r["qty"]), "left_min": left})
         return {"level": u["player_level"] or 1, "need_level": CRAFT_LVL,
                 "balance": {"gold": u["gold"], "wheat": u["wheat"], "stone": u["stone"],
                             "wood": u["wood"], "credit": u["credit"]},
-                "inventory": inv, "recipes": {k: dict(v) for k, v in recipes.items()}}
+                "inventory": inv, "recipes": {k: dict(v) for k, v in recipes.items()},
+                "pending": pend}
     except Exception as e:
         print(f"[miniapp] craft_of skip: {e}")
         return None
@@ -141,12 +212,14 @@ def craft_of(uid):
         con.close()
 
 
-def craft_do(uid, recipe_key):
-    """انجام ساخت — آینهٔ دقیق do_craft ربات"""
+def craft_do(uid, recipe_key, qty=1):
+    """انجام ساخت — V218: چندتایی + صفِ ۵ تا ۱۵ دقیقه‌ای"""
+    from datetime import datetime as _dtm, timedelta as _tdd, timezone as _tz
     recipes = _craft_data()
     recipe = recipes.get(recipe_key)
     if not recipe:
         return {"ok": False, "error": "bad_request"}
+    qty = max(1, min(10_000, int(qty or 1)))
     if not _rl_ok("craft", uid):
         return {"ok": False, "error": "rate"}
     W = _w()
@@ -166,29 +239,20 @@ def craft_do(uid, recipe_key):
             con.rollback()
             return {"ok": False, "error": "locked"}
         for res, amt in recipe["inputs"].items():
-            if (u[res] if res in ("wheat", "stone", "wood") else 0) < amt:
+            if (u[res] if res in ("wheat", "stone", "wood") else 0) < amt * qty:
                 con.rollback()
-                return {"ok": False, "error": "no_resource", "res": res, "need": amt}
+                return {"ok": False, "error": "no_resource", "res": res, "need": amt * qty}
         sets = ", ".join(f"{res}={res}-?" for res in recipe["inputs"])
         cur.execute(f"UPDATE users SET {sets} WHERE user_id=?",
-                    (*recipe["inputs"].values(), int(uid)))
-        out_type, out_name, out_qty = recipe["output"]
-        if out_type == "army":
-            cur.execute("INSERT INTO army_units (user_id, unit_type, count) VALUES (?,?,?)"
-                        " ON CONFLICT(user_id, unit_type) DO UPDATE SET count = count + ?",
-                        (int(uid), out_name, out_qty, out_qty))
-        elif out_type == "food":
-            cur.execute("INSERT INTO army_food (user_id, food_type, count) VALUES (?,?,?)"
-                        " ON CONFLICT(user_id, food_type) DO UPDATE SET count = count + ?"
-                        " WHERE true",
-                        (int(uid), out_name, out_qty, out_qty))
-        else:
-            cur.execute("INSERT INTO inventory (user_id, item_type, item_name, quantity)"
-                        " VALUES (?,?,?,?) ON CONFLICT(user_id, item_type, item_name)"
-                        " DO UPDATE SET quantity = quantity + ?",
-                        (int(uid), out_type, out_name, out_qty, out_qty))
+                    (*[v * qty for v in recipe["inputs"].values()], int(uid)))
+        # V218: واردِ صفِ کارگاه — بعد از minutes دقیقه تحویل می‌شود
+        _crafts_ensure(con)
+        ready_at = (_dtm.now(_tz.utc) + _tdd(minutes=int(recipe.get("minutes", 5)))).isoformat()
+        cur.execute("INSERT INTO crafts (user_id, recipe, qty, ready_at, done) VALUES (?,?,?,?,0)",
+                    (int(uid), recipe_key, qty, ready_at))
         con.commit()
-        return {"ok": True, "recipe": recipe_key, "name": recipe["name"], "qty": out_qty}
+        return {"ok": True, "recipe": recipe_key, "name": recipe["name"], "qty": qty,
+                "minutes": int(recipe.get("minutes", 5))}
     except Exception as e:
         try:
             con.rollback()
