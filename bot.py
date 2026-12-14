@@ -81,6 +81,14 @@ from handlers.medical import (cmd_medical, medical_menu_callback, medical_certif
                                medical_buy_medicine_callback, medical_immunity_callback,
                                medical_set_price_callback, medical_pay_callback,
                                medical_reject_pay_callback, medical_mercy_free_callback)
+from handlers.adv219_bot import (lab219_menu_cb, lab219_ronavisi_cb, lab219_tarjome_pick_cb,
+    lab219_tlev_cb, lab219_tgo_cb, lab219_clone_cb, cmd_tarjome,
+    lawyer_menu_cb, lawyer_join_cb, lawyer_cases_cb, lawyer_case_cb, lawyer_fine_cb,
+    lawyer_close_cb, lawyer_escalate_cb, lawyer_escalate_info_cb, lawyer_my_cb, lawyer_lb_cb,
+    pyramid_menu_cb, pyramid_build_cb, pyramid_move_cb,
+    productions_menu_cb, productions_collect_cb, productions_sell_menu_cb, productions_sell_cb,
+    warshop_menu_cb, warshop_buy_cb, etree_menu_cb, etree_build_cb,
+    trip_menu_cb, trip_create_cb, trip_start_cb, v219_tick, on_text_router)
 from handlers.genetics import (genetics_panel_cb, gene_my_cb, gene_info_cb, gene_info_tab_cb,
                                gene_request_decide_cb, cmd_gene_permit, gender_gate)
 from handlers.v95_features import (cmd_gharatgari, cmd_gold_machine, cmd_wheat_machine,
@@ -220,7 +228,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V218"  # V218 = «باتِ هرگز-خاموش-نمی‌ماند» کامل شد (cronِ صفِ همیشگی) + فرزندان: ۴ ساختمانِ فرمانِ مالک (گندم‌سازی/چوب‌بری/گنج‌سنگ/طلاسازی) با چرخهٔ انبار→خزانه→۱۵دقیقه + ساخت‌هایِ ۵-۱۵ دقیقه‌ای چندتایی (بات+مینی‌اپ) + فروشگاهِ مینی‌اپ = فروشگاهِ بات (پاریتیِ کامل + سپرها) + میدانِ نبرد: حریفِ بعدیِ پولی + ژنتیکِ واقعی + موجودیتِ مینی‌اپ با شکارِ کاربران + لشکرِ فقط-جلو + شیت‌هایِ پایدار + بازی‌ها هم‌مبدا + اشعار/باغ/پزشکی خفن‌تر + ده ایموجیِ متحرکِ فرعونی + عکسِ حماسیِ کارت‌ها — پایه: V217
+BOT_VERSION = "V219"  # V219 = سرپرستِ ضدِ شبح (تونلِ فال‌بک + کشتارِ گروه) + آزمایشگاهِ ژنتیک (رونویسی/ترجمه/همانندسازی) + وکیل + هرمِ کوچک + تولیدات + فروشگاهِ جنگی + درختِ موجودیت + گردشگریِ اسکندریه + حریفِ بعدیِ دکمه‌ای + ده ایموجیِ اختصاصیِ متحرک — پایه: V218
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -1292,6 +1300,52 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "event_back": await event_back_cb(update, ctx); return
         if data == "event_refresh": await event_refresh_cb(update, ctx); return
         if data.startswith("buyq_"): await buy_custom_start(update, ctx, data[5:]); return
+        # ═══ V219 (فرمان مالک) ═══
+        if data == "lab219_menu": await lab219_menu_cb(update, ctx); return
+        if data == "lab219_ronavisi": await lab219_ronavisi_cb(update, ctx); return
+        if data == "lab219_tarjome_pick": await lab219_tarjome_pick_cb(update, ctx); return
+        if data.startswith("lab219_tlev_"):
+            _p = data[12:].split("_"); await lab219_tlev_cb(update, ctx, int(_p[0])); return
+        if data.startswith("lab219_tgo_"):
+            _p = data[11:].split("_"); await lab219_tgo_cb(update, ctx, int(_p[0]), int(_p[1])); return
+        if data.startswith("lab219_clone_"):
+            await lab219_clone_cb(update, ctx, int(data[13:])); return
+        if data == "lawyer_menu": await lawyer_menu_cb(update, ctx); return
+        if data == "lawyer_join": await lawyer_join_cb(update, ctx); return
+        if data == "lawyer_cases": await lawyer_cases_cb(update, ctx); return
+        if data.startswith("lawyer_case_"):
+            await lawyer_case_cb(update, ctx, int(data[12:])); return
+        if data.startswith("lawyer_fine_"):
+            _p = data[12:].split("_"); await lawyer_fine_cb(update, ctx, int(_p[0]), _p[1], int(_p[2])); return
+        if data.startswith("lawyer_close_"):
+            await lawyer_close_cb(update, ctx, int(data[13:])); return
+        if data.startswith("lawyer_escalate_"):
+            await lawyer_escalate_cb(update, ctx, int(data[16:])); return
+        if data == "lawyer_escalate_info": await lawyer_escalate_info_cb(update, ctx); return
+        if data == "lawyer_my": await lawyer_my_cb(update, ctx); return
+        if data == "lawyer_lb": await lawyer_lb_cb(update, ctx); return
+        if data == "pyr219_menu": await pyramid_menu_cb(update, ctx); return
+        if data == "pyr219_build": await pyramid_build_cb(update, ctx); return
+        if data.startswith("pyr219_dep_"):
+            await pyramid_move_cb(update, ctx, data[11:], "deposit"); return
+        if data.startswith("pyr219_wd_"):
+            await pyramid_move_cb(update, ctx, data[10:], "withdraw"); return
+        if data == "prod219_menu": await productions_menu_cb(update, ctx); return
+        if data == "prod219_collect": await productions_collect_cb(update, ctx); return
+        if data == "prod219_sell_menu": await productions_sell_menu_cb(update, ctx); return
+        if data.startswith("prod219_sell_"):
+            _p = data[13:].split("_"); await productions_sell_cb(update, ctx, _p[0], int(_p[1])); return
+        if data == "war219_menu": await warshop_menu_cb(update, ctx); return
+        if data.startswith("war219_buy_"):
+            await warshop_buy_cb(update, ctx, data[11:]); return
+        if data == "etree219_menu": await etree_menu_cb(update, ctx); return
+        if data.startswith("etree219_"):
+            await etree_build_cb(update, ctx, data[9:]); return
+        if data == "trip219_menu": await trip_menu_cb(update, ctx); return
+        if data.startswith("trip219_group_"):
+            await trip_create_cb(update, ctx, int(data[14:])); return
+        if data == "trip219_solo": await trip_create_cb(update, ctx, 1); return
+        if data == "trip219_start": await trip_start_cb(update, ctx); return
         if data == "gene_my": await gene_my_cb(update, ctx); return
         if data == "gene_info": await gene_info_cb(update, ctx); return
         if data in ("gene_info_m", "gene_info_f", "gene_info_r", "gene_info_p", "gene_info_s"):
@@ -2905,9 +2959,18 @@ async def _run_bot_once():
     app.add_handler(CommandHandler("vzip", cmd_vzip))
     # V128: /ping بدون هیچ middleware و بدون دیتابیس - عیب‌یاب مطلق
     app.add_handler(CommandHandler("ping", cmd_ping))
+    app.add_handler(CommandHandler("tarjome", cmd_tarjome))  # V219: ترجمهٔ رونوشت
 
     # callback router
     app.add_handler(CallbackQueryHandler(callback_router))
+
+    # V219: ریپلایِ «شکایت» + جوینِ کدِ ۱۵ رقمیِ سفر — گروهِ جدا
+    async def _v219_text(update, ctx):
+        try:
+            await on_text_router(update, ctx)
+        except Exception as _e:
+            logger.error(f"v219 text: {_e}")
+    app.add_handler(MessageHandler(filters.TEXT & filters.ChatType.PRIVATE, _v219_text), group=2)
 
     # welcome handler - وقتی ربات به گروه اضافه می‌شود
     app.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, welcome_new_group))
@@ -2924,6 +2987,7 @@ async def _run_bot_once():
 
     # Jobs
     app.job_queue.run_repeating(production_tick, interval=PRODUCTION_TICK_SECONDS, first=10)
+    app.job_queue.run_repeating(v219_tick, interval=60, first=90)  # V219: آزمایشگاه/سفر/وکیل
     app.job_queue.run_repeating(cleanup_jail_freeze, interval=3600, first=60)
     # V82: کوییز هر 2 ساعت (7200 ثانیه) - قبلاً 20 دقیقه بود
     app.job_queue.run_repeating(quiz_tick, interval=7200, first=60)
