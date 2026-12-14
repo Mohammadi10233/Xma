@@ -9,7 +9,7 @@ import sys
 import time
 
 log_path = sys.argv[1] if len(sys.argv) > 1 else "/tmp/cloudflared.log"
-deadline = time.time() + 120  # V194.4.1: حداکثر ۱۲۰ ثانیه صبر
+deadline = time.time() + int(os.environ.get('CF_WAIT') or 120)  # V219.2: صبرِ قابلِ تنظیم
 pat = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 
 # V202-NGROK: دامنهٔ ثابتِ ngrok — URL از محیطِ وارک‌فلو می‌آید و پارسِ لاگ لازم نیست.
