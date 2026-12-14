@@ -295,7 +295,20 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             win_chance -= await gene_battle_bonus(db, defender_id)
         except Exception:
             pass
+        # V219: مصرفِ خودکارِ آیتم‌هایِ جنگی در اولینِ عمل
+        try:
+            from handlers.adv219 import warshop_consume
+            if await warshop_consume(int(attacker_id), "super_sword"):
+                win_chance += 0.17  # شمشیرِ ابرقدرتی: قدرت ۷۰٪ بیشتر
+        except Exception:
+            pass
         win_chance = max(0.20, min(0.85, win_chance))  # حداقل 20٪، حداکثر 85٪
+        _war_deadly = False
+        try:
+            from handlers.adv219 import warshop_consume as _wc
+            _war_deadly = await _wc(int(attacker_id), "deadly_potion")
+        except Exception:
+            pass
         attacker_wins = random.random() < win_chance
         if not attacker_wins:
             # مهاجم باخت - مدافع پیروز می‌شه
