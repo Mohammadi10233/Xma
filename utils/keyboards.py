@@ -467,8 +467,21 @@ def advanced_menu_kb(player_level=1):
     rows.append([IKB("🔺 اهرام" if player_level >= 19 else "🔒", "pyramids_start",
                      COLOR_YELLOW if player_level >= 19 else COLOR_RED)])
     # V181 (فرمان مالک): موجودیت — «پیشرفته»، از سطح 30 فانی
-    rows.append([IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "entity_race_menu",
+    # V219: وکیل «قبل و کنارِ موجودیت» + تولیدات «کنار و جلوی وکیل» (فرمانِ مالک)
+    rows.append([IKB("⚔️ تولیدات" if player_level >= 27 else "🔒", "prod219_menu",
+                     COLOR_GREEN if player_level >= 27 else COLOR_RED),
+                 IKB("⚖️ وکیل" if player_level >= 23 else "🔒", "lawyer_menu",
+                     COLOR_GREEN if player_level >= 23 else COLOR_RED),
+                 IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "entity_race_menu",
                      COLOR_YELLOW if player_level >= 30 else COLOR_RED)])
+    rows.append([IKB("🗿 هرمِ کوچک" if player_level >= 24 else "🔒", "pyr219_menu",
+                     COLOR_YELLOW if player_level >= 24 else COLOR_RED),
+                 IKB("⚔️ فروشگاهِ جنگی" if player_level >= 29 else "🔒", "war219_menu",
+                     COLOR_RED if player_level >= 29 else COLOR_RED)])
+    rows.append([IKB("🌱 درختِ موجودیت" if player_level >= 33 else "🔒", "etree219_menu",
+                     COLOR_GREEN if player_level >= 33 else COLOR_RED),
+                 IKB("✈️ گردشگری" if player_level >= 34 else "🔒", "trip219_menu",
+                     COLOR_GREEN if player_level >= 34 else COLOR_RED)])
     rows.append([IKB("🔙", "main_menu", COLOR_BLUE)])
     return KB(rows)
 
