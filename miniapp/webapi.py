@@ -654,7 +654,7 @@ REROLL_COST = {"gold": 50, "wheat": 50, "stone": 3, "wood": 3}
 _BATTLE_PREVIEW = {}  # uid → {"foe": uid, "ts": float, "chance": float}
 
 
-def _battle_battle_gene_mult(cur, uid):
+def _battle_gene_mult(cur, uid):
     """ضریبِ ژنتیکیِ نبرد — ژنِ قدرت (str) و ایمنی (imm) واقعاً اثر دارند 🧬"""
     r = cur.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
     try:
