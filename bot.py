@@ -3356,6 +3356,7 @@ async def _health():
     """سلامتِ سرویس — وارک‌فلو و تونل با همین چک می‌کنند بات زنده است"""
     return JSONResponse({"ok": True, "service": "pharaoh-empire-bot",
                          "version": BOT_VERSION, "mode": "webhook",
+                         "run_id": os.environ.get("GITHUB_RUN_ID") or "local",
                          "ptb_ready": _PTB_APP is not None})
 
 
