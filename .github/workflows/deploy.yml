@@ -100,6 +100,25 @@ jobs:
               sleep 10
             done
           fi
+          # ─── V219.2: بازوی دومِ ضدِ شبح — تونلِ Quickِ کلادفلرِ همیشه-روشن ───
+          # (VMهایِ یتیم فقط دامنهٔ ثابتِ ngrok را گروگان می‌گیرند؛ URLِ تصادفیِ کلادفلرِ
+          #  هر VM اختصاصیِ خودش است و هیچ شبحی نمی‌تواند ادعایش کند)
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared || true
+          CF_URL=""
+          if command -v cloudflared >/dev/null 2>&1; then
+            rm -f /tmp/cf_always.log
+            nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cf_always.log >/dev/null 2>&1 &
+            for i in 1 2 3 4 5 6 7 8; do
+              sleep 5
+              CF_URL=$(python deploy/tunnel_url.py /tmp/cf_always.log 2>/dev/null || true)
+              [ -n "$CF_URL" ] && break
+            done
+          fi
+          if [ -n "$CF_URL" ]; then
+            echo "CF_TUNNEL_URL=$CF_URL" >> "$GITHUB_ENV"
+            echo "🌐 بازویِ دومِ کلادفلر: $CF_URL"
+          fi
           if [ -n "$TUNNEL_URL" ]; then
             echo "TUNNEL_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
             echo "🌐 تونل: $TUNNEL_URL"
