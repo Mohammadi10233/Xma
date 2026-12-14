@@ -292,6 +292,22 @@ async def entity_bite_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, victim
                 _victim_drained = _vlk
         except Exception:
             _victim_drained = None
+        # ═══ V219 (فرمان مالک): پودرِ OPTA — اگر قربانی داشت، انرژیِ مهاجم صفر می‌شود 💀
+        try:
+            from handlers.adv219 import warshop_consume
+            if await warshop_consume(int(victim_id), "opta_powder"):
+                await db.execute("UPDATE entity_users SET energy_pct=0 WHERE user_id=?", (int(user.id),))
+                await db.commit()
+                try:
+                    await msg.reply_text("💀 <b>پودرِ OPTA!</b> قربانی پودرِ OPTA داشت — کلِ انرژیِ تو صفر شد! 🗿",
+                                         parse_mode="HTML")
+                    await ctx.bot.send_message(int(victim_id),
+                                               "💀 <b>پودرِ OPTA مصرف شد!</b> مهاجمِ موجودیت از انرژیِ کامل به صفر رسید — عالی دفاع کردی!",
+                                               parse_mode="HTML")
+                except Exception:
+                    pass
+        except Exception:
+            pass
         victim_loss = {}
         for k, _ in REWARD_LINES:
             have = v_user[k] if k in v_user.keys() else 0
