@@ -15,7 +15,9 @@ pat = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 # V202-NGROK: دامنهٔ ثابتِ ngrok — URL از محیطِ وارک‌فلو می‌آید و پارسِ لاگ لازم نیست.
 # شرطِ endswith برای اینکه ری‌استارتِ کلادفلر در supervisor با TUNNEL_URLِ قدیمی اشتباه نشود.
 _ngrok_domain = (os.environ.get("NGROK_DOMAIN") or "").strip()
-if _ngrok_domain and (os.environ.get("TUNNEL_URL") or "").strip().endswith(_ngrok_domain):
+if (os.environ.get("TUNNEL_URL_FORCE") or "").strip() == "1" and (os.environ.get("TUNNEL_URL") or "").strip().startswith("https://"):
+    url = os.environ["TUNNEL_URL"].strip()  # V219: فال‌بکِ ضدِ شبح — URLِ صریح
+elif _ngrok_domain and (os.environ.get("TUNNEL_URL") or "").strip().endswith(_ngrok_domain):
     url = os.environ["TUNNEL_URL"].strip()
 else:
     url = None
