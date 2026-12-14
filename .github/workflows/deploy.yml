@@ -75,14 +75,27 @@ jobs:
               nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
               for i in 1 2 3 4 5 6; do
                 sleep 5
-                # هر پاسخِ HTTP (حتی 502 چون uvicorn هنوز بالا نیامده) یعنی لبهٔ ngrok زنده است
-                if curl -s -m 10 -o /dev/null -H "ngrok-skip-browser-warning: 1" "https://$NGROK_DOMAIN/"; then
+                # V219.2c: فقط پاسخی که run_idِ «همین ران» دارد مالِ ماست (ضدِ شبح!)
+                if curl -s -m 10 -H "ngrok-skip-browser-warning: 1" "https://$NGROK_DOMAIN/api/health" 2>/dev/null | grep -q "\"run_id\":\"$GITHUB_RUN_ID\""; then
                   TUNNEL_URL="https://$NGROK_DOMAIN"
-                  echo "✅ تونلِ ثابتِ ngrok آماده شد"
+                  echo "✅ تونلِ ثابتِ ngrok از آنِ همین ران شد"
                   break
                 fi
               done
-              [ -z "$TUNNEL_URL" ] && { pkill -f "ngrok http" 2>/dev/null || true; echo "⚠️ ngrok جواب نداد — فال‌بکِ کلادفلر"; }
+            fi
+            # ─── V219.2c: بازوی دوم — ngrok تصادفی (URLِ تصادفی هیچ شبحی نمی‌تواند ادعا کند) ───
+            if [ -z "$TUNNEL_URL" ]; then
+              echo "👻 دامنهٔ ثابت در دستِ شبح است — ngrok تصادفی بالا می‌آید"
+              pkill -f "ngrok http" 2>/dev/null || true
+              sleep 2
+              rm -f /tmp/ngrok_r.log
+              nohup ngrok http 7860 --log /tmp/ngrok_r.log --log-format logfmt >/dev/null 2>&1 &
+              for i in 1 2 3 4 5 6 7 8; do
+                sleep 3
+                TUNNEL_URL=$(curl -s -m 5 localhost:4040/api/tunnels 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['tunnels'][0]['public_url'])" 2>/dev/null || true)
+                [ -n "$TUNNEL_URL" ] && { echo "✅ تونلِ تصادفی: $TUNNEL_URL"; break; }
+              done
+              [ -z "$TUNNEL_URL" ] && { pkill -f "ngrok http" 2>/dev/null || true; echo "⚠️ ngrok تصادفی هم نشد — فال‌بکِ Polling"; }
             fi
           fi
           # ─── فال‌بک: تونلِ چرخانِ کلادفلر (سبدومینِ تصادفی — منطقِ قبلی) ───
