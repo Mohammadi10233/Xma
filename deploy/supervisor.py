@@ -183,12 +183,35 @@ def main():
         except Exception:
             return {}
 
+    # V219.2: مدلِ دو-تونلی — بازویِ دوم (کلادفلرِ Quick از استپِ وارک‌فلو) همیشه در دسترس
+    cf_url = (os.environ.get("CF_TUNNEL_URL") or "").strip()
+    if cf_url:
+        print(f"🌐 بازویِ دومِ کلادفلر از وارک‌فلو: {cf_url}", flush=True)
+
+    def activate_tunnel(url, tag):
+        """تونلِ فعال: وبهوک + api_base — بازگشتِ موفقیت"""
+        nonlocal tunnel_url
+        tunnel_url = url
+        os.environ["TUNNEL_URL"] = url
+        time.sleep(10)
+        r1 = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
+                             url, "--force"], capture_output=True, text=True,
+                            env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10", "WEBHOOK_RETRY_MAX": "5"})
+        r2 = subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"),
+                             "/tmp/cf_always.log"], capture_output=True, text=True,
+                            env={**os.environ, "TUNNEL_URL": url, "TUNNEL_URL_FORCE": "1"})
+        print(f"✅ تونلِ فعال: {tag} {url} | وبهوک: {(r1.stdout or r1.stderr or '').strip()[:80]}", flush=True)
+        return True
+
     ngrok_ready = False
     if NGROK_DOMAIN and NGROK_TOKEN:
         st, gver = ngrok_state()
         if st == "ghost":
-            print(f"👻 دامنهٔ ثابت در دستِ یک جلسهٔ قدیمی است (نسخهٔ {gver}) — «حالتِ شبح»:", flush=True)
-            print("   باتِ ما با تونلِ Quickِ کلادفلر کاملاً زنده می‌ماند؛ هر ۱۰ دقیقه دامنهٔ ثابت را می‌پرسیم.", flush=True)
+            print(f"👻 دامنهٔ ثابت در دستِ یک جلسهٔ قدیمی است ({gver}) — تونلِ اختصاصیِ کلادفلرِ خودم:", flush=True)
+            if cf_url:
+                activate_tunnel(cf_url, "کلادفلر")
+            else:
+                print("⚠️ CF_TUNNEL_URL نیامده — هر ۱۰ دقیقه دامنه را می‌پرسم", flush=True)
         else:
             start_ngrok()
             st2, _v2 = ngrok_state()
@@ -197,35 +220,24 @@ def main():
             tunnel_url = f"https://{NGROK_DOMAIN}"
             os.environ["TUNNEL_URL"] = tunnel_url
             print(f"🚇 ngrok ثابت فعال: {tunnel_url}", flush=True)
-        else:
-            # فال‌بکِ V219: تونلِ Quick + وبهوک + api_base — اگر باینری نبود، بی‌سروصدا رد شو
+        elif not cf_url:
+            # هیچ‌کدام؟ کلادفلرِ داخلی را همین‌جا بالا بیاور
             try:
                 if shutil.which("cloudflared") is None:
-                    raise FileNotFoundError("cloudflared نصب نیست")
-                cf_pid0 = None
-                log = "/tmp/cloudflared_boot.log"
-                _p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
-                                       "--logfile", log],
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-                cf_pid0 = _p.pid
-                cf_pid = cf_pid0
-                new_url = get_tunnel_url(log, timeout=60)
-                if new_url:
-                    tunnel_url = new_url
-                    os.environ["TUNNEL_URL"] = tunnel_url
-                    print(f"🌐 فال‌بکِ کلادفلر فعال: {tunnel_url}", flush=True)
-                    time.sleep(12)
-                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                    tunnel_url, "--force"], capture_output=True, text=True,
-                                   env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10", "WEBHOOK_RETRY_MAX": "5"})
-                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"),
-                                    "/tmp/cloudflared_boot.log"], capture_output=True, text=True,
-                                   env={**os.environ, "TUNNEL_URL": tunnel_url, "TUNNEL_URL_FORCE": "1"})
-                else:
-                    print("⚠️ تونلِ Quick هم نیامد — دوره‌هایِ بعد تلاش می‌کنیم", flush=True)
-            except FileNotFoundError as _nfe:
-                print(f"⚠️ فال‌بکِ کلادفلر ممکن نیست ({_nfe}) — بات با Pollingِ خودکار زنده می‌ماند و "
-                      "هر ۱۰ دقیقه دامنهٔ ثابت را می‌پرسد", flush=True)
+                    subprocess.run(["wget", "-q", "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64",
+                                    "-O", "/usr/local/bin/cloudflared"], timeout=120)
+                    subprocess.run(["chmod", "+x", "/usr/local/bin/cloudflared"], timeout=15)
+                if shutil.which("cloudflared"):
+                    log = "/tmp/cf_boot.log"
+                    _p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
+                                           "--logfile", log],
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                    cf_pid = _p.pid
+                    cf_url = get_tunnel_url(log, timeout=60) or ""
+                    if cf_url:
+                        activate_tunnel(cf_url, "کلادفلرِ داخلی")
+            except Exception as _e:
+                print(f"⚠️ کلادفلرِ داخلی نشد: {_e} — فال‌بکِ Pollingِ بات زنده است", flush=True)
     tunnel_n = 0
     no_url_cycles = 0
     last_probe = 0.0
@@ -311,36 +323,31 @@ def main():
         if NGROK_DOMAIN and NGROK_TOKEN:
             st, gver = ngrok_state()
             if st == "ghost":
-                # دامنه در دستِ شبح — تونلِ Quickِ خودمان را زنده نگه دار
-                if not tunnel_alive(cf_proc, cf_pid):
-                    print("👻 شبح روی دامنه است و تونلِ Quickِ ما مرده — تونلِ تازه...", flush=True)
-                    restart_tunnel("فال‌بکِ ضدِ شبح")
+                # دامنه در دستِ شبح — اگر فعالِ ما ngrok نیست، کلادفلر را مطمئن کن
+                if tunnel_url and tunnel_url.endswith(NGROK_DOMAIN):
+                    if cf_url and tunnel_alive(cf_proc, cf_pid):
+                        activate_tunnel(cf_url, "کلادفلر (سوییچِ ضدِ شبح)")
+                    else:
+                        start_ngrok()
+                        st2, _ = ngrok_state()
+                        if st2 != "ours":
+                            restart_tunnel("شبح روی دامنه")
                 if time.time() - last_probe >= 600:
                     last_probe = time.time()
-                    print(f"👻 پروبِ دامنهٔ ثابت: هنوز شبح (نسخهٔ {gver}) — کلادفلر کار می‌کند", flush=True)
+                    print(f"👻 پروبِ دامنهٔ ثابت: هنوز شبح ({gver}) — تونلِ خودم کار می‌کند: {tunnel_url}", flush=True)
             elif st == "free":
-                # لبه بی‌صاحب یا بک‌اندِ مرده — تلاش برایِ تصاحب
+                # لبه بی‌صاحب — تلاش برایِ تصاحب
                 start_ngrok()
                 st2, _ = ngrok_state()
                 if st2 == "ours":
-                    tunnel_url = f"https://{NGROK_DOMAIN}"
-                    os.environ["TUNNEL_URL"] = tunnel_url
                     try:
-                        if cf_proc is not None:
-                            cf_proc.terminate()
                         if cf_pid:
                             os.kill(cf_pid, signal.SIGTERM)
                     except Exception:
                         pass
-                    cf_proc, cf_pid = None, None
-                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                    tunnel_url, "--force"], capture_output=True, text=True,
-                                   env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10", "WEBHOOK_RETRY_MAX": "5"})
-                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"), "/tmp/ngrok.log"],
-                                   capture_output=True, text=True,
-                                   env={**os.environ, "TUNNEL_URL": tunnel_url, "TUNNEL_URL_FORCE": "1"})
-                    print(f"🚇 دامنهٔ ثابت آزاد شد و از آنِ ما شد: {tunnel_url} — برگشت از فال‌بک", flush=True)
-            # st == "ours" → همه‌چیز سالم
+                    activate_tunnel(f"https://{NGROK_DOMAIN}", "ngrokِ ثابت (تصاحب)")
+                    print("🚇 دامنهٔ ثابت آزاد شد و از آنِ ما شد — برگشت از کلادفلر", flush=True)
+            # st == "ours" و فعال=ngrok → همه‌چیز سالم
         elif not tunnel_alive(cf_proc, cf_pid):
             restart_tunnel("cloudflared مُرد")
 
