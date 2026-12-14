@@ -13,6 +13,7 @@
 • هر ۱۰ دقیقه: اسنپ‌شاتِ رمزشدهٔ دیتابیس → Release
 قراردادِ خاموشی: SIGTERM (لغوِ جاب) → آخرین اسنپ‌شات روی Release موجود است."""
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -197,28 +198,34 @@ def main():
             os.environ["TUNNEL_URL"] = tunnel_url
             print(f"🚇 ngrok ثابت فعال: {tunnel_url}", flush=True)
         else:
-            # فال‌بکِ V219: تونلِ Quick + وبهوک + api_base
-            cf_pid0 = None
-            log = "/tmp/cloudflared_boot.log"
-            _p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
-                                   "--logfile", log],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-            cf_pid0 = _p.pid
-            cf_pid = cf_pid0
-            new_url = get_tunnel_url(log, timeout=60)
-            if new_url:
-                tunnel_url = new_url
-                os.environ["TUNNEL_URL"] = tunnel_url
-                print(f"🌐 فال‌بکِ کلادفلر فعال: {tunnel_url}", flush=True)
-                time.sleep(12)
-                subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
-                                tunnel_url, "--force"], capture_output=True, text=True,
-                               env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10", "WEBHOOK_RETRY_MAX": "5"})
-                subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"),
-                               "/tmp/cloudflared_boot.log"], capture_output=True, text=True,
-                               env={**os.environ, "TUNNEL_URL": tunnel_url, "TUNNEL_URL_FORCE": "1"})
-            else:
-                print("⚠️ تونلِ Quick هم نیامد — دوره‌هایِ بعد تلاش می‌کنیم", flush=True)
+            # فال‌بکِ V219: تونلِ Quick + وبهوک + api_base — اگر باینری نبود، بی‌سروصدا رد شو
+            try:
+                if shutil.which("cloudflared") is None:
+                    raise FileNotFoundError("cloudflared نصب نیست")
+                cf_pid0 = None
+                log = "/tmp/cloudflared_boot.log"
+                _p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://localhost:{PORT}",
+                                       "--logfile", log],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                cf_pid0 = _p.pid
+                cf_pid = cf_pid0
+                new_url = get_tunnel_url(log, timeout=60)
+                if new_url:
+                    tunnel_url = new_url
+                    os.environ["TUNNEL_URL"] = tunnel_url
+                    print(f"🌐 فال‌بکِ کلادفلر فعال: {tunnel_url}", flush=True)
+                    time.sleep(12)
+                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "set_webhook.py"),
+                                    tunnel_url, "--force"], capture_output=True, text=True,
+                                   env={**os.environ, "WEBHOOK_INITIAL_DELAY": "10", "WEBHOOK_RETRY_MAX": "5"})
+                    subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "tunnel_url.py"),
+                                    "/tmp/cloudflared_boot.log"], capture_output=True, text=True,
+                                   env={**os.environ, "TUNNEL_URL": tunnel_url, "TUNNEL_URL_FORCE": "1"})
+                else:
+                    print("⚠️ تونلِ Quick هم نیامد — دوره‌هایِ بعد تلاش می‌کنیم", flush=True)
+            except FileNotFoundError as _nfe:
+                print(f"⚠️ فال‌بکِ کلادفلر ممکن نیست ({_nfe}) — بات با Pollingِ خودکار زنده می‌ماند و "
+                      "هر ۱۰ دقیقه دامنهٔ ثابت را می‌پرسد", flush=True)
     tunnel_n = 0
     no_url_cycles = 0
     last_probe = 0.0
