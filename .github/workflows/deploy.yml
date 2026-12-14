@@ -109,10 +109,11 @@ jobs:
           if command -v cloudflared >/dev/null 2>&1; then
             rm -f /tmp/cf_always.log
             nohup cloudflared tunnel --url http://localhost:7860 --logfile /tmp/cf_always.log >/dev/null 2>&1 &
-            for i in 1 2 3 4 5 6 7 8; do
-              sleep 5
-              CF_URL=$(python deploy/tunnel_url.py /tmp/cf_always.log 2>/dev/null || true)
+            for i in 1 2 3 4 5 6; do
+              sleep 4
+              CF_URL=$(timeout 22 env CF_WAIT=18 python deploy/tunnel_url.py /tmp/cf_always.log 2>/dev/null || true)
               [ -n "$CF_URL" ] && break
+              echo "⏳ تلاشِ $i برایِ URLِ کلادفلر..."
             done
           fi
           if [ -n "$CF_URL" ]; then
