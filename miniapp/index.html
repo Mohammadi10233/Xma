@@ -608,6 +608,62 @@ body{padding-top:26px}
   </section>
 
   <!-- میدان نبرد (فرعونی) -->
+  <section class="page" id="pg-lab">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🔬 آزمایشگاهِ ژنتیک — رونویسی / ترجمه / همانندسازی</div>
+      <div id="lab-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-lawyer">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">⚖️ دیوانِ وکلایِ امپراتوری</div>
+      <div id="lw-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-pyr">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🗿 هرمِ کوچکِ شخصی</div>
+      <div id="pyr-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-prod">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🏭 کارگاهِ تولیدات</div>
+      <div id="prod-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-warshop">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">⚔️ فروشگاهِ جنگی</div>
+      <div id="war-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-etree">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">🌱 درختِ موجودیت</div>
+      <div id="etree-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
+  <section class="page" id="pg-trip">
+    <div class="panel">
+      <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">✈️ گردشگریِ فرعونی — اسکندریه</div>
+      <div id="trip-body"><div class="hint">☥ …</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
   <section class="page" id="pg-entity">
     <div class="panel">
       <video class="pimg vst" src="img/st_attack.webm" autoplay loop muted playsinline preload="metadata" alt="موجودیت"></video>
@@ -1267,10 +1323,10 @@ body{padding-top:26px}
   if (tg) { try{ tg.ready(); tg.expand(); tg.setHeaderColor('#0c0a07'); tg.setBackgroundColor('#0c0a07'); }catch(e){} }
   var $ = function(id){ return document.getElementById(id); };
   // ═══ V218: ایموجی‌هایِ متحرکِ فرعونی — window.pe('crown') ═══
-  window.PE_MAP = {crown:['👑','pe-crown'], camel:['🐫','pe-camel'], nile:['🌊','pe-nile'],
-    clash:['⚔️','pe-clash'], urn:['🏺','pe-urn'], spark:['✨','pe-spark'],
-    fire:['🔥','pe-fire'], coin:['💰','pe-coin'], scarab:['🪲','pe-scarab'], moon:['🌙','pe-moon']};
-  window.pe = function(k){ var e = window.PE_MAP[k] || ['','']; return '<span class="pe ' + e[1] + '">' + e[0] + '</span>'; };
+  // V219 (فرمان مالک): ده ایموجیِ اختصاصیِ متحرک — هنرِ فرعونیِ خودمان + انیمیشنِ WebP
+  window.PE_MAP = {crown:'👑', pharaoh:'𓂀', scarab:'🪲', moon:'🌙', camel:'🐫',
+    clash:'⚔️', urn:'🏺', coin:'💰', fire:'🔥', nile:'🌊'};
+  window.pe = function(k){ return '<img class="pe" src="img/pe/' + k + '.webp" alt="" style="width:1.35em;height:1.35em;vertical-align:-0.25em">'; };
 
   // V194.5 — تشخیصِ محیطِ تلگرام حتی وقتی SDK دیر می‌رسد یا کلاینت fork است:
   // تلگرام داده‌های امضاشده را همیشه در location.hash می‌گذارد (tgWebAppData=...)
@@ -1768,16 +1824,22 @@ body{padding-top:26px}
       f(); giftTimer=setInterval(f,1000);
     }
   }
+  // V219: تبدیلِ :name: به ایموجیِ اختصاصیِ متحرک در متنِ چت
+  window.peRender = function(text){
+    return String(text||'').replace(/:(crown|pharaoh|scarab|moon|camel|clash|urn|coin|fire|nile):/g, function(_, k){
+      return window.pe(k);
+    });
+  };
   (function(){
     var row = document.getElementById('ai-pe'); if(!row) return;
     row.innerHTML = Object.keys(window.PE_MAP).map(function(k){
-      return '<button class="pe-btn" data-pek="' + k + '">' + window.pe(k) + '</button>';
+      return '<button class="pe-btn" data-pek="' + k + '" title="' + k + '">' + window.pe(k) + '</button>';
     }).join('');
     row.querySelectorAll('button[data-pek]').forEach(function(pb){
       pb.onclick = function(){
         var inp = document.getElementById('ai-in');
         if(!inp) return;
-        var e = window.PE_MAP[pb.getAttribute('data-pek')][0];
+        var e = ':' + pb.getAttribute('data-pek') + ':';
         inp.value = (inp.value || '') + ' ' + e;
         inp.focus(); haptic('light');
       };
@@ -1917,7 +1979,13 @@ body{padding-top:26px}
     if(BAL.sword_count!==undefined && Number(BAL.sword_count)<1){
       btn.disabled=true; btn.textContent='🗡 شمشیر نداری — از فروشگاه بخر';
     } else { btn.disabled=false; btn.textContent='🎲 حمله به حریف تصادفی — 1 شمشیر'; }
-    battlePreview(false);
+    // V219 (فرمان مالک): پیش‌نمایشِ حریف خودکار نیست — فقط با دکمه
+    var box=$('b-foe');
+    if(box && !box.dataset.loaded){
+      box.style.display='block';
+      box.innerHTML='<button class="buy" id="b-foe-show" style="width:100%">🎯 دیدنِ حریفِ بعدی</button>';
+      box.querySelector('#b-foe-show').onclick=function(){ battlePreview(false); };
+    }
   }
   function _rc(v){ return Math.round((v||0)*100); }
   function battlePreview(reroll){
@@ -1940,6 +2008,7 @@ body{padding-top:26px}
         +'<div style="font-size:12px;margin-top:3px">شانسِ پیروزیِ تخمینی: <b style="color:'+(pct>=55?'var(--green)':pct>=35?'var(--gold)':'var(--red)')+'">'+pct+'٪</b></div>'
         +'<button class="buy" id="b-reroll" style="width:100%;margin-top:8px">🔄 حریفِ بعدی — ۵۰💰 + ۵۰🌾 + ۳🪨 + ۳🪵</button>';
       box.querySelector('#b-reroll').onclick=function(){ haptic('light'); battlePreview(true); };
+      box.dataset.loaded = '1';
       var go=$('b-foe-go');
       go.style.display='block';
       go.onclick=function(){ doBattle(); };
@@ -2792,17 +2861,17 @@ function aiTyping(on) {
 function aiGreet() {
   if (AI.greeted) return;
   AI.greeted = true;
-  aiPush('bot', aiMD(
+  aiPush('bot', window.peRender(aiMD(
     "## 𓂀 درود بر تو ای فرعون!\nمن **فرعون** هستم — با مغزِ هوش مصنوعیِ واقعی که کلِ امپراتوری را می‌فهمد: خزانه‌ات، ساختمان‌هایت، ژن‌هایت و همهٔ قوانینِ معبد.\n\n"
     + "- دکمه‌های زیر را لمس کن تا عمیق فکر کنم و جوابِ جدولی و دقیق بدهم\n"
-    + "- یا سؤالت را بنویس — هر چیزی، حتی قصهٔ فرعونیِ امپراتوری‌ات\n\n`سقفِ گفتگو: ۴۰ پیام در روز`"));
+    + "- یا سؤالت را بنویس — هر چیزی، حتی قصهٔ فرعونیِ امپراتوری‌ات\n\n`سقفِ گفتگو: ۴۰ پیام در روز`")));
 }
 function aiSend(txt) {
   var inp = document.getElementById('ai-in');
   var t = (txt !== undefined && txt !== null ? String(txt) : (inp ? inp.value : '')).trim();
   if (!t || AI.busy) return;
   if (inp) inp.value = '';
-  aiPush('me', esc(t).replace(/\n/g, '<br>'));
+  aiPush('me', window.peRender(esc(t).replace(/\n/g, '<br>')));
   AI.busy = true;
   aiTyping(true);
   var sb = document.getElementById('ai-send');
@@ -2824,14 +2893,14 @@ function aiSend(txt) {
           try { var ab = bub.querySelectorAll('.ai-acts button')[2]; if (ab) ab.textContent = '📨 عکس به چت'; } catch (e) {} }
         haptic('heavy');
       } else if (j && j.error === 'limit') {
-        aiPush('bot', aiMD('## 🖼 سقفِ تصویرِ امروز پر شد\nفردا **۱۰ تصویرِ تازه** داری ای فرعون!'));
+        aiPush('bot', window.peRender(aiMD('## 🖼 سقفِ تصویرِ امروز پر شد\nفردا **۱۰ تصویرِ تازه** داری ای فرعون!')));
       } else {
-        aiPush('bot', aiMD('⚠️ **آتلیهٔ فرعون موقتاً بسته است** — چند لحظه بعد دوباره بزن.'));
+        aiPush('bot', window.peRender(aiMD('⚠️ **آتلیهٔ فرعون موقتاً بسته است** — چند لحظه بعد دوباره بزن.')));
       }
     }, {text: prompt, style: AI.imgStyle || 'epic'}, function() {
       AI.busy = false; aiTyping(false);
       if (sb) { sb.disabled = false; sb.textContent = '➤'; }
-      aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بفرست.'));
+      aiPush('bot', window.peRender(aiMD('📡 **اتصال قطع شد** — دوباره بفرست.')));
     });
     return;
   }
@@ -2843,19 +2912,19 @@ function aiSend(txt) {
     if (j && j.ok) {
       AI.left = j.remaining; AI.limit = j.limit;
       aiCounter();
-      aiPush('bot', aiMD(j.reply), j.reply);
+      aiPush('bot', window.peRender(aiMD(j.reply)), j.reply);
       haptic('light');
     } else if (j && j.error === 'limit') {
       AI.left = 0; AI.limit = j.limit || 40; aiCounter();
-      aiPush('bot', aiMD('## 🚫 سقفِ امروز پر شد\n' + fmt(j.limit || 40) + ' پیامِ امروزت تمام شد ای فرعون — **فردا** دوباره بیا!'), 'سقف امروز پر شد');
+      aiPush('bot', window.peRender(aiMD('## 🚫 سقفِ امروز پر شد\n' + fmt(j.limit || 40) + ' پیامِ امروزت تمام شد ای فرعون — **فردا** دوباره بیا!'), 'سقف امروز پر شد'));
     } else {
-      aiPush('bot', aiMD('⚠️ **معبد موقتاً در دسترس نیست** — چند لحظه بعد دوباره بپرس.'));
+      aiPush('bot', window.peRender(aiMD('⚠️ **معبد موقتاً در دسترس نیست** — چند لحظه بعد دوباره بپرس.')));
     }
   }, {text: t}, function() {
     AI.busy = false;
     aiTyping(false);
     if (sb) { sb.disabled = false; sb.textContent = '➤'; }
-    aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بفرست ای فرعون.'));
+    aiPush('bot', window.peRender(aiMD('📡 **اتصال قطع شد** — دوباره بفرست ای فرعون.')));
   });
 }
 function aiRegen() {
@@ -2869,15 +2938,15 @@ function aiRegen() {
     if (sb) { sb.disabled = false; sb.textContent = '➤'; }
     if (j && j.ok) {
       AI.left = j.remaining; aiCounter();
-      aiPush('bot', aiMD(j.reply), j.reply);
+      aiPush('bot', window.peRender(aiMD(j.reply)), j.reply);
       haptic('light');
     } else {
-      aiPush('bot', aiMD('⚠️ بازتولید نشد — دوباره بزن.'));
+      aiPush('bot', window.peRender(aiMD('⚠️ بازتولید نشد — دوباره بزن.')));
     }
   }, {text: AI.lastQ, regen: true}, function() {
     AI.busy = false; aiTyping(false);
     if (sb) { sb.disabled = false; sb.textContent = '➤'; }
-    aiPush('bot', aiMD('📡 **اتصال قطع شد** — دوباره بزن.'));
+    aiPush('bot', window.peRender(aiMD('📡 **اتصال قطع شد** — دوباره بزن.')));
   });
 }
 (function() {
@@ -2934,6 +3003,13 @@ function aiRegen() {
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
       if(act==='battle'){ go('pg-battle'); renderBattleTop(); refreshInsurance(); return; }
       if(act==='entity'){ go('pg-entity'); window.loadEntity(); return; }
+      if(act==='lab'){ go('pg-lab'); window.loadLab(); return; }
+      if(act==='lawyer'){ go('pg-lawyer'); window.loadLawyer(); return; }
+      if(act==='pyr'){ go('pg-pyr'); window.loadPyr(); return; }
+      if(act==='prod'){ go('pg-prod'); window.loadProd(); return; }
+      if(act==='warshop'){ go('pg-warshop'); window.loadWarshop(); return; }
+      if(act==='etree'){ go('pg-etree'); window.loadEtree(); return; }
+      if(act==='trip'){ go('pg-trip'); window.loadTrip(); return; }
       if(act==='adv'){ go('pg-adv'); loadAdvanced(); return; }
       if(act==='more'){ go('pg-more'); loadMorePage(); return; }
       if(act==='lb_m'){ go('pg-lb'); loadLb('mortal'); return; }
@@ -3265,6 +3341,170 @@ function aiRegen() {
       });
     });
   }
+
+  // ═════════ V219: آزمایشگاهِ ژنتیک + وکیل + هرم + تولیدات + جنگی + درخت + گردشگری ═════════
+  window.loadLab = function(){
+    var b = document.getElementById('lab-body'); if(!b) return;
+    api('/api/lab219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var L = j.lab || {};
+      (j.msgs || []).forEach(function(m){ toast(m.slice(0, 90)); });
+      var h = '<div style="text-align:center;font-size:13px;color:#cfc4a4;margin:2px 0 8px">🧬 لولِ تو: ' + fmt(L.level||1) + ' · 💰 ' + fmt(L.gold||0) + (L.cd_left_h > 0 ? ' · ⏳ کول‌داون: ' + fmt(L.cd_left_h) + 'س' : '') + '</div>';
+      (j.picks || []).forEach(function(p){
+        h += '<div class="bitem"><div class="bn"><b>' + esc(p.label) + '</b></div><button class="buy" data-t="' + p.id + '">📜 ترجمه</button></div>';
+      });
+      h += '<div class="hint">🧬 <b>رونویسی</b> (لولِ ۲۱+، ۷۰-۱۴۰ دقیقه، کول‌داونِ ۲۹ ساعت) — کپیِ کلِ طلا: ۵۰٪ حذف، ۲۵٪ خطا، ۱۰٪ بیت‌المال، ۵٪ مالیات، ۱۰٪ قفل با کدِ ۲۰ حرفی</div>';
+      h += '<div class="hint">📜 <b>ترجمه</b> (لولِ ۲۲+، ۲۵-۶۰ دقیقه) — سطحِ ۱: ۱٪/۵۰٪ · ۲: ۲٪/۴۱٪ · ۳: ۴٪/۲۹٪ · ۴: ۵٪/۱۳٪ · ۵: خرابیِ کل/۲٪</div>';
+      h += '<div class="hint">🧪 <b>همانندسازی</b> (لولِ ۲۵+، ۱۳۵-۲۴۴ دقیقه + ۴۰ دقیقه بررسیِ یاخته‌ها) — ۵۰٪ هدر، ۳۰٪ بیت‌المال، ۲۰٪ تو</div>';
+      (L.jobs || []).forEach(function(jb){ h += '<div class="hint">🧾 ' + esc(jb.note || jb.kind) + '</div>'; });
+      h += '<button class="bigbtn" id="lab-ron">🧬 رونویسیِ کلِ طلا</button>';
+      h += '<div style="display:flex;gap:6px;margin-top:8px"><button class="bigbtn" style="flex:1" data-cl="1">🧪 همانندسازی سطحِ ۱</button><button class="bigbtn dark" style="flex:1" data-cl="3">سطحِ ۳</button><button class="bigbtn dark" style="flex:1" data-cl="6">سطحِ ۶⚠️</button></div>';
+      b.innerHTML = h;
+      b.querySelector('#lab-ron').onclick = function(){ api('/api/lab_ronavisi', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }); };
+      b.querySelectorAll('[data-t]').forEach(function(bt){
+        bt.onclick = function(){
+          var lvl = prompt('سطحِ ترجمه (۱-۵):', '1') || '1';
+          api('/api/lab_tarjome', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }, {id: +bt.getAttribute('data-t'), level: +lvl});
+        };
+      });
+      b.querySelectorAll('[data-cl]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/lab_clone', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }, {level: +bt.getAttribute('data-cl')}); };
+      });
+    });
+  };
+  window.loadLawyer = function(){
+    var b = document.getElementById('lw-body'); if(!b) return;
+    api('/api/lawyer219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var L = j.lawyer || {};
+      var h = '<div style="text-align:center;font-size:13px;color:#cfc4a4;margin:2px 0 8px">⚖️ ' + (L.is_lawyer ? '✅ وکیلِ رسمی' : '⛔ بدونِ مدرک') + ' · لولِ ' + fmt(L.level||1) + '</div>';
+      h += '<div class="hint">📜 <b>مدرک وکیل شدن:</b> لولِ ۲۳+ — ' + fmt((L.fee||{}).gold||0) + '💰 + ' + fmt((L.fee||{}).wheat||0) + '🌾<br>شکایت در بات: ریپلای + «شکایت + متن» (حداکثر ۵۰۰ کاراکتر) — یا اینجا با آیدی:</div>';
+      if(!L.is_lawyer) h += '<button class="bigbtn" id="lw-join">📜 گرفتنِ مدرکِ وکیلی</button>';
+      h += '<div style="display:flex;gap:5px;margin:8px 0"><input id="lw-tgt" inputmode="numeric" placeholder="آیدیِ طرف" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px"><input id="lw-txt" placeholder="متنِ شکایت…" style="flex:2;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px"></div><button class="bigbtn dark" id="lw-file">🧾 ثبتِ شکایت</button>';
+      h += '<div class="hint"><b>📂 پرونده‌هایِ باز:</b></div>';
+      (L.open_cases || []).forEach(function(cs){
+        h += '<div class="bitem"><div class="bn"><b>#' + cs.id + ' · ' + esc((cs.text||'').slice(0,40)) + '</b><small>شاکی ' + cs.complainant + ' علیه ' + cs.accused + '</small></div>'
+          + (L.is_lawyer ? '<div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">'
+            + '<button class="buy" style="font-size:11px" data-a="fine" data-c="' + cs.id + '" data-cur="gold" data-amt="250000">⚖️ جریمهٔ ۲۵۰K💰</button>'
+            + '<button class="buy" style="font-size:11px" data-a="fine" data-c="' + cs.id + '" data-cur="wheat" data-amt="250000">۲۵۰K🌾</button>'
+            + '<button class="buy" style="font-size:11px;background:#2b5c3d" data-a="close" data-c="' + cs.id + '">🕊 تبرئه</button>'
+            + '<button class="buy" style="font-size:11px;background:#5c2b2b" data-a="escalate" data-c="' + cs.id + '">📣 فرعونِ اعظم</button></div>' : '')
+          + '</div>';
+      });
+      h += '<div class="hint"><b>🏆 لیدربوردِ ماهانه:</b><br>' + ((j.lb||[]).slice(0,5).map(function(r,i){ return (i===0?'🥇':(i+1)+'.') + ' ' + esc(r.name) + ' — ' + fmt(r.count); }).join('<br>') || '—') + '<br>🎁 نفرِ اولِ ماه: 175K💰، 200K🌾، 20K🪨🪵، ۲۵۰ اعتبار، 2K XP</div>';
+      b.innerHTML = h;
+      var jj = document.getElementById('lw-join');
+      if(jj) jj.onclick = function(){ api('/api/lawyer_join', function(r){ toast(r.ok ? '✅ ' + r.msg : '❌ ' + (r.msg||'')); window.loadLawyer(); }); };
+      document.getElementById('lw-file').onclick = function(){
+        api('/api/lawyer_file', function(r){ toast(r.ok ? '✅ ' + r.msg : '❌ ' + (r.msg||'')); window.loadLawyer(); }, {target: document.getElementById('lw-tgt').value, text: document.getElementById('lw-txt').value});
+      };
+      b.querySelectorAll('[data-a]').forEach(function(bt){
+        bt.onclick = function(){
+          api('/api/lawyer_review', function(r){ toast(r.ok ? '✅ ' + r.msg : '❌ ' + (r.msg||'')); window.loadLawyer(); },
+            {act: bt.getAttribute('data-a'), case_id: +bt.getAttribute('data-c'), cur: bt.getAttribute('data-cur'), amt: +(bt.getAttribute('data-amt')||0)});
+        };
+      });
+    });
+  };
+  window.loadPyr = function(){
+    var b = document.getElementById('pyr-body'); if(!b) return;
+    api('/api/pyr219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var P = j.pyr || {};
+      if(!P.built){
+        b.innerHTML = '<div class="hint">🗿 هرمِ کوچک — لولِ ۲۴: خزانهٔ شخصی با سقفِ ۵۰۰M💰/۶۰۰M🌾/۱۵۰M🪨🪵 و مالیاتِ ۳٪<br>🏗 هزینه: ۳M💰 + ۳M🌾 + ۴M🪨</div><button class="bigbtn" id="pyr-b">🗿 ساختِ هرمِ کوچک</button>';
+        document.getElementById('pyr-b').onclick = function(){ api('/api/pyr219_do', function(r){ toast(r.ok ? '🗿 ' + r.msg : '❌ ' + (r.msg||'')); window.loadPyr(); }, {act:'build'}); };
+        return;
+      }
+      var s = P.store || {};
+      var h = '<div class="hint">🗿 هرمِ تو — واریز با مالیاتِ ۳٪، برداشت هم ۳٪</div>';
+      [['gold','💰'],['wheat','🌾'],['stone','🪨'],['wood','🪵']].forEach(function(x){
+        h += '<div class="kv"><span class="lb">' + x[1] + ' ' + x[0] + '</span><b>' + fmt(s[x[0]]||0) + '</b></div>'
+          + '<div style="display:flex;gap:5px;margin:4px 0"><button class="buy" style="flex:1" data-d="dep" data-c="' + x[0] + '">📥 واریزِ 100K</button><button class="buy" style="flex:1" data-d="wd" data-c="' + x[0] + '">📤 برداشتِ 50K</button></div>';
+      });
+      b.innerHTML = h;
+      b.querySelectorAll('[data-d]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/pyr219_do', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadPyr(); }, {act: bt.getAttribute('data-d'), cur: bt.getAttribute('data-c')}); };
+      });
+    });
+  };
+  window.loadProd = function(){
+    var b = document.getElementById('prod-body'); if(!b) return;
+    api('/api/prod219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var P = j.prod || {}, inv = P.inv || {}, pr = P.prices || {};
+      if(j.msg) toast(j.msg.slice(0, 90));
+      var h = '<div class="hint">🏭 تولید: ⚔️ هر ۲ ساعت (۵٪ افسانه‌ای) · 🛡 هر ۳ ساعت · 🌸 هر ۵ ساعت — فروش با قیمتِ فروشگاه − ۵٪</div>';
+      var rows = [['sword','⚔️ شمشیر','sword_iron'],['legendary','⭐️ افسانه‌ای','sword_legendary'],['shield','🛡 سپر','shield_bronze'],['pasand','🌸 گلِ شاه‌پسند','shah_pasand']];
+      rows.forEach(function(r){
+        h += '<div class="bitem"><div class="bn"><b>' + r[1] + ' ×' + fmt(inv[r[0]]||0) + '</b><small>قیمتِ فروشگاه: ' + fmt(pr[r[2]]||0) + ' − ۵٪</small></div>'
+          + '<div style="display:flex;gap:4px"><button class="buy" data-i="' + r[0] + '" data-q="1">فروش ×۱</button><button class="buy" data-i="' + r[0] + '" data-q="5">×۵</button></div></div>';
+      });
+      b.innerHTML = h;
+      b.querySelectorAll('[data-i]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/prod219_sell', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadProd(); }, {item: bt.getAttribute('data-i'), qty: +bt.getAttribute('data-q')}); };
+      });
+    });
+  };
+  window.loadWarshop = function(){
+    var b = document.getElementById('war-body'); if(!b) return;
+    api('/api/war219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var W = j.war || {}, inv = W.inv || {};
+      var h = '<div class="hint" style="border:2px solid var(--gold);font-weight:800;text-align:center">' + esc(W.notice||'') + '</div>';
+      Object.keys(W.items||{}).forEach(function(k){
+        var it = W.items[k];
+        var cost = Object.keys(it.cost).map(function(x){ return fmt(it.cost[x]) + ({gold:'💰',wheat:'🌾',stone:'🪨',wood:'🪵'}[x]); }).join(' + ');
+        h += '<div class="bitem"><div class="bn"><b>' + it.name + '</b><small>' + esc(it.desc) + '<br>' + cost + ' · 🎒 ' + fmt(inv[k]||0) + '</small></div><button class="buy" data-k="' + k + '">🛒</button></div>';
+      });
+      b.innerHTML = h;
+      b.querySelectorAll('[data-k]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/war219_buy', function(r){ toast(r.ok ? '🛒 ' + r.msg : '❌ ' + (r.msg||'')); window.loadWarshop(); }, {item: bt.getAttribute('data-k')}); };
+      });
+    });
+  };
+  window.loadEtree = function(){
+    var b = document.getElementById('etree-body'); if(!b) return;
+    api('/api/etree219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var E = j.etree || {};
+      (j.msgs||[]).forEach(function(m){ toast(m.slice(0,90)); });
+      var h = '<div class="hint">🌱 درختِ موجودیت — لولِ ۳۳: خون‌آشام/گرگینه/جادوگر شاخه می‌سازند و پس از رشد، انرژیِ درجا اضافه می‌شود.</div>';
+      if(E.race) h += '<div class="kv"><span class="lb">نژاد</span><b>' + esc(E.race) + ' · ⚡ ' + fmt(E.energy||0) + ' · شاخه‌ها: ' + fmt(E.builds||0) + '</b></div>';
+      else { b.innerHTML = h + '<div class="hint">🌙 اول نژادت را از «موجودیت» در بات انتخاب کن</div>'; return; }
+      Object.keys(E.branches||{}).forEach(function(k){
+        var br = E.branches[k];
+        var cost = Object.keys(br.cost).map(function(x){ return fmt(br.cost[x]) + ({gold:'💰',wheat:'🌾',wood:'🪵'}[x]); }).join(' + ');
+        h += '<div class="bitem"><div class="bn"><b>' + br.name + ' — +' + fmt(br.pct) + '٪ انرژی</b><small>' + cost + ' · ' + fmt(br.minutes) + ' دقیقه · شکست ' + fmt(br.fail) + '٪</small></div><button class="buy" data-b="' + k + '">🌱 بساز</button></div>';
+      });
+      b.innerHTML = h;
+      b.querySelectorAll('[data-b]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/etree219_build', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadEtree(); }, {branch: bt.getAttribute('data-b')}); };
+      });
+    });
+  };
+  window.loadTrip = function(){
+    var b = document.getElementById('trip-body'); if(!b) return;
+    api('/api/trip219', function(j){
+      if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
+      var T = j.trip || {}, city = (T.city||{}).alexandria || {};
+      var cost = Object.keys(city.cost||{}).map(function(x){ return fmt(city.cost[x]) + ({gold:'💰',wheat:'🌾',wood:'🪵'}[x]); }).join(' + ');
+      var h = '<div class="hint">🏛 <b>' + (city.name||'') + '</b> — ' + cost + ' · ' + fmt(city.travel_h||16) + ' ساعت رفت + ' + fmt(city.tour_h||2) + ' گردش + ' + fmt(city.back_h||16) + ' برگشت<br>📣 ۲۵۰ اتفاقِ سفر + ۱۵۰ اتفاقِ گردش · 🎁 گنج تا ۱۰۰K💰، ۲۵۰K🌾، ۲۵K🪵، ۲۶K🪨، ۸⚔️ و تخم/میوه</div>';
+      (T.my_trips||[]).forEach(function(t){
+        h += '<div class="bitem"><div class="bn"><b>🧳 سفرِ #' + t.id + '</b><small>فاز: ' + esc(t.phase) + '</small></div>' + (t.phase==='wait' ? '<button class="buy" id="trip-go">🚩 شروع</button>' : '') + '</div>';
+      });
+      h += '<div style="display:flex;gap:5px;margin-top:8px"><button class="bigbtn" style="flex:1" id="tr-solo">✈️ انفرادی</button><button class="bigbtn dark" style="flex:1" data-g="2">👥۲</button><button class="bigbtn dark" style="flex:1" data-g="5">👥۵</button><button class="bigbtn dark" style="flex:1" data-g="10">👥۱۰</button></div>';
+      (T.codes||[]).forEach(function(cd){ h += '<div class="hint">🎫 کدِ جوین: <b>' + esc(cd.code) + '</b></div>'; });
+      h += '<div class="hint">👥 جوین با کد: کدِ ۱۵ رقمی را در بات بفرست</div>';
+      b.innerHTML = h;
+      var go = document.getElementById('trip-go');
+      if(go) go.onclick = function(){ api('/api/trip219_do', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadTrip(); }, {act:'start'}); };
+      document.getElementById('tr-solo').onclick = function(){ api('/api/trip219_do', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadTrip(); }, {act:'solo'}); };
+      b.querySelectorAll('[data-g]').forEach(function(bt){
+        bt.onclick = function(){ api('/api/trip219_do', function(r){ toast(r.ok ? '🎉 ' + (r.msg||'').replace(/\n/g,' ') : '❌ ' + (r.msg||'')); window.loadTrip(); }, {act:'group', size: +bt.getAttribute('data-g')}); };
+      });
+    });
+  };
 
   // ═══ V218: موجودیتِ مینی‌اپ — پنل + شکارِ کاربران ═══
   var EN = {preview: null};
@@ -5470,6 +5710,13 @@ function mapTap(cx, cy){
           + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') + _hubCard('pg-md', 'img/ai_brain.webp', '🎨 آیینِ مارک‌داون', 'همهٔ قالب‌ها + نمونهٔ زنده', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('pg-children', 'img/clan.webp', '👶 فرزندانِ فرعونی', 'خانواده — ساختمانِ خودکار، پزشکی، واریز، ژنِ برتر', 'V214')
+          + _hubCard('pg-lawyer', 'img/profile.webp', '⚖️ وکیلِ امپراتوری', 'شکایت، جریمه، لیدربوردِ ماهانه — L23', 'V219')
+          + _hubCard('pg-pyr', 'img/shop.webp', '🗿 هرمِ کوچک', 'خزانهٔ شخصیِ ۵۰۰M — L24', 'V219')
+          + _hubCard('pg-prod', 'img/exch.webp', '🏭 تولیدات', 'شمشیر/سپر/گلِ شاه‌پسند و فروش — L27', 'V219')
+          + _hubCard('pg-warshop', 'img/battle.webp', '⚔️ فروشگاهِ جنگی', 'ابرقدرتی/معجونِ کشنده/OPTA — L29', 'V219')
+          + _hubCard('pg-etree', 'img/ai_brain.webp', '🌱 درختِ موجودیت', 'انرژیِ +۲۵۰٪ — L33', 'V219')
+          + _hubCard('pg-trip', 'img/exch.webp', '✈️ گردشگریِ اسکندریه', 'سفرِ گروهیِ ۱۰ نفره — L34', 'V219')
+          + _hubCard('pg-lab', 'img/ai.webp', '🔬 آزمایشگاهِ ژنتیک', 'رونویسی/ترجمه/همانندسازی — پزشکی', 'V219')
           + _hubCard('nat', 'img/national.jpg', '📰 فرعون‌نشنال', 'اخبارِ رسمیِ امپراتوری', 'زنده 📡')
           + (ADMIN ? _hubCard('pg-admin', 'img/shop.webp', '🛠 پنل ادمین', 'فرمانرواییِ کامل', 'ادمین 👑') : '');
         mh.querySelectorAll('[data-jump="nat"]').forEach(function(b){ b.addEventListener('click', openNat); });
