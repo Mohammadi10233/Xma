@@ -2154,6 +2154,141 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(battle_preview_do(uid, reroll=bool(data.get("reroll"))))
         if path == "/api/entity_panel":
             return self._json(entity_panel_do(uid))
+        # ═══════════ V219 (فرمان مالک) ═══════════
+        if path == "/api/lab219":
+            from handlers.adv219 import lab_status, tarjome_pick, deliver_all_jobs
+            msgs = deliver_all_jobs(uid)
+            return self._json({"ok": True, "lab": lab_status(uid), "picks": tarjome_pick(uid),
+                               "msgs": msgs})
+        if path == "/api/lab_ronavisi":
+            from handlers.adv219 import ronavisi_start, deliver_all_jobs
+            _m = deliver_all_jobs(uid)
+            r = ronavisi_start(uid)
+            r["msgs"] = _m
+            return self._json(r)
+        if path == "/api/lab_tarjome":
+            from handlers.adv219 import tarjome_start, deliver_all_jobs
+            _m = deliver_all_jobs(uid)
+            r = tarjome_start(uid, data.get("code") or data.get("id"), int(data.get("level") or 1))
+            r["msgs"] = _m
+            return self._json(r)
+        if path == "/api/lab_clone":
+            from handlers.adv219 import hamanandsazi_start, deliver_all_jobs
+            _m = deliver_all_jobs(uid)
+            r = hamanandsazi_start(uid, int(data.get("level") or 1))
+            r["msgs"] = _m
+            return self._json(r)
+        if path == "/api/lawyer219":
+            from handlers.adv219 import lawyer_status, lawyer_leaderboard, deliver_all_jobs
+            return self._json({"ok": True, "lawyer": lawyer_status(uid),
+                               "lb": lawyer_leaderboard()})
+        if path == "/api/lawyer_join":
+            from handlers.adv219 import lawyer_join
+            return self._json(lawyer_join(uid))
+        if path == "/api/lawyer_review":
+            from handlers.adv219 import lawyer_review, lawyer_status
+            if not (lawyer_status(uid) or {}).get("is_lawyer"):
+                return self._json({"ok": False, "msg": "⚖️ فقط وکلایِ رسمی!"})
+            act = (data.get("act") or "").strip()
+            cid = int(data.get("case_id") or 0)
+            if act == "fine":
+                r = lawyer_review(uid, cid, data.get("cur"), int(data.get("amt") or 0), "guilty")
+            elif act == "close":
+                r = lawyer_review(uid, cid, None, 0, "acquitted")
+            elif act == "escalate":
+                import json as _j, urllib.request as _u
+                from handlers.adv219 import _con
+                con2 = _con()
+                try:
+                    row = con2.execute("SELECT * FROM lawyer_cases WHERE id=?", (cid,)).fetchone()
+                    cd = dict(row) if row else {}
+                finally:
+                    con2.close()
+                try:
+                    from config import BOT_TOKEN as _bt, ADMIN_ID as _adm
+                    _rq = _u.Request(f"https://api.telegram.org/bot{_bt}/sendMessage",
+                                     data=_j.dumps({"chat_id": int(_adm),
+                                                    "text": f"📣 گزارشِ وکیلِ {uid} — پروندهٔ #{cid} ({cd.get('code')})\nشاکی: {cd.get('complainant')}\nمتهم: {cd.get('accused')}\n\n{cd.get('text')}",
+                                                    "parse_mode": "HTML"}).encode(),
+                                     headers={"Content-Type": "application/json"})
+                    _u.urlopen(_rq, timeout=15)
+                    r = {"ok": True, "msg": "📣 به فرعونِ اعظم گزارش شد 🗿"}
+                except Exception as _e:
+                    r = {"ok": False, "msg": f"❌ {_e}"}
+            else:
+                r = {"ok": False, "msg": "عملیاتِ نامعتبر"}
+            return self._json(r)
+        if path == "/api/lawyer_file":
+            from handlers.adv219 import lawyer_file_case
+            t = (data.get("target") or "").strip()
+            tid = 0
+            try:
+                tid = int(t)
+            except Exception:
+                tid = 0
+            if not tid:
+                return self._json({"ok": False, "msg": "آیدیِ عددیِ طرف را وارد کن"})
+            return self._json(lawyer_file_case(uid, tid, data.get("text") or ""))
+        if path == "/api/pyr219":
+            from handlers.adv219 import pyramid_status, deliver_all_jobs
+            return self._json({"ok": True, "pyr": pyramid_status(uid)})
+        if path == "/api/pyr219_do":
+            from handlers.adv219 import pyramid_build, pyramid_move, pyramid_status
+            act = (data.get("act") or "").strip()
+            if act == "build":
+                r = pyramid_build(uid)
+            else:
+                r = pyramid_move(uid, data.get("cur"), data.get("amt") or 100000,
+                                 "deposit" if act == "dep" else "withdraw")
+            r["pyr"] = pyramid_status(uid)
+            return self._json(r)
+        if path == "/api/prod219":
+            from handlers.adv219 import productions_collect, productions_status
+            c = productions_collect(uid)
+            return self._json({"ok": True, "prod": productions_status(uid), "msg": c.get("msg")})
+        if path == "/api/prod219_sell":
+            from handlers.adv219 import productions_sell, productions_status
+            r = productions_sell(uid, data.get("item"), data.get("qty") or 1)
+            r["prod"] = productions_status(uid)
+            return self._json(r)
+        if path == "/api/war219":
+            from handlers.adv219 import warshop_status
+            return self._json({"ok": True, "war": warshop_status(uid)})
+        if path == "/api/war219_buy":
+            from handlers.adv219 import warshop_buy, warshop_status
+            r = warshop_buy(uid, data.get("item"))
+            r["war"] = warshop_status(uid)
+            return self._json(r)
+        if path == "/api/etree219":
+            from handlers.adv219 import etree_status, deliver_all_jobs
+            msgs = deliver_all_jobs(uid)
+            return self._json({"ok": True, "etree": etree_status(uid), "msgs": msgs})
+        if path == "/api/etree219_build":
+            from handlers.adv219 import etree_build, etree_status, deliver_all_jobs
+            msgs = deliver_all_jobs(uid)
+            r = etree_build(uid, data.get("branch"))
+            r["etree"] = etree_status(uid)
+            r["msgs"] = msgs
+            return self._json(r)
+        if path == "/api/trip219":
+            from handlers.adv219 import trip_status, deliver_all_jobs
+            return self._json({"ok": True, "trip": trip_status(uid)})
+        if path == "/api/trip219_do":
+            from handlers.adv219 import trip_create, trip_start, trip_status
+            act = (data.get("act") or "").strip()
+            if act == "solo":
+                r = trip_create(uid, False, 1)
+                if r.get("ok"):
+                    r2 = trip_start(uid)
+                    r["msg"] = (r.get("msg") or "") + "\n" + (r2.get("msg") or "")
+            elif act == "group":
+                r = trip_create(uid, True, int(data.get("size") or 2))
+            elif act == "start":
+                r = trip_start(uid)
+            else:
+                r = {"ok": False, "msg": "عملیاتِ نامعتبر"}
+            r["trip"] = trip_status(uid)
+            return self._json(r)
         if path == "/api/entity_hunt_preview":
             return self._json(entity_hunt_preview_do(uid, reroll=bool(data.get("reroll"))))
         if path == "/api/entity_hunt":
