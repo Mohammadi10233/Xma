@@ -358,6 +358,7 @@ PANEL_INTRO = (
 GENETICS_KB = InlineKeyboardMarkup([
     [InlineKeyboardButton("🧬 ژن من", callback_data="gene_my"),
      InlineKeyboardButton("🧬 ژن فرعونی چیست؟ (اطلاعات کامل)", callback_data="gene_info")],
+    [InlineKeyboardButton("🔬 آزمایشگاهِ ژنتیک — رونویسی/ترجمه/همانندسازی", callback_data="lab219_menu")],
     [InlineKeyboardButton("🔙 برگشت", callback_data="med_menu")],
 ])
 
