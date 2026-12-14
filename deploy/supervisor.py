@@ -87,8 +87,11 @@ NGROK_TOKEN = (os.environ.get("NGROK_AUTHTOKEN") or "").strip()
 BOT_VERSION_TAG = None  # در main() از env می‌آید
 
 
+MY_RUN_ID = os.environ.get("GITHUB_RUN_ID") or "local"
+
+
 def ngrok_state():
-    """V219: وضعیتِ دامنهٔ ثابت — None=لبه بی‌صاحب | "ghost:<ver>"=شبح | نسخهٔ ما=سالم"""
+    """V219.1: وضعیتِ دامنه با شناسهٔ ران — همان نسخه ولی رانِ دیگر = شبح!"""
     if not NGROK_DOMAIN:
         return "disabled", None
     try:
@@ -97,12 +100,14 @@ def ngrok_state():
         if r.status_code != 200:
             return "free", None  # لبه پاسخِ بک‌اند نمی‌دهد (offline) → قابلِ تصاحب
         try:
-            ver = (r.json() or {}).get("version") or "?"
+            j = r.json() or {}
         except Exception:
-            ver = "?"
-        if BOT_VERSION_TAG and ver != BOT_VERSION_TAG:
-            return "ghost", ver
-        return "ours", ver
+            j = {}
+        ver = j.get("version") or "?"
+        rid = str(j.get("run_id") or "?")
+        if str(MY_RUN_ID) != "local" and rid != str(MY_RUN_ID):
+            return "ghost", f"{ver}/{rid}"
+        return "ours", f"{ver}/{rid}"
     except Exception:
         return "free", None
 
