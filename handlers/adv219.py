@@ -64,8 +64,11 @@ CREATE TABLE IF NOT EXISTS trip_codes(code TEXT PRIMARY KEY, trip_id INTEGER, us
             c.close()
 
 
-def _lvl(player_level):
+def _lvl(uid, player_level):
+    """سطحِ مؤثر — فرعونِ اعظم از همهٔ گیت‌ها عبور می‌کند (فرمانِ مالک: «با اکانتِ من تست کن»)"""
     try:
+        if int(uid) == ADMIN_ID:
+            return 999
         return int(player_level or 1)
     except Exception:
         return 1
@@ -117,7 +120,7 @@ def lab_status(uid):
                 cd_left_h = max(0.0, RONAVISI_CD_H - (_now() - lr).total_seconds() / 3600.0)
             except Exception:
                 pass
-        return {"level": _lvl(u["player_level"]), "gold": int(u["gold"] or 0),
+        return {"level": _lvl(uid, u["player_level"]), "gold": int(u["gold"] or 0),
                 "wheat": int(u["wheat"] or 0), "stone": int(u["stone"] or 0),
                 "wood": int(u["wood"] or 0), "credit": int(u["credit"] or 0),
                 "jobs": jobs, "cd_left_h": round(cd_left_h, 1),
@@ -134,7 +137,7 @@ def ronavisi_start(uid):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 21:
+        if _lvl(uid, u["player_level"]) < 21:
             return {"ok": False, "msg": "🔒 رونویسی از لولِ ۲۱ باز می‌شود"}
         g = int(u["gold"] or 0)
         if g < 1000:
@@ -219,7 +222,7 @@ def tarjome_start(uid, code_or_id, trans_level=1):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 22:
+        if _lvl(uid, u["player_level"]) < 22:
             return {"ok": False, "msg": "🔒 ترجمه از لولِ ۲۲ باز می‌شود"}
         try:
             trans_level = max(1, min(5, int(trans_level or 1)))
@@ -283,7 +286,7 @@ def hamanandsazi_start(uid, clone_level=1):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 25:
+        if _lvl(uid, u["player_level"]) < 25:
             return {"ok": False, "msg": "🔒 همانندسازی از لولِ ۲۵ باز می‌شود"}
         try:
             clone_level = max(1, min(6, int(clone_level or 1)))
@@ -415,7 +418,7 @@ def lawyer_status(uid):
         month = _now().strftime("%Y-%m")
         my_month = con.execute("SELECT COUNT(*) c FROM lawyer_reviews WHERE reviewer=? AND month=?",
                                (int(uid), month)).fetchone()["c"]
-        return {"level": _lvl(u["player_level"]), "is_lawyer": bool(member),
+        return {"level": _lvl(uid, u["player_level"]), "is_lawyer": bool(member),
                 "open_cases": cases_open, "my_cases": my_cases,
                 "reviews_total": reviewed, "reviews_month": my_month,
                 "fee": LAWYER_FEE, "balances": {"gold": int(u["gold"] or 0), "wheat": int(u["wheat"] or 0)}}
@@ -431,7 +434,7 @@ def lawyer_join(uid):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 23:
+        if _lvl(uid, u["player_level"]) < 23:
             return {"ok": False, "msg": "🔒 وکیل شدن از لولِ ۲۳ باز می‌شود"}
         if con.execute("SELECT 1 FROM lawyer_members WHERE user_id=?", (int(uid),)).fetchone():
             return {"ok": False, "msg": "✅ تو از قبل وکیلِ رسمیِ امپراتوری هستی"}
@@ -572,7 +575,7 @@ def pyramid_status(uid):
         if not u:
             return None
         row = con.execute("SELECT * FROM small_pyramid WHERE user_id=?", (int(uid),)).fetchone()
-        return {"level": _lvl(u["player_level"]), "built": bool(row),
+        return {"level": _lvl(uid, u["player_level"]), "built": bool(row),
                 "store": {k: int(row[k] or 0) for k in ("gold", "wheat", "stone", "wood")} if row else None,
                 "caps": PYR_CAP, "tax_pct": 3, "balances": {k: int(u[k] or 0) for k in ("gold", "wheat", "stone", "wood")}}
     finally:
@@ -586,7 +589,7 @@ def pyramid_build(uid):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 24:
+        if _lvl(uid, u["player_level"]) < 24:
             return {"ok": False, "msg": "🔒 هرمِ کوچک از لولِ ۲۴ باز می‌شود"}
         if con.execute("SELECT 1 FROM small_pyramid WHERE user_id=?", (int(uid),)).fetchone():
             return {"ok": False, "msg": "🗿 هرمِ کوچکت از قبل ساخته است"}
@@ -681,7 +684,7 @@ def productions_status(uid):
         row = con.execute("SELECT * FROM productions WHERE user_id=?", (int(uid),)).fetchone()
         inv = json.loads(row["inv"]) if row else {}
         inv = {k: int(inv.get(k, 0)) for k in ("sword", "legendary", "shield", "pasand")}
-        return {"level": _lvl(u["player_level"]), "inv": inv,
+        return {"level": _lvl(uid, u["player_level"]), "inv": inv,
                 "periods": PROD_PERIOD_H, "cap": PROD_CAP,
                 "timers": {k: (row[k] if row else None) for k in ("sword_at", "shield_at", "pasand_at")},
                 "prices": {k: _shop_price(con, k) for k in
@@ -698,7 +701,7 @@ def productions_collect(uid):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 27:
+        if _lvl(uid, u["player_level"]) < 27:
             return {"ok": False, "msg": "🔒 تولیدات از لولِ ۲۷ باز می‌شود"}
         row = con.execute("SELECT * FROM productions WHERE user_id=?", (int(uid),)).fetchone()
         if not row:
@@ -805,7 +808,7 @@ def warshop_status(uid):
             return None
         row = con.execute("SELECT * FROM war_items WHERE user_id=?", (int(uid),)).fetchone()
         inv = {k: int(row[k] or 0) for k in ("super_sword", "deadly_potion", "opta_powder")} if row else {}
-        return {"level": _lvl(u["player_level"]), "inv": inv, "items": WAR_SHOP,
+        return {"level": _lvl(uid, u["player_level"]), "inv": inv, "items": WAR_SHOP,
                 "notice": WAR_NOTICE,
                 "balances": {k: int(u[k] or 0) for k in ("gold", "wheat", "stone", "wood")}}
     finally:
@@ -819,7 +822,7 @@ def warshop_buy(uid, item_key):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 29:
+        if _lvl(uid, u["player_level"]) < 29:
             return {"ok": False, "msg": "🔒 فروشگاهِ جنگی از لولِ ۲۹ باز می‌شود"}
         item = WAR_SHOP.get(item_key)
         if not item:
@@ -889,7 +892,7 @@ def etree_status(uid):
                 energy = float(er2["energy_pct"] or 0) if er2 else None
             except Exception:
                 energy = None
-        return {"level": _lvl(u["player_level"]), "race": race, "branches": TREE_BRANCHES,
+        return {"level": _lvl(uid, u["player_level"]), "race": race, "branches": TREE_BRANCHES,
                 "bonus_pct": float(row["bonus_pct"] or 0) if row else 0.0,
                 "builds": int(row["builds"] or 0) if row else 0,
                 "jobs": [dict(r) for r in con.execute(
@@ -907,7 +910,7 @@ def etree_build(uid, branch):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 33:
+        if _lvl(uid, u["player_level"]) < 33:
             return {"ok": False, "msg": "🔒 درختِ موجودیت از لولِ ۳۳ باز می‌شود"}
         er = con.execute("SELECT race FROM entity_users WHERE user_id=?", (int(uid),)).fetchone()
         race = er[0] if er else None
@@ -1087,7 +1090,7 @@ def trip_status(uid):
         codes = [dict(r) for r in con.execute(
             "SELECT * FROM trip_codes WHERE trip_id IN (SELECT id FROM trips WHERE leader=? AND done=0) AND used=0",
             (int(uid),)).fetchall()]
-        return {"level": _lvl(u["player_level"]), "city": TRIP_CITY, "trips": trips,
+        return {"level": _lvl(uid, u["player_level"]), "city": TRIP_CITY, "trips": trips,
                 "my_trips": my_trips, "codes": codes,
                 "balances": {k: int(u[k] or 0) for k in ("gold", "wheat", "wood")}}
     finally:
@@ -1102,7 +1105,7 @@ def trip_create(uid, want_group=False, group_size=1):
         u = _user(con, uid)
         if not u:
             return {"ok": False, "msg": "کاربر پیدا نشد"}
-        if _lvl(u["player_level"]) < 34:
+        if _lvl(uid, u["player_level"]) < 34:
             return {"ok": False, "msg": "🔒 گردشگری از لولِ ۳۴ باز می‌شود"}
         if con.execute("SELECT 1 FROM trips WHERE leader=? AND done=0", (int(uid),)).fetchone():
             return {"ok": False, "msg": "🧳 یک سفرِ فعال داری — اول همان را تمام کن"}
