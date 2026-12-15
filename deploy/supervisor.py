@@ -347,6 +347,15 @@ def main():
                         pass
                     activate_tunnel(f"https://{NGROK_DOMAIN}", "ngrokِ ثابت (تصاحب)")
                     print("🚇 دامنهٔ ثابت آزاد شد و از آنِ ما شد — برگشت از کلادفلر", flush=True)
+            elif st == "ours" and (not tunnel_url or not tunnel_url.endswith(NGROK_DOMAIN)):
+                # تونلِ فعالِ ما کلادفلر است ولی دامنهٔ ثابت از آنِ ماست → برگشتِ دائمی به ثابت
+                try:
+                    if cf_pid:
+                        os.kill(cf_pid, signal.SIGTERM)
+                except Exception:
+                    pass
+                activate_tunnel(f"https://{NGROK_DOMAIN}", "ngrokِ ثابت (برگشت از کلادفلر)")
+                print("🚇 برگشتِ دائمی به دامنهٔ ثابت", flush=True)
             # st == "ours" و فعال=ngrok → همه‌چیز سالم
         elif not tunnel_alive(cf_proc, cf_pid):
             restart_tunnel("cloudflared مُرد")
