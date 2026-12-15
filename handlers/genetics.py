@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from utils.keyboards import IKB, COLOR_GREEN, KB
 from telegram.ext import ApplicationHandlerStop, ContextTypes
 
 from config import ADMIN_ID
@@ -358,7 +359,7 @@ PANEL_INTRO = (
 GENETICS_KB = InlineKeyboardMarkup([
     [InlineKeyboardButton("🧬 ژن من", callback_data="gene_my"),
      InlineKeyboardButton("🧬 ژن فرعونی چیست؟ (اطلاعات کامل)", callback_data="gene_info")],
-    [InlineKeyboardButton("🔬 آزمایشگاهِ ژنتیک — رونویسی/ترجمه/همانندسازی", callback_data="lab219_menu")],
+    [IKB("🔬 آزمایشگاهِ ژنتیک — رونویسی/ترجمه/همانندسازی", "lab219_menu", COLOR_GREEN)],
     [InlineKeyboardButton("🔙 برگشت", callback_data="med_menu")],
 ])
 
