@@ -295,11 +295,13 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             win_chance -= await gene_battle_bonus(db, defender_id)
         except Exception:
             pass
-        # V219: مصرفِ خودکارِ آیتم‌هایِ جنگی در اولینِ عمل
+        # V220: مصرفِ خودکارِ آیتم‌هایِ جنگی در اولینِ عمل + پیامِ شفاف
+        _war_notes = ""
         try:
             from handlers.adv219 import warshop_consume
             if await warshop_consume(int(attacker_id), "super_sword"):
                 win_chance += 0.17  # شمشیرِ ابرقدرتی: قدرت ۷۰٪ بیشتر
+                _war_notes = "\n⚡ <b>شمشیرِ ابرقدرتی مصرف شد!</b> — قدرتِ تو ۷۰٪ بیشتر بود"
         except Exception:
             pass
         win_chance = max(0.20, min(0.85, win_chance))  # حداقل 20٪، حداکثر 85٪
@@ -373,6 +375,18 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         loot_wheat = min(loot_wheat, d.get("wheat", 0))
         loot_stone = min(loot_stone, d.get("stone", 0))
         loot_wood = min(loot_wood, d.get("wood", 0))
+        # V220: معجونِ کشنده — ۱۵٪ اضافه از داراییِ مدافع (سقف: ۱۰M طلا، ۱۵M گندم، ۵M سنگ و چوب)
+        if _war_deadly:
+            st_gold = min(int(d.get("gold", 0) * 0.15), 10_000_000)
+            st_wheat = min(int(d.get("wheat", 0) * 0.15), 15_000_000)
+            st_stone = min(int(d.get("stone", 0) * 0.15), 5_000_000)
+            st_wood = min(int(d.get("wood", 0) * 0.15), 5_000_000)
+            loot_gold += st_gold
+            loot_wheat += st_wheat
+            loot_stone += st_stone
+            loot_wood += st_wood
+            _war_notes = "\n🧪 <b>معجونِ کشنده مصرف شد!</b> — ۱۵٪ از داراییِ حریف: " + \
+                f"{st_gold:,} طلا · {st_wheat:,} گندم · {st_stone:,} سنگ · {st_wood:,} چوب"
         await update_user(db, attacker_id,
                           gold=a["gold"] + win_gold + loot_gold,
                           wheat=a["wheat"] + loot_wheat,
@@ -413,6 +427,8 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         for j in ctx.job_queue.get_jobs_by_name(f"battle_timeout_{bid}"):
             j.schedule_removal()
         text = BATTLE_WIN_ATTACKER.format(gold=to_persian_num(win_gold + loot_gold))
+        if _war_notes:
+            text += "\n" + _war_notes
         if attacker_debuff > 0:
             text += f"\n\n🦠 <b>با وجود بیماری پیروزی گرفتید!</b>\n💡 غارت به دلیل بیماری کمتر شد. برای درمان: /med"
         try:
