@@ -2136,6 +2136,25 @@ class Handler(BaseHTTPRequestHandler):
         if verdict is None:
             return self._json({"ok": False, "error": "unauthorized"}, 401)
         uid = verdict["user"]["id"]
+        # ═══ V221: گیتِ واقعیِ سطح برایِ بخش‌هایِ پیشرفته — برایِ همه حتی ادمین ═══
+        _API_GATES = {"/api/pyr219": 24, "/api/pyr219_do": 24, "/api/prod219": 27, "/api/prod219_sell": 27,
+                      "/api/war219": 29, "/api/war219_buy": 29, "/api/etree219": 33, "/api/etree219_build": 33,
+                      "/api/trip219": 34, "/api/trip219_do": 34, "/api/lawyer219": 23, "/api/lawyer_join": 23,
+                      "/api/lawyer_review": 23, "/api/lawyer_file": 23, "/api/entity_panel": 30,
+                      "/api/entity_hunt_preview": 30, "/api/entity_hunt": 30}
+        _min = _API_GATES.get(path)
+        if _min:
+            try:
+                _gcon = _db_rw()
+                try:
+                    _lrow = _gcon.execute("SELECT player_level FROM users WHERE user_id=?", (int(uid),)).fetchone()
+                finally:
+                    _gcon.close()
+                _lv = int(_lrow["player_level"] or 1) if _lrow else 1
+                if _lv < _min:
+                    return self._json({"ok": False, "error": "locked", "min_level": _min, "level": _lv})
+            except Exception:
+                pass
         if path == "/api/validate":
             u = verdict["user"]
             return self._json({"ok": True, "user": {
