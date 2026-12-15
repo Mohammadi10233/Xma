@@ -1,2 +1,2 @@
 // V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند
-window.API_BASE='https://intense-leader-gender-examined.trycloudflare.com';
+window.API_BASE='https://spectacular-saved-ruby-hurricane.trycloudflare.com';
