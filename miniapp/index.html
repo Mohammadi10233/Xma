@@ -1640,6 +1640,11 @@ body{padding-top:26px}
           cb(res.j);
         } else {
           if(res.j && res.j.error==='unauthorized'){ setConn(false, 'امضای امن رد شد ⚠️ — اپ را ببند و باز کن'); }
+          if(res.j && res.j.error==='locked'){
+            toast('🔒 این بخش در سطحِ '+(res.j.min_level||'?')+' باز می‌شود — الان سطحِ '+(res.j.level||'?'));
+            go('pg-home');
+            return;
+          }
           if(errcb) errcb(res.j||{});
         }
       })
