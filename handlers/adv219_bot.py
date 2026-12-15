@@ -613,21 +613,47 @@ async def _safe_send(ctx, uid, text):
 
 # ═══════════ ریپلایِ «شکایت» + جوینِ کدِ سفر ═══════════
 async def on_text_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """به MessageHandlerِ متنِ بات زنجیر می‌شود: شکایت (ریپلای) + کدِ ۱۵ رقمی"""
+    """V220: شکایت — سه راه: ریپلایِ بازیکن (گروه) · «شکایت آیدی متن» · ریپلای روی پیامِ بات با آیدی
+    + جوینِ کدِ ۱۵ رقمیِ سفر"""
     msg = update.effective_message
     user = update.effective_user
     if not msg or not user:
         return False
     txt = (msg.text or "").strip()
-    if txt.startswith("شکایت") and msg.reply_to_message:
-        target = msg.reply_to_message.from_user
-        if not target or target.id == user.id:
-            await msg.reply_text("❌ روی پیامِ طرفِ مقابل ریپلای کن!")
+    if txt.startswith("شکایت"):
+        try:
+            body = txt[len("شکایت"):].strip()
+            target_id = None
+            # ۱) سینتکسِ مستقیم: «شکایت <آیدی> <متن>»
+            if body:
+                parts = body.split(None, 1)
+                if parts and parts[0].isdigit():
+                    target_id = int(parts[0])
+                    body = parts[1] if len(parts) > 1 else ""
+            # ۲) ریپلای — روی بازیکن (گروه) یا روی پیامِ بات با ذکرِ آیدی
+            if target_id is None and msg.reply_to_message:
+                t = msg.reply_to_message.from_user
+                if t and t.id != user.id and not t.is_bot:
+                    target_id = t.id
+            if target_id is None:
+                await msg.reply_text(
+                    "📄 <b>نحوهٔ ثبتِ شکایت:</b>\n"
+                    "• در گروه: روی پیامِ بازیکن ریپلای کن و بنویس <code>شکایت</code> + متن\n"
+                    "• یا مستقیم بفرست: <code>شکایت &lt;آیدی‌عددی&gt; &lt;متن‌تا۵۰۰کاراکتر&gt;</code>\n"
+                    "• یا در مینی‌اپ ← ⚖️ وکیل ← ثبتِ شکایت",
+                    parse_mode="HTML")
+                return True
+            body = (body or "").strip()
+            if not body:
+                await msg.reply_text("❌ متنِ شکایت را هم بنویس (حداکثر ۵۰۰ کاراکتر) — مثال:\n<code>شکایت ۱۲۳۴۵۶۷۸۹ دلیلِ شکایت</code>", parse_mode="HTML")
+                return True
+            r = await asyncio.to_thread(adv219.lawyer_file_case, user.id, target_id, body)
+            await msg.reply_text(r.get("msg", ""), parse_mode="HTML")
             return True
-        body = txt[len("شکایت"):].strip() or "متنِ شکایت در پیامِ بعدی"
-        r = await asyncio.to_thread(adv219.lawyer_file_case, user.id, target.id, body)
-        await msg.reply_text(r.get("msg", ""))
-        return True
+        except Exception as _e:
+            logger.error(f"complaint flow: {_e}")
+            await msg.reply_text("❌ خطا در ثبتِ شکایت — دوباره تلاش کن")
+            return True
     if txt.isdigit() and len(txt) == 15:
         r = await asyncio.to_thread(adv219.trip_join, user.id, txt)
         await msg.reply_text(r.get("msg", ""))
