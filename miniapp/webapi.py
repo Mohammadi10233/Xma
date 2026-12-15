@@ -1056,7 +1056,8 @@ def battle_do(uid: int, insured: bool = False):
         _war_notes = ""
         try:
             from handlers.adv219 import warshop_consume
-            if warshop_consume(int(uid), "super_sword"):
+            # V220.1: با «همان اتصالِ نبرد» — نه اتصالِ جدا (قفلِ دیتابیس ممنوع!)
+            if warshop_consume(int(uid), "super_sword", con):
                 _my_p = max(1, int(_my_p * 1.70))
                 _war_notes = "⚡ شمشیرِ ابرقدرتی مصرف شد — قدرتِ تو ۷۰٪ بیشتر بود\n"
         except Exception:
@@ -1064,7 +1065,7 @@ def battle_do(uid: int, insured: bool = False):
         _war_deadly = False
         try:
             from handlers.adv219 import warshop_consume
-            _war_deadly = warshop_consume(int(uid), "deadly_potion")
+            _war_deadly = warshop_consume(int(uid), "deadly_potion", con)
         except Exception:
             pass
         win_chance = max(0.20, min(0.85, 0.55 + (_my_p - _foe_p) / max(1, _my_p + _foe_p) * 0.30))
