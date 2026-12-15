@@ -83,6 +83,20 @@ jobs:
                 fi
               done
             fi
+            # ─── V219.2d: اگر شبح بود، یک‌بارِ دیگر عامل را ری‌استارت کن (کشتنِ جلسهٔ شبح = تازه‌ترین می‌برد) ───
+            if [ -z "$TUNNEL_URL" ] && command -v ngrok >/dev/null 2>&1; then
+              pkill -f "ngrok http" 2>/dev/null || true; sleep 3
+              rm -f /tmp/ngrok.log
+              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
+              for i in 1 2 3 4 5; do
+                sleep 5
+                if curl -s -m 10 -H "ngrok-skip-browser-warning: 1" "https://$NGROK_DOMAIN/api/health" 2>/dev/null | grep -q "\"run_id\":\"$GITHUB_RUN_ID\""; then
+                  TUNNEL_URL="https://$NGROK_DOMAIN"
+                  echo "✅ دوباره‌گیری: دامنهٔ ثابت از آنِ ما شد"
+                  break
+                fi
+              done
+            fi
             # ─── V219.2c: بازوی دوم — ngrok تصادفی (URLِ تصادفی هیچ شبحی نمی‌تواند ادعا کند) ───
             if [ -z "$TUNNEL_URL" ]; then
               echo "👻 دامنهٔ ثابت در دستِ شبح است — ngrok تصادفی بالا می‌آید"
