@@ -207,9 +207,15 @@ def main():
     if NGROK_DOMAIN and NGROK_TOKEN:
         st, gver = ngrok_state()
         if st == "ghost":
-            print(f"👻 دامنهٔ ثابت در دستِ یک جلسهٔ قدیمی است ({gver}) — تونلِ اختصاصیِ کلادفلرِ خودم:", flush=True)
-            if cf_url:
+            print(f"👻 دامنهٔ ثابت در دستِ یک جلسهٔ قدیمی است ({gver}) — تونلِ اختصاصیِ خودم:", flush=True)
+            # V220.4: اولویت با ngrok تصادفی — تلگرام ngrok-free.app را resolve می‌کند؛ کلادفلر را نه!
+            _env_t = (os.environ.get("TUNNEL_URL") or "").strip()
+            if _env_t and "ngrok-free.app" in _env_t and not _env_t.endswith(NGROK_DOMAIN):
+                activate_tunnel(_env_t, "ngrokِ تصادفی")
+            elif cf_url:
                 activate_tunnel(cf_url, "کلادفلر")
+            else:
+                print("⚠️ هیچ تونلِ اختصاصی‌ای از وارک‌فلو نیامده — Polling + پروبِ دامنه", flush=True)
             else:
                 print("⚠️ CF_TUNNEL_URL نیامده — هر ۱۰ دقیقه دامنه را می‌پرسم", flush=True)
         else:
