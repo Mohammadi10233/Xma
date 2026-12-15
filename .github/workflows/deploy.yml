@@ -103,7 +103,7 @@ jobs:
               pkill -f "ngrok http" 2>/dev/null || true
               sleep 2
               rm -f /tmp/ngrok_r.log
-              nohup ngrok http 7860 --log /tmp/ngrok_r.log --log-format logfmt >/dev/null 2>&1 &
+              nohup ngrok http 7860 --authtoken "$NGROK_TOKEN" --log /tmp/ngrok_r.log --log-format logfmt >/dev/null 2>&1 &
               for i in 1 2 3 4 5 6 7 8; do
                 sleep 3
                 TUNNEL_URL=$(curl -s -m 5 localhost:4040/api/tunnels 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['tunnels'][0]['public_url'])" 2>/dev/null || true)
