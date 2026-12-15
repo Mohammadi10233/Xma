@@ -376,6 +376,33 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         user = update.effective_user
         chat = update.effective_chat
         logger.debug(f"CB: user={user.id} data={data}")  # V144: info→debug (لاگِ هر کلیک = فشار IO)
+        # ═══ V221: قفلِ واقعیِ سطح — برایِ همه حتی ادمین؛ فرمانِ مالک: قفل باید جدی باشد ═══
+        if data.startswith("adv_locked:"):
+            try:
+                _min = int(data.split(":", 1)[1])
+            except Exception:
+                _min = 0
+            from utils.helpers import to_persian_num
+            await q.answer(f"🔒 این بخش در سطحِ {to_persian_num(_min)} باز می‌شود — هنوز قفل است!", show_alert=True)
+            return
+        _LVL_GATES = (("pyr219", 24), ("prod219", 27), ("war219", 29), ("etree219", 33),
+                      ("trip219", 34), ("lawyer", 23), ("entity_", 30), ("pyramids", 19))
+        for _pfx, _minlv in _LVL_GATES:
+            if data == _pfx or data.startswith(_pfx):
+                try:
+                    from handlers.adv219_bot import _player_level
+                    from utils.helpers import to_persian_num
+                    _gdb = await get_db()
+                    try:
+                        _lv = await _player_level(_gdb, user.id)
+                    finally:
+                        await _gdb.close()
+                    if _lv < _minlv:
+                        await q.answer(f"🔒 این بخش در سطحِ {to_persian_num(_minlv)} باز می‌شود — الان سطحِ {to_persian_num(_lv)}", show_alert=True)
+                        return
+                except Exception as _ge:
+                    logger.debug(f"level gate skip: {_ge}")
+                break
         # V163: کارت بانکی — مسیر مستقل قبل از قوانین گروه
         if data.startswith("card:"):
             return await card_cb(update, ctx)
