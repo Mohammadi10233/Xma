@@ -21,6 +21,11 @@ BAYT = ADMIN_ID  # بیت‌المال
 def _con():
     c = sqlite3.connect(f"file:{DB_PATH}?mode=rw", uri=True, timeout=15)
     c.row_factory = sqlite3.Row
+    for _col in ("last_clone", "last_tarjome"):
+        try:
+            c.execute(f"ALTER TABLE lab_meta ADD COLUMN {_col} TEXT")
+        except Exception:
+            pass
     return c
 
 
@@ -34,7 +39,8 @@ CREATE TABLE IF NOT EXISTS lab_jobs(
   trans_level INTEGER DEFAULT 1, stage INTEGER DEFAULT 1,
   ready_at TEXT NOT NULL, done INTEGER DEFAULT 0, note TEXT DEFAULT '', created TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS lab_meta(
-  user_id INTEGER PRIMARY KEY, last_ronavisi TEXT, trans_level INTEGER DEFAULT 1);
+  user_id INTEGER PRIMARY KEY, last_ronavisi TEXT, last_clone TEXT, last_tarjome TEXT,
+  trans_level INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS lawyer_members(user_id INTEGER PRIMARY KEY, since TEXT);
 CREATE TABLE IF NOT EXISTS lawyer_cases(
   id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, complainant INTEGER, accused INTEGER,
@@ -96,7 +102,9 @@ def _gen_code(n=20):
 
 
 # ═══════════════ ۱) آزمایشگاهِ ژنتیک ═══════════════
-RONAVISI_CD_H = 29
+RONAVISI_CD_H = 6   # V220: فرمانِ مالک
+CLONE_CD_H = 9      # V220: همانندسازی
+TARJOME_CD_H = 5    # V220: ترجمه
 TRANS_TABLE = {1: (1, 50), 2: (2, 41), 3: (4, 29), 4: (5, 13)}  # lvl → (کاهش٪, احتمال٪)
 CLONE_TABLE = {1: (1, 55), 2: (3, 46), 3: (6, 39), 4: (11, 27), 5: (15, 12)}  # lvl → (کاهش٪, احتمال٪)
 
@@ -111,19 +119,22 @@ def lab_status(uid):
         meta = con.execute("SELECT * FROM lab_meta WHERE user_id=?", (int(uid),)).fetchone()
         jobs = [dict(r) for r in con.execute(
             "SELECT * FROM lab_jobs WHERE user_id=? AND done=0 ORDER BY ready_at", (int(uid),)).fetchall()]
-        cd_left_h = 0
-        if meta and meta["last_ronavisi"]:
+        def _cd_left(col, hours):
+            if not meta or not meta[col]:
+                return 0.0
             try:
-                lr = datetime.fromisoformat(meta["last_ronavisi"])
-                if lr.tzinfo is None:
-                    lr = lr.replace(tzinfo=timezone.utc)
-                cd_left_h = max(0.0, RONAVISI_CD_H - (_now() - lr).total_seconds() / 3600.0)
+                t = datetime.fromisoformat(meta[col])
+                if t.tzinfo is None:
+                    t = t.replace(tzinfo=timezone.utc)
+                return max(0.0, hours - (_now() - t).total_seconds() / 3600.0)
             except Exception:
-                pass
+                return 0.0
         return {"level": _lvl(uid, u["player_level"]), "gold": int(u["gold"] or 0),
                 "wheat": int(u["wheat"] or 0), "stone": int(u["stone"] or 0),
                 "wood": int(u["wood"] or 0), "credit": int(u["credit"] or 0),
-                "jobs": jobs, "cd_left_h": round(cd_left_h, 1),
+                "jobs": jobs, "cd_left_h": round(_cd_left("last_ronavisi", RONAVISI_CD_H), 1),
+                "clone_cd_h": round(_cd_left("last_clone", CLONE_CD_H), 1),
+                "tarjome_cd_h": round(_cd_left("last_tarjome", TARJOME_CD_H), 1),
                 "trans_level": int((meta or {"trans_level": 1})["trans_level"] or 1)}
     finally:
         con.close()
@@ -151,7 +162,7 @@ def ronavisi_start(uid):
                 left = RONAVISI_CD_H * 3600 - (_now() - lr).total_seconds()
                 if left > 0:
                     h, m = int(left // 3600), int(left % 3600 // 60)
-                    return {"ok": False, "msg": f"⏳ کول‌داونِ رونویسی: {h} ساعت و {m} دقیقه مانده"}
+                    return {"ok": False, "msg": f"⏳ کول‌داونِ رونویسی (۶ ساعت): {h} ساعت و {m} دقیقه مانده"}
             except Exception:
                 pass
         mins = random.randint(70, 140)
@@ -244,10 +255,26 @@ def tarjome_start(uid, code_or_id, trans_level=1):
         if job["ready_at"] > _iso(_now()):
             con.rollback()
             return {"ok": False, "msg": "⏳ هنوز آماده نیست"}
+        meta3 = con.execute("SELECT last_tarjome FROM lab_meta WHERE user_id=?", (int(uid),)).fetchone()
+        if meta3 and meta3["last_tarjome"]:
+            try:
+                lt = datetime.fromisoformat(meta3["last_tarjome"])
+                if lt.tzinfo is None:
+                    lt = lt.replace(tzinfo=timezone.utc)
+                left = TARJOME_CD_H * 3600 - (_now() - lt).total_seconds()
+                if left > 0:
+                    h, m = int(left // 3600), int(left % 3600 // 60)
+                    con.rollback()
+                    return {"ok": False, "msg": f"⏳ کول‌داونِ ترجمه (۵ ساعت): {h} ساعت و {m} دقیقه مانده"}
+            except Exception:
+                pass
         mins = random.randint(25, 60)
         ready = _now() + timedelta(minutes=mins)
         con.execute("UPDATE lab_jobs SET stage=2, trans_level=?, ready_at=?, note=? WHERE id=?",
                     (trans_level, _iso(ready), f"ترجمهٔ سطحِ {trans_level} در جریان — {mins} دقیقه", int(job["id"])))
+        con.execute("INSERT INTO lab_meta (user_id, last_tarjome) VALUES (?,?)"
+                    " ON CONFLICT(user_id) DO UPDATE SET last_tarjome=?",
+                    (int(uid), _iso(_now()), _iso(_now())))
         con.commit()
         return {"ok": True, "msg": f"📜 ترجمهٔ سطحِ {trans_level} آغاز شد — {mins} دقیقه دیگر نتیجه می‌گیری"}
     finally:
@@ -292,6 +319,18 @@ def hamanandsazi_start(uid, clone_level=1):
             clone_level = max(1, min(6, int(clone_level or 1)))
         except Exception:
             clone_level = 1
+        meta2 = con.execute("SELECT last_clone FROM lab_meta WHERE user_id=?", (int(uid),)).fetchone()
+        if meta2 and meta2["last_clone"]:
+            try:
+                lc = datetime.fromisoformat(meta2["last_clone"])
+                if lc.tzinfo is None:
+                    lc = lc.replace(tzinfo=timezone.utc)
+                left = CLONE_CD_H * 3600 - (_now() - lc).total_seconds()
+                if left > 0:
+                    h, m = int(left // 3600), int(left % 3600 // 60)
+                    return {"ok": False, "msg": f"⏳ کول‌داونِ همانندسازی (۹ ساعت): {h} ساعت و {m} دقیقه مانده"}
+            except Exception:
+                pass
         snap = {"gold": int(u["gold"] or 0), "wheat": int(u["wheat"] or 0),
                 "stone": int(u["stone"] or 0), "wood": int(u["wood"] or 0),
                 "credit": int(u["credit"] or 0)}
@@ -305,6 +344,9 @@ def hamanandsazi_start(uid, clone_level=1):
                      _iso(_now() + timedelta(minutes=mins)),
                      f"همانندسازیِ ۵ ارز — سطحِ {clone_level} — {mins} دقیقه تا DNA، بعد ۴۰ دقیقه بررسیِ یاخته‌ها",
                      _iso(_now())))
+        con.execute("INSERT INTO lab_meta (user_id, last_clone) VALUES (?,?)"
+                    " ON CONFLICT(user_id) DO UPDATE SET last_clone=?",
+                    (int(uid), _iso(_now()), _iso(_now())))
         con.commit()
         return {"ok": True, "msg": f"🧪 همانندسازی آغاز شد — DNA بعدِ {mins} دقیقه، سپس ۴۰ دقیقه بررسیِ یاخته‌ها"}
     finally:
