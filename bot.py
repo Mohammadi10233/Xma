@@ -2970,7 +2970,8 @@ async def _run_bot_once():
             await on_text_router(update, ctx)
         except Exception as _e:
             logger.error(f"v219 text: {_e}")
-    app.add_handler(MessageHandler(filters.TEXT & filters.ChatType.PRIVATE, _v219_text), group=2)
+    # V220: در گروه‌ها هم — شکایت با ریپلایِ بازیکن همان‌جاست!
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _v219_text), group=2)
 
     # welcome handler - وقتی ربات به گروه اضافه می‌شود
     app.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, welcome_new_group))
