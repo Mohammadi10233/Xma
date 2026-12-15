@@ -1025,8 +1025,6 @@ def battle_do(uid: int, insured: bool = False):
                 " FROM users WHERE user_id=?", (int(_pv["foe"]),)).fetchone()
             if _f and int(_f["user_id"]) != int(uid):
                 foe = _f
-        if foe is None:
-            pass
         # حریف تصادفی: غیرادمین، سالم، با غنیمت معنی‌دار، بدون سپر حملهٔ فعال
         cands = cur.execute(
             "SELECT user_id, first_name, gold, wheat, stone, wood, pure_wins,"
