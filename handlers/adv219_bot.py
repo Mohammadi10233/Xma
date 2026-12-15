@@ -23,6 +23,9 @@ def _fa(n):
 
 async def _lvl_of(db, uid):
     from db import get_player_level_safe
+    from config import ADMIN_ID
+    if int(uid) == int(ADMIN_ID):
+        return 999  # فرعونِ اعظم — عبور از همهٔ گیت‌ها (فرمانِ مالک)
     try:
         return await get_player_level_safe(db, uid)
     except Exception:
