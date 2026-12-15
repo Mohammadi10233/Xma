@@ -1052,6 +1052,21 @@ def battle_do(uid: int, insured: bool = False):
         # V218: شانسِ واقعیِ ژنتیکی — قدرتِ لشکر × ژنِ قدرت/ایمنی + سطح
         _my_p = max(1, int(_army_power(cur, uid) * _battle_gene_mult(cur, uid)) + 300 * int(me["player_level"] or 1))
         _foe_p = max(1, int(_army_power(cur, foe["user_id"]) * _battle_gene_mult(cur, foe["user_id"])) + 300 * 50)
+        # V220: آیتم‌هایِ جنگی — اثرِ واقعی + پیامِ مصرف در مینی‌اپ
+        _war_notes = ""
+        try:
+            from handlers.adv219 import warshop_consume
+            if warshop_consume(int(uid), "super_sword"):
+                _my_p = max(1, int(_my_p * 1.70))
+                _war_notes = "⚡ شمشیرِ ابرقدرتی مصرف شد — قدرتِ تو ۷۰٪ بیشتر بود\n"
+        except Exception:
+            pass
+        _war_deadly = False
+        try:
+            from handlers.adv219 import warshop_consume
+            _war_deadly = warshop_consume(int(uid), "deadly_potion")
+        except Exception:
+            pass
         win_chance = max(0.20, min(0.85, 0.55 + (_my_p - _foe_p) / max(1, _my_p + _foe_p) * 0.30))
         attacker_wins = random.random() < win_chance
         if attacker_wins:
@@ -1065,6 +1080,17 @@ def battle_do(uid: int, insured: bool = False):
             loot_wheat = min(loot_wheat, foe["wheat"] or 0)
             loot_stone = min(loot_stone, foe["stone"] or 0)
             loot_wood = min(loot_wood, foe["wood"] or 0)
+            # V220: معجونِ کشنده — ۱۵٪ اضافه از داراییِ حریف (سقف: ۱۰M/۱۵M/۵M/۵M)
+            if _war_deadly:
+                st_gold = min(int((foe["gold"] or 0) * 0.15), 10_000_000)
+                st_wheat = min(int((foe["wheat"] or 0) * 0.15), 15_000_000)
+                st_stone = min(int((foe["stone"] or 0) * 0.15), 5_000_000)
+                st_wood = min(int((foe["wood"] or 0) * 0.15), 5_000_000)
+                loot_gold += st_gold
+                loot_wheat += st_wheat
+                loot_stone += st_stone
+                loot_wood += st_wood
+                _war_notes += f"🧪 معجونِ کشنده مصرف شد — ۱۵٪ از داراییِ حریف: {st_gold:,} طلا · {st_wheat:,} گندم\n"
             cur.execute(
                 "UPDATE users SET gold=gold+?, wheat=wheat+?, stone=stone+?, wood=wood+?,"
                 " wins=wins+1, pure_wins=pure_wins+1, sword_count=max(0, sword_count-1)"
@@ -1087,6 +1113,7 @@ def battle_do(uid: int, insured: bool = False):
             return {"ok": True, "won": True, "win_gold": win_gold,
                     "loot": {"gold": loot_gold, "wheat": loot_wheat,
                              "stone": loot_stone, "wood": loot_wood},
+                    "war_notes": _war_notes,
                     "foe": (foe["first_name"] or "حریف")[:24],
                     "balances": dict(b)}
         else:
@@ -1115,6 +1142,7 @@ def battle_do(uid: int, insured: bool = False):
             return {"ok": True, "won": False, "lost_gold": 20,
                     "insurance": {"paid": True, "premium": premium,
                                   "compensation": ins_paid},
+                    "war_notes": _war_notes,
                     "foe": (foe["first_name"] or "حریف")[:24],
                     "balances": dict(b)}
     except Exception as _e:
