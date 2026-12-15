@@ -216,8 +216,6 @@ def main():
                 activate_tunnel(cf_url, "کلادفلر")
             else:
                 print("⚠️ هیچ تونلِ اختصاصی‌ای از وارک‌فلو نیامده — Polling + پروبِ دامنه", flush=True)
-            else:
-                print("⚠️ CF_TUNNEL_URL نیامده — هر ۱۰ دقیقه دامنه را می‌پرسم", flush=True)
         else:
             start_ngrok()
             st2, _v2 = ngrok_state()
