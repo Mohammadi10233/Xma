@@ -24,7 +24,7 @@ import requests
 
 PORT = os.environ.get("PORT") or "7860"
 SNAP_EVERY = int(os.environ.get("SNAPSHOT_EVERY_MIN") or 10)
-ENSURE_EVERY = int(os.environ.get("WEBHOOK_ENSURE_EVERY_SEC") or 120)
+ENSURE_EVERY = int(os.environ.get("WEBHOOK_ENSURE_EVERY_SEC") or 30)  # V220: کیپ‌الایوِ ۳۰ ثانیه‌ای ضدِ شبحِ پولینگ
 ROTATE_AFTER = int(os.environ.get("WEBHOOK_ROTATE_AFTER") or 3)  # شکستِ پیاپیِ ensure → تونلِ تازه
 URL = f"http://127.0.0.1:{PORT}/health"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -370,7 +370,7 @@ def main():
                 if set_bot_mode("polling"):
                     polling_on = True
 
-        # ---------- ۳) وبهوکِ خودترمیم (--ensure) + فال‌بکِ Polling ----------
+        # ---------- ۳) وبهوکِ خودترمیم (--ensure هر ۳۰ ثانیه) + فال‌بکِ Polling ----------
         if tunnel_url and time.time() - last_ensure >= ENSURE_EVERY:
             last_ensure = time.time()
             # V217: اگر بات در حالتِ Polling است، وبهوک را دست نزن (جلوگیری از 409)
