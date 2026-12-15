@@ -431,62 +431,48 @@ def main_menu_group(is_admin=False, player_level=1):
 
 
 def advanced_menu_kb(player_level=1):
-    """منوی پیشرفته - V112: چینش جدید طبق درخواست"""
+    """منوی پیشرفته - چینشِ دقیقِ فرمانِ مالک (V220)"""
     rows = []
-    # ردیف 1: حیوانات (سطح 4)
     rows.append([IKB("🐾 حیوانات" if player_level >= 4 else "🔒", "pets_menu",
                      COLOR_GREEN if player_level >= 4 else COLOR_RED)])
-    # ردیف 2: پیمان (5) + دارایی (7) + بانک (7)
-    row2 = []
-    row2.append(IKB("🤝 پیمان" if player_level >= 5 else "🔒", "pact_menu",
-                    COLOR_BLUE if player_level >= 5 else COLOR_RED))
-    row2.append(IKB("💰 دارایی" if player_level >= 7 else "🔒", "resources",
-                    COLOR_GREEN if player_level >= 7 else COLOR_RED))
-    row2.append(IKB("🏦 بانک" if player_level >= 7 else "🔒", "bank_menu",
-                    COLOR_GREEN if player_level >= 7 else COLOR_RED))
-    rows.append(row2)
-    # ردیف 3: صرافی (8) + قرض (10) + دزدی (11)
-    row3 = []
-    row3.append(IKB("💱 صرافی" if player_level >= 8 else "🔒", "exchange_menu",
-                    COLOR_GREEN if player_level >= 8 else COLOR_RED))
-    row3.append(IKB("💵 قرض" if player_level >= 10 else "🔒", "loan_menu",
-                    COLOR_YELLOW if player_level >= 10 else COLOR_RED))
-    row3.append(IKB("🕵️ دزدی" if player_level >= 11 else "🔒", "steal_menu",
-                    COLOR_RED if player_level >= 11 else COLOR_RED))
-    rows.append(row3)
-    # ردیف 4: ساخت (12) + اجتماعی (15) + تولید مثل (17)
-    row4 = []
-    row4.append(IKB("🔨 ساخت" if player_level >= 12 else "🔒", "craft_menu",
-                    COLOR_YELLOW if player_level >= 12 else COLOR_RED))
-    row4.append(IKB("👥 اجتماعی" if player_level >= 15 else "🔒", "social_menu",
-                    COLOR_YELLOW if player_level >= 15 else COLOR_RED))
-    row4.append(IKB("👶 تولید مثل" if player_level >= 17 else "🔒", "reproduce_menu",
-                    COLOR_GREEN if player_level >= 17 else COLOR_RED))
-    rows.append(row4)
-    # ردیف 5: اهرام (19)
+    rows.append([IKB("🤝 پیمان" if player_level >= 5 else "🔒", "pact_menu",
+                     COLOR_BLUE if player_level >= 5 else COLOR_RED),
+                 IKB("💰 دارایی" if player_level >= 7 else "🔒", "resources",
+                     COLOR_GREEN if player_level >= 7 else COLOR_RED),
+                 IKB("🏦 بانک" if player_level >= 7 else "🔒", "bank_menu",
+                     COLOR_GREEN if player_level >= 7 else COLOR_RED)])
+    rows.append([IKB("💱 صرافی" if player_level >= 8 else "🔒", "exchange_menu",
+                     COLOR_GREEN if player_level >= 8 else COLOR_RED),
+                 IKB("💵 قرض" if player_level >= 10 else "🔒", "loan_menu",
+                     COLOR_YELLOW if player_level >= 10 else COLOR_RED),
+                 IKB("🕵️ دزدی" if player_level >= 11 else "🔒", "steal_menu",
+                     COLOR_RED if player_level >= 11 else COLOR_RED)])
+    rows.append([IKB("🔨 ساخت" if player_level >= 12 else "🔒", "craft_menu",
+                     COLOR_YELLOW if player_level >= 12 else COLOR_RED),
+                 IKB("👥 اجتماعی" if player_level >= 15 else "🔒", "social_menu",
+                     COLOR_YELLOW if player_level >= 15 else COLOR_RED),
+                 IKB("👶 تولید مثل" if player_level >= 17 else "🔒", "reproduce_menu",
+                     COLOR_GREEN if player_level >= 17 else COLOR_RED)])
     rows.append([IKB("🔺 اهرام" if player_level >= 19 else "🔒", "pyramids_start",
-                     COLOR_YELLOW if player_level >= 19 else COLOR_RED)])
-    # V181 (فرمان مالک): موجودیت — «پیشرفته»، از سطح 30 فانی
-    # V219: وکیل «قبل و کنارِ موجودیت» + تولیدات «کنار و جلوی وکیل» (فرمانِ مالک)
-    rows.append([IKB("⚔️ تولیدات" if player_level >= 27 else "🔒", "prod219_menu",
-                     COLOR_GREEN if player_level >= 27 else COLOR_RED),
-                 IKB("⚖️ وکیل" if player_level >= 23 else "🔒", "lawyer_menu",
-                     COLOR_GREEN if player_level >= 23 else COLOR_RED),
-                 IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "entity_race_menu",
-                     COLOR_YELLOW if player_level >= 30 else COLOR_RED)])
-    rows.append([IKB("🗿 هرمِ کوچک" if player_level >= 24 else "🔒", "pyr219_menu",
+                     COLOR_YELLOW if player_level >= 19 else COLOR_RED),
+                 IKB("🗿 هرمِ کوچک" if player_level >= 24 else "🔒", "pyr219_menu",
                      COLOR_YELLOW if player_level >= 24 else COLOR_RED),
-                 IKB("⚔️ فروشگاهِ جنگی" if player_level >= 29 else "🔒", "war219_menu",
-                     COLOR_RED if player_level >= 29 else COLOR_RED)])
-    rows.append([IKB("🌱 درختِ موجودیت" if player_level >= 33 else "🔒", "etree219_menu",
-                     COLOR_GREEN if player_level >= 33 else COLOR_RED),
-                 IKB("✈️ گردشگری" if player_level >= 34 else "🔒", "trip219_menu",
-                     COLOR_GREEN if player_level >= 34 else COLOR_RED)])
+                 IKB("🏭 تولیدات" if player_level >= 27 else "🔒", "prod219_menu",
+                     COLOR_GREEN if player_level >= 27 else COLOR_RED)])
+    rows.append([IKB("⚔️ فروشگاهِ جنگی" if player_level >= 29 else "🔒", "war219_menu",
+                     COLOR_RED if player_level >= 29 else COLOR_RED),
+                 IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "entity_race_menu",
+                     COLOR_YELLOW if player_level >= 30 else COLOR_RED),
+                 IKB("🌱 درختِ موجودیت" if player_level >= 33 else "🔒", "etree219_menu",
+                     COLOR_GREEN if player_level >= 33 else COLOR_RED)])
+    rows.append([IKB("✈️ گردشگری" if player_level >= 34 else "🔒", "trip219_menu",
+                     COLOR_GREEN if player_level >= 34 else COLOR_RED),
+                 IKB("⚖️ وکیل" if player_level >= 23 else "🔒", "lawyer_menu",
+                     COLOR_GREEN if player_level >= 23 else COLOR_RED)])
     rows.append([IKB("🔙", "main_menu", COLOR_BLUE)])
     return KB(rows)
 
 
-# ==================== جایزه - V95 شبکه 3×3 ====================
 def rewards_menu_kb(player_level=1):
     """V113: حذف باکس شانسی"""
     rows = []
