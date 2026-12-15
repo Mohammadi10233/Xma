@@ -2048,7 +2048,8 @@ body{padding-top:26px}
         ]
       }, function(){
         var box=$('b-result');
-        if(j.won){
+        if(j.war_notes) toast(String(j.war_notes).replace(/\n/g,' ').slice(0,140));
+      if(j.won){
           var l=j.loot||{};
           box.innerHTML='<div class="result"><span class="ok">🏆 پیروز شدی!</span> برابر <b>'+esc(j.foe)+'</b>'
             +'<div class="resline">🪙 پول نبرد: '+fmt(j.win_gold)+' · غنیمت: 🌾 '+fmt(l.wheat)+' · 🪨 '+fmt(l.stone)+' · 🪵 '+fmt(l.wood)+' · 🪙 '+fmt(l.gold)+'</div>'
@@ -5737,6 +5738,10 @@ function mapTap(cx, cy){
   }
   setTimeout(buildHubs206, 400);
   setTimeout(buildHubs206, 1800);
+  // V220 (فرمان مالک): نام‌هایی که هندلرِ act صدا می‌زند — «متغیر تعریف‌نشده» دیگر هرگز!
+  window.loadAdvanced = function(){ try{ buildHubs206(); }catch(e){} };
+  window.loadMorePage = function(){ try{ buildHubs206(); }catch(e){} };
+  window.go = go;
 
   // ═══ V207: موتورِ جلوه‌ها — ۶ تمِ زنده + خاموشِ کامل ═══
   var FX = {cv: null, cx: null, raf: null, last: 0, theme: 'dark', on: true, t: 0,
