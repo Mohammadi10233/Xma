@@ -870,8 +870,15 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 player_level = MAX_PLAYER_LEVEL
                 level_xp = 0
             else:
-                player_level = u.get("player_level", 1) if u else 1
-                level_xp = u.get("level_xp", 0) if u else 0
+                # V223: کلیدِ موجود با مقدارِ NULL → .get مقدارِ None برمی‌گرداند نه پیش‌فرض!
+                try:
+                    player_level = int(u.get("player_level") or 1) if u else 1
+                except (TypeError, ValueError):
+                    player_level = 1
+                try:
+                    level_xp = int(u.get("level_xp") or 0) if u else 0
+                except (TypeError, ValueError):
+                    level_xp = 0
             await db.close()
             # بررسی دسترسی به advanced_menu (سطح 3)
             if player_level < 3:

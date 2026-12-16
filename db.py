@@ -2697,7 +2697,16 @@ def xp_needed_for_level(level):
 
 
 def get_level_progress(xp, level):
-    """دریافت پیشرفت سطح - XP فعلی، XP لازم برای سطح بعدی"""
+    """دریافت پیشرفت سطح - XP فعلی، XP لازم برای سطح بعدی
+    V223: ضدِ None — ردیف‌هایِ قدیمیِ DB با level_xp=NULL نباید بترکند"""
+    try:
+        xp = int(xp or 0)
+    except (TypeError, ValueError):
+        xp = 0
+    try:
+        level = int(level or 1)
+    except (TypeError, ValueError):
+        level = 1
     needed = xp_needed_for_level(level)
     if needed == 0:
         return xp, 0, 100  # حداکثر سطح
