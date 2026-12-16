@@ -72,7 +72,7 @@ jobs:
               ngrok config add-authtoken "$NGROK_AUTHTOKEN" >/dev/null 2>&1 || true
               pkill -f "ngrok http" 2>/dev/null || true
               rm -f /tmp/ngrok.log
-              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
+              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --authtoken "$NGROK_TOKEN" --pooling-enabled --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
               for i in 1 2 3 4 5 6; do
                 sleep 5
                 # V219.2c: فقط پاسخی که run_idِ «همین ران» دارد مالِ ماست (ضدِ شبح!)
@@ -87,7 +87,7 @@ jobs:
             if [ -z "$TUNNEL_URL" ] && command -v ngrok >/dev/null 2>&1; then
               pkill -f "ngrok http" 2>/dev/null || true; sleep 3
               rm -f /tmp/ngrok.log
-              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
+              nohup ngrok http 7860 --url="https://$NGROK_DOMAIN" --authtoken "$NGROK_TOKEN" --pooling-enabled --log /tmp/ngrok.log --log-format logfmt >/dev/null 2>&1 &
               for i in 1 2 3 4 5; do
                 sleep 5
                 if curl -s -m 10 -H "ngrok-skip-browser-warning: 1" "https://$NGROK_DOMAIN/api/health" 2>/dev/null | grep -q "\"run_id\":\"$GITHUB_RUN_ID\""; then
