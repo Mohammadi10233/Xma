@@ -382,7 +382,6 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 _min = int(data.split(":", 1)[1])
             except Exception:
                 _min = 0
-            from utils.helpers import to_persian_num
             await q.answer(f"🔒 این بخش در سطحِ {to_persian_num(_min)} باز می‌شود — هنوز قفل است!", show_alert=True)
             return
         _LVL_GATES = (("pyr219", 24), ("prod219", 27), ("war219", 29), ("etree219", 33),
@@ -391,7 +390,6 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             if data == _pfx or data.startswith(_pfx):
                 try:
                     from handlers.adv219_bot import _player_level
-                    from utils.helpers import to_persian_num
                     _gdb = await get_db()
                     try:
                         _lv = await _player_level(_gdb, user.id)
