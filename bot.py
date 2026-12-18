@@ -3430,7 +3430,9 @@ async def _health():
                          "version": BOT_VERSION, "mode": "webhook",
                          "run_id": os.environ.get("GITHUB_RUN_ID") or "local",
                          "ptb_ready": _PTB_APP is not None,
-                         "upd_n": _UPD_STATS["n"], "upd_last": _UPD_STATS["last"][:60]})
+                         "upd_n": _UPD_STATS["n"], "upd_last": _UPD_STATS["last"][:60],
+                         "mode_live": _RUN_MODE.get("mode"),
+                         "poll_alive": bool(_RUN_MODE.get("polling_task") and getattr(_RUN_MODE["polling_task"], "done", lambda: False)() is False)})
 
 
 @app.post("/webhook")
@@ -3508,6 +3510,30 @@ def _internal_ok(request: Request) -> bool:
         return False
     _sec = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or "").strip()
     return (not _sec) or request.headers.get("X-Telegram-Bot-Api-Secret-Token") == _sec
+
+
+@app.post("/internal/poke")
+async def _internal_poke(request: Request):
+    """V226-تشخیص: تزریقِ مستقیمِ یک آپدیتِ واقعی به Application — جدا از وبهوک/پولر"""
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="internal only")
+    ptb_app = _PTB_APP
+    if ptb_app is None:
+        return JSONResponse({"ok": False, "error": "bot starting"}, status_code=503)
+    try:
+        payload = await request.json()
+        update = Update.de_json(payload, ptb_app.bot)
+        if update is None:
+            return JSONResponse({"ok": False, "error": "de_json None"})
+        await ptb_app.process_update(update)
+        try:
+            _UPD_STATS["n"] += 1
+            _UPD_STATS["last"] = "poke:" + ((update.message.text[:30] if (update.message and update.message.text) else "cb"))
+        except Exception:
+            pass
+        return JSONResponse({"ok": True, "processed": True})
+    except Exception as _e:
+        return JSONResponse({"ok": False, "error": str(_e)[:200]})
 
 
 @app.get("/internal/mode")
