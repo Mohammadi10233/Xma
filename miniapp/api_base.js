@@ -1,3 +1,3 @@
 // V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند
-window.API_BASE='https://kind-snapshot-meet-toilet.trycloudflare.com';
-window.API_RUN='50333024442';
+window.API_BASE='https://his-people-despite-urw.trycloudflare.com';
+window.API_RUN='50339438119';
