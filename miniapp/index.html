@@ -1350,7 +1350,108 @@ body{padding-top:26px}
   // V219 (فرمان مالک): ده ایموجیِ اختصاصیِ متحرک — هنرِ فرعونیِ خودمان + انیمیشنِ WebP
   window.PE_MAP = {crown:'👑', pharaoh:'𓂀', scarab:'🪲', moon:'🌙', camel:'🐫',
     clash:'⚔️', urn:'🏺', coin:'💰', fire:'🔥', nile:'🌊'};
-  window.pe = function(k){ return '<img class="pe" src="img/pe/' + k + '.webp" alt="" style="width:1.35em;height:1.35em;vertical-align:-0.25em">'; };
+  // ═══ V225: ایموجیِ پرمیومِ متحرک — همان لوتّی‌هایِ اصلیِ تلگرامِ پرمیوم ═══
+  var PE_MAN = null, PE_IDX = {}, PE_CACHE = {}, PE_OBS = null;
+  var PE_KEYMAP = {crown:'👑', fire:'🔥', coin:'🪙', camel:'🐪', clash:'⚔️', moon:'🌙',
+                   nile:'🌊', pharaoh:'🏛️', scarab:'🪲', urn:'⚱️', star:'⭐', sword:'⚔️',
+                   gold:'🪙', wheat:'🌾', stone:'🪨', water:'💧', heart:'❤️', shield:'🛡️'};
+  function peReady(){
+    if(PE_MAN) return Promise.resolve(true);
+    return fetch('emoji/pe_manifest.json?v=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(function(m){
+        PE_MAN = m || [];
+        PE_MAN.forEach(function(x){ if(x.em && !PE_IDX[x.em]) PE_IDX[x.em] = 'emoji/' + x.file; });
+        return true;
+      }).catch(function(){ return false; });
+  }
+  function emjRun(box, file, size){
+    var fin = function(json){
+      if(!box.isConnected) return;
+      if(window.lottie && json) lottie.loadAnimation({container:box, renderer:'svg', loop:true, autoplay:true, animationData:json});
+    };
+    if(PE_CACHE[file]){ fin(PE_CACHE[file]); return; }
+    fetch(file).then(function(r){
+      if(!window.DecompressionStream) throw new Error('nostream');
+      return r.body.pipeThrough(new DecompressionStream('gzip')).json();
+    }).then(function(json){ PE_CACHE[file] = json; fin(json); })
+      .catch(function(){ box.innerHTML = ''; });
+  }
+  window.pe = function(k){
+    var em = PE_KEYMAP[k];
+    if(!em || !PE_IDX[em]){
+      // فال‌بکِ ایستا — تا منیفست نیامده یا ایموجی در پکِ پرمیوم نیست
+      return '<img class="pe" src="img/pe/' + k + '.webp" alt="" style="width:1.35em;height:1.35em;vertical-align:-0.25em">';
+    }
+    return '<span class="pe-anim" data-f="' + PE_IDX[em] + '" style="display:inline-block;width:1.4em;height:1.4em;vertical-align:-0.3em"></span>';
+  };
+  // لایهٔ رندرِ جهانی: هر ایموجیِ متن که در پکِ پرمیوم بود → لوتّیِ متحرکِ اصلیِ تلگرام
+  function peRender(root){
+    root = root || document.body;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var hits = [];
+    while(walker.nextNode()){
+      var node = walker.currentNode;
+      var txt = node.nodeValue;
+      if(!txt || txt.length < 1) continue;
+      var has = false;
+      for(var k in PE_IDX){ if(txt.indexOf(k) >= 0){ has = true; break; } }
+      if(has) hits.push(node);
+    }
+    hits.forEach(function(node){
+      var txt = node.nodeValue;
+      var frag = document.createDocumentFragment();
+      var buf = '', i = 0;
+      while(i < txt.length){
+        var found = null, flen = 0;
+        for(var L = 8; L >= 1; L--){
+          if(i + L > txt.length) continue;
+          var sub = txt.substr(i, L);
+          if(PE_IDX[sub]){ found = sub; flen = L; break; }
+        }
+        if(found){
+          if(buf){ frag.appendChild(document.createTextNode(buf)); buf = ''; }
+          var sp = document.createElement('span');
+          sp.className = 'pe-anim';
+          sp.style.cssText = 'display:inline-block;width:1.3em;height:1.3em;vertical-align:-0.28em';
+          sp.dataset.f = PE_IDX[found];
+          frag.appendChild(sp);
+          i += flen;
+        } else {
+          buf += txt.charAt(i);
+          i++;
+        }
+      }
+      if(buf) frag.appendChild(document.createTextNode(buf));
+      if(frag.childNodes.length){
+        var parent = node.parentNode;
+        if(parent){ parent.replaceChild(frag, node); }
+      }
+    });
+    // پرکردنِ اسپن‌هایِ تازه (شاملِ خروجیِ pe(k))
+    var spans = (root.nodeType === 1 ? root : document.body).querySelectorAll('.pe-anim[data-f]');
+    spans.forEach(function(sp){
+      if(sp.dataset.done) return;
+      sp.dataset.done = '1';
+      emjRun(sp, sp.dataset.f);
+    });
+  }
+  function peWatch(){
+    if(PE_OBS || !window.MutationObserver) return;
+    var _t = null;
+    PE_OBS = new MutationObserver(function(){
+      clearTimeout(_t);
+      _t = setTimeout(function(){ peRender(document.body); }, 180);
+    });
+    PE_OBS.observe(document.body, {childList:true, subtree:true, characterData:true});
+  }
+  peReady().then(function(){
+    peRender(document.body);
+    peWatch();
+    // دوباره بعد از لودِ کامل UI (بخش‌هایِ دینامیک)
+    setTimeout(function(){ peRender(document.body); }, 900);
+    setTimeout(function(){ peRender(document.body); }, 2200);
+  });
 
   // V194.5 — تشخیصِ محیطِ تلگرام حتی وقتی SDK دیر می‌رسد یا کلاینت fork است:
   // تلگرام داده‌های امضاشده را همیشه در location.hash می‌گذارد (tgWebAppData=...)
@@ -1619,6 +1720,8 @@ body{padding-top:26px}
   // خالی = همان دامنهٔ فعلی (تونل). روی GitHub Pages مقدار را به URL تونل ست کن:
   // یعنی: یک خطِ کوچکِ جاوااسکریپت (window.API_BASE='https://آدرس-تونل') قبل از فایل اصلی
   var API_BASE = (window.API_BASE || '');
+  peReady(); _pick_api();  // V225: ضدِ شبح از اولین لحظه
+  setInterval(function(){ _pick_api(); }, 120000);  // هر ۲ دقیقه چکِ سلامتِ آدرس
   function getInitData(){
     if(tg && tg.initData) return tg.initData;
     if(_hashInitData) return _hashInitData;
@@ -1687,14 +1790,39 @@ body{padding-top:26px}
       });
   }
   var _healthTimer = null; var _healthTry = 0;
+  // ═══ V225: ضدِ شبح — فقط سروری که /api/healthِ آن run_id دارد قبول است ═══
+  function _probe(u){
+    return fetch(u.replace(/\/$/, '') + '/api/health', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(h){
+        return (h && h.run_id) ? {u: u.replace(/\/$/, ''), rid: h.run_id} : null;
+      }).catch(function(){ return null; });
+  }
+  function _pick_api(){
+    var cands = [];
+    if(API_BASE) cands.push(API_BASE);
+    if(window.API_BASE && window.API_BASE !== API_BASE) cands.push(window.API_BASE);
+    return fetch('api_bases.json?v=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(function(list){
+        (list || []).forEach(function(x){ if(x && x.url && cands.indexOf(x.url) < 0) cands.push(x.url); });
+        return Promise.all(cands.slice(0, 8).map(_probe));
+      })
+      .then(function(res){
+        var good = res.filter(Boolean);
+        if(good.length){
+          // جدیدترین run_id برنده است (تغییرِ URL فقط وقتی واقعاً مالِ رانِ تازه باشد)
+          var best = good[good.length - 1];
+          if(best.u !== API_BASE){ API_BASE = best.u; }
+          window.API_RUN = best.rid;
+          return true;
+        }
+        return false;
+      }).catch(function(){ return false; });
+  }
   function _refetch_api_base(){
-    // V199: هر ۴ تلاش یک‌بار، آدرسِ تونلِ تازه از api_base.js (بدونِ کش) می‌آید
-    fetch('api_base.js?v=' + Date.now(), {cache:'no-store'})
-      .then(function(r){ return r.text(); })
-      .then(function(t){
-        var m = t.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
-        if(m && m[0] && m[0] !== API_BASE){ API_BASE = m[0]; }
-      }).catch(function(){});
+    // V225: قبلاً کورکورانه جایگزین می‌شد — حالا فقط run_idدارها
+    _pick_api();
   }
   function scheduleHealth(){
     if(_healthTimer) return;

@@ -56,7 +56,34 @@ with open(os.path.join(miniapp_dir, "pages_url.txt"), "w", encoding="utf-8") as 
 _repo = os.environ.get("GITHUB_REPOSITORY") or "Mohammadi10233/Xma"
 _tok = os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN") or ""  # V199: PAT تریگر می‌کند!
 _js = ("// V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند\n"
-       f"window.API_BASE='{url.rstrip('/')}';\n")
+       f"window.API_BASE='{url.rstrip('/')}';\n"
+       + f"window.API_RUN='{os.environ.get('GITHUB_RUN_ID', '')}';\n")
+# V225: منیفستِ چندِ URL روی Pages — فرانت فقط run_idدارها را قبول می‌کند
+try:
+    _hh = {"Authorization": f"Bearer {_tok}", "Accept": "application/vnd.github+json"}
+    _mf_url = f"https://api.github.com/repos/{_repo}/contents/miniapp/api_bases.json"
+    _rq = urllib.request.Request(_mf_url, headers=_hh, timeout=30)
+    _cur, _sha = [], None
+    try:
+        _rp = json.loads(urllib.request.urlopen(_rq, timeout=30).read().decode())
+        _sha = _rp.get("sha")
+        _cur = json.loads(base64.b64decode(_rp.get("content", "")).decode())
+    except Exception:
+        _cur = []
+    _ent = {"url": url.rstrip("/"), "run_id": os.environ.get("GITHUB_RUN_ID", ""),
+            "at": int(_t.time())}
+    _cur = [x for x in _cur if isinstance(x, dict) and x.get("url") != _ent["url"]]
+    _cur.append(_ent)
+    _cur = _cur[-8:]
+    _bd = json.dumps(_cur, ensure_ascii=False)
+    _rq2 = urllib.request.Request(_mf_url, method="PUT", headers=_hh, timeout=30,
+        data=json.dumps({"message": "V225 api_bases manifest",
+                         "content": base64.b64encode(_bd.encode()).decode(),
+                         "sha": _sha}).encode())
+    urllib.request.urlopen(_rq2, timeout=30)
+    print("✅ api_bases.json روی ریپو به‌روز شد")
+except Exception as _e:
+    print(f"⚠️ api_bases.json: {_e}", file=sys.stderr)
 # V198: سه تلاش با فاصله — کامیتِ ناموفق یعنی مینی‌اپِ Pages به تونلِ مرده چفت می‌ماند!
 import json as _json
 import base64 as _b64
