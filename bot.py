@@ -3051,6 +3051,18 @@ async def _run_bot_once():
     # V203 (فرمان مالک): گیتِ جنسیت — تا ثبتِ جنسیت، هیچ دستور/دکمه‌ای پاسخ نمی‌گیرد
     app.add_handler(TypeHandler(Update, gender_gate), group=-1)
 
+    # ═══ V226: شمارندهٔ اولین‌لمسِ آپدیت (گروهِ -۲ = قبلِ همه) — تشخیصِ «آپدیت می‌آید یا نه» ═══
+    async def _upd_first_touch(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+        try:
+            _UPD_STATS["n"] += 1
+            _UPD_STATS["last"] = ("msg:" + (update.message.text[:28] if (update.message and update.message.text) else "")
+                                  or ("cb:" + (update.callback_query.data[:24] if update.callback_query else ""))
+                                  or "upd")
+        except Exception:
+            _UPD_STATS["last"] = "upd?"
+        logger.info(f"📩 آپدیتِ #‌{_UPD_STATS['n']} رسید: {_UPD_STATS['last']}")
+    app.add_handler(TypeHandler(Update, _upd_first_touch), group=-2)
+
     # error handler
     app.add_error_handler(error_handler)
 
@@ -3431,6 +3443,7 @@ async def _health():
                          "run_id": os.environ.get("GITHUB_RUN_ID") or "local",
                          "ptb_ready": _PTB_APP is not None,
                          "upd_n": _UPD_STATS["n"], "upd_last": _UPD_STATS["last"][:60],
+                         "updater_running": bool(getattr(getattr(_PTB_APP, "updater", None), "running", False)) if _PTB_APP else False,
                          "mode_live": _RUN_MODE.get("mode"),
                          "poll_alive": bool(_RUN_MODE.get("polling_task") and getattr(_RUN_MODE["polling_task"], "done", lambda: False)() is False)})
 
