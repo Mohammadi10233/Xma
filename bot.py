@@ -382,7 +382,43 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 _min = int(data.split(":", 1)[1])
             except Exception:
                 _min = 0
-            await q.answer(f"🔒 این بخش در سطحِ {to_persian_num(_min)} باز می‌شود — هنوز قفل است!", show_alert=True)
+            # ═══ V226: دکمه‌هایِ 🔒 در پیام‌هایِ قدیمی = دامِ قفلِ همیشگی نباشند! ═══
+            # اگر سطحِ واقعیِ کاربر به آستانه رسیده باشد، منویِ تازهِ پیشرفته با چینشِ درست فرستاده می‌شود.
+            _lvl = 1
+            _u = None
+            try:
+                _db = await get_db()
+                try:
+                    _u = await ensure_user(_db, user.id, user.username, user.first_name)
+                finally:
+                    await _db.close()
+                try:
+                    _lvl = int(_u.get("player_level") or 1) if _u else 1
+                except (TypeError, ValueError):
+                    _lvl = 1
+            except Exception:
+                _lvl = 1
+            if _min > 0 and _lvl >= _min:
+                try:
+                    await q.answer("✅ این بخش الان باز است — منویِ تازه آمد!")
+                except Exception:
+                    pass
+                from utils.keyboards import advanced_menu_kb as _adv_kb
+                from db import get_level_progress as _glp, get_next_unlock as _gnu, FEATURE_INFO as _FI
+                _xp_cur, _xp_need, _xp_pct = _glp(int(_u.get("level_xp") or 0), _lvl)
+                _info = (
+                    f"📊 <b>سطح شما:</b> {to_persian_num(_lvl)}/20\n"
+                    f"✨ <b>XP:</b> {to_persian_num(_xp_cur)}/{to_persian_num(_xp_need)} ({to_persian_num(_xp_pct)}٪)\n"
+                )
+                _nf, _nl = _gnu(_lvl)
+                if _nf:
+                    _fi = _FI.get(_nf, ("قابلیت", ""))
+                    _info += f"🔒 <b>قابلیت بعدی:</b> {_fi[0]} - سطح {to_persian_num(_nl)}\n"
+                await respond(update, ctx,
+                              "🏛 <b>منویِ پیشرفته</b> — تازه‌سازیِ خودکارِ دکمه‌هایِ قدیمی\n" + _info,
+                              _adv_kb(_lvl), is_important=True)
+                return
+            await q.answer(f"🔒 این بخش در سطحِ {to_persian_num(_min)} باز می‌شود — الان سطحِ {to_persian_num(_lvl)}", show_alert=True)
             return
         _LVL_GATES = (("pyr219", 24), ("prod219", 27), ("war219", 29), ("etree219", 33),
                       ("trip219", 34), ("lawyer", 23), ("entity_", 30), ("pyramids", 19))
