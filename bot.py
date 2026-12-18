@@ -3383,6 +3383,9 @@ if os.path.isdir(_MINIAPP_DIR):
     app.mount("/miniapp", StaticFiles(directory=_MINIAPP_DIR, html=True), name="miniapp")
 
 
+_UPD_STATS = {"n": 0, "last": ""}  # V225: تشخیصِ زنده — تعدادِ آپدیتِ دریافتی
+
+
 @app.get("/")
 @app.get("/health")
 async def _health():
@@ -3390,7 +3393,8 @@ async def _health():
     return JSONResponse({"ok": True, "service": "pharaoh-empire-bot",
                          "version": BOT_VERSION, "mode": "webhook",
                          "run_id": os.environ.get("GITHUB_RUN_ID") or "local",
-                         "ptb_ready": _PTB_APP is not None})
+                         "ptb_ready": _PTB_APP is not None,
+                         "upd_n": _UPD_STATS["n"], "upd_last": _UPD_STATS["last"][:60]})
 
 
 @app.post("/webhook")
@@ -3411,6 +3415,12 @@ async def telegram_webhook(request: Request):
     update = Update.de_json(payload, ptb_app.bot)
     if update is None:
         return {"ok": True}
+    try:
+        _UPD_STATS["n"] += 1
+        _UPD_STATS["last"] = (update.message.text[:40] if (update.message and update.message.text)
+                              else f"cb:{update.callback_query.data[:30]}" if update.callback_query else "other")
+    except Exception:
+        pass
     try:
         await ptb_app.process_update(update)
     except Exception as _e:
