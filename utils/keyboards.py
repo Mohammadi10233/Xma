@@ -431,45 +431,34 @@ def main_menu_group(is_admin=False, player_level=1):
 
 
 def advanced_menu_kb(player_level=1):
-    """منوی پیشرفته - چینشِ دقیقِ فرمانِ مالک (V220)"""
-    rows = []
-    rows.append([IKB("🐾 حیوانات" if player_level >= 4 else "🔒", "adv_locked:4",
-                     COLOR_GREEN if player_level >= 4 else COLOR_RED)])
-    rows.append([IKB("🤝 پیمان" if player_level >= 5 else "🔒", "adv_locked:5",
-                     COLOR_BLUE if player_level >= 5 else COLOR_RED),
-                 IKB("💰 دارایی" if player_level >= 7 else "🔒", "adv_locked:7",
-                     COLOR_GREEN if player_level >= 7 else COLOR_RED),
-                 IKB("🏦 بانک" if player_level >= 7 else "🔒", "adv_locked:7",
-                     COLOR_GREEN if player_level >= 7 else COLOR_RED)])
-    rows.append([IKB("💱 صرافی" if player_level >= 8 else "🔒", "adv_locked:8",
-                     COLOR_GREEN if player_level >= 8 else COLOR_RED),
-                 IKB("💵 قرض" if player_level >= 10 else "🔒", "adv_locked:10",
-                     COLOR_YELLOW if player_level >= 10 else COLOR_RED),
-                 IKB("🕵️ دزدی" if player_level >= 11 else "🔒", "adv_locked:11",
-                     COLOR_RED if player_level >= 11 else COLOR_RED)])
-    rows.append([IKB("🔨 ساخت" if player_level >= 12 else "🔒", "adv_locked:12",
-                     COLOR_YELLOW if player_level >= 12 else COLOR_RED),
-                 IKB("👥 اجتماعی" if player_level >= 15 else "🔒", "adv_locked:15",
-                     COLOR_YELLOW if player_level >= 15 else COLOR_RED),
-                 IKB("👶 تولید مثل" if player_level >= 17 else "🔒", "adv_locked:17",
-                     COLOR_GREEN if player_level >= 17 else COLOR_RED)])
-    rows.append([IKB("🔺 اهرام" if player_level >= 19 else "🔒", "adv_locked:19",
-                     COLOR_YELLOW if player_level >= 19 else COLOR_RED),
-                 IKB("🗿 هرمِ کوچک" if player_level >= 24 else "🔒", "adv_locked:24",
-                     COLOR_YELLOW if player_level >= 24 else COLOR_RED),
-                 IKB("🏭 تولیدات" if player_level >= 27 else "🔒", "adv_locked:27",
-                     COLOR_GREEN if player_level >= 27 else COLOR_RED)])
-    rows.append([IKB("⚔️ فروشگاهِ جنگی" if player_level >= 29 else "🔒", "adv_locked:29",
-                     COLOR_RED if player_level >= 29 else COLOR_RED),
-                 IKB("🧬 موجودیت" if player_level >= 30 else "🔒", "adv_locked:30",
-                     COLOR_YELLOW if player_level >= 30 else COLOR_RED),
-                 IKB("🌱 درختِ موجودیت" if player_level >= 33 else "🔒", "adv_locked:33",
-                     COLOR_GREEN if player_level >= 33 else COLOR_RED)])
-    rows.append([IKB("✈️ گردشگری" if player_level >= 34 else "🔒", "adv_locked:34",
-                     COLOR_GREEN if player_level >= 34 else COLOR_RED),
-                 IKB("⚖️ وکیل" if player_level >= 23 else "🔒", "adv_locked:23",
-                     COLOR_GREEN if player_level >= 23 else COLOR_RED)])
-    rows.append([IKB("🔙", "main_menu", COLOR_BLUE)])
+    """منوی پیشرفته — V230 (فرمان مالک): کال‌بکِ واقعی برایِ هر دکمهٔ باز!
+    دیگر هیچ دکمهٔ «باز» به adv_locked نمی‌رود؛ هر بخش با کلیک واقعاً باز می‌شود.
+    دکمه‌هایِ قفل = 🔒 با adv_locked:سطح (خودترمیمِ V226: اگر سطح رسیده باشد منویِ تازه می‌آید)."""
+    def _b(label, lvl, cb, color):
+        if player_level >= lvl:
+            return IKB(label, cb, color)
+        return IKB("🔒", f"adv_locked:{lvl}", COLOR_RED)
+    rows = [
+        [_b("🐾 حیوانات", 4, "pets_menu", COLOR_GREEN)],
+        [_b("🤝 پیمان", 5, "pact_menu", COLOR_BLUE),
+         _b("💰 دارایی", 7, "resources", COLOR_GREEN),
+         _b("🏦 بانک", 7, "bank_menu", COLOR_GREEN)],
+        [_b("💱 صرافی", 8, "exchange_menu", COLOR_GREEN),
+         _b("💵 قرض", 10, "loan_menu", COLOR_YELLOW),
+         _b("🕵️ دزدی", 11, "steal_menu", COLOR_RED)],
+        [_b("🔨 ساخت", 12, "craft_menu", COLOR_YELLOW),
+         _b("👥 اجتماعی", 15, "clan_menu", COLOR_YELLOW),
+         _b("👶 تولید مثل", 17, "marry_menu", COLOR_GREEN)],
+        [_b("🔺 اهرام", 19, "pyramids", COLOR_YELLOW),
+         _b("⚖️ وکیل", 23, "lawyer", COLOR_GREEN),
+         _b("🗿 هرمِ کوچک", 24, "pyr219", COLOR_YELLOW)],
+        [_b("🏭 تولیدات", 27, "prod219", COLOR_GREEN),
+         _b("⚔️ فروشگاهِ جنگی", 29, "war219", COLOR_RED),
+         _b("🧬 موجودیت", 30, "entity_race_menu", COLOR_YELLOW)],
+        [_b("🌱 درختِ موجودیت", 33, "etree219", COLOR_GREEN),
+         _b("✈️ گردشگری", 34, "trip219", COLOR_GREEN)],
+        [IKB("🔙", "main_menu", COLOR_BLUE)],
+    ]
     return KB(rows)
 
 
