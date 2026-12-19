@@ -60,7 +60,7 @@ STYLE_DANGER = "danger"     # قرمز
 
 # V104.1: flag global برای فعال/غیرفعال کردن style
 # اگر Telegram Bot API از style پشتیبانی نکرد، خودکار False می‌شه
-_BUTTON_STYLES_ENABLED = False  # V226: خاموشِ دائم — کلیدِ بازگشتِ منوها
+_BUTTON_STYLES_ENABLED = True  # V228: برگشتِ رنگِ رسمیِ Bot API 9.4 — آزمایشِ خام: API ابری می‌پذیرد
 
 
 def IKB(text, callback_data=None, color=None, url=None):

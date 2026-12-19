@@ -3444,6 +3444,7 @@ async def _health():
                          "ptb_ready": _PTB_APP is not None,
                          "upd_n": _UPD_STATS["n"], "upd_last": _UPD_STATS["last"][:60],
                          "updater_running": bool(getattr(getattr(_PTB_APP, "updater", None), "running", False)) if _PTB_APP else False,
+                         "sends": dict(__import__("handlers.common", fromlist=["_SEND_STATS"])._SEND_STATS),
                          "mode_live": _RUN_MODE.get("mode"),
                          "poll_alive": bool(_RUN_MODE.get("polling_task") and getattr(_RUN_MODE["polling_task"], "done", lambda: False)() is False)})
 

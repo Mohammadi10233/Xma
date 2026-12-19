@@ -53,6 +53,9 @@ async def _register_group_owner(msg, user_id):
         pass
 
 
+_SEND_STATS = {"ok": 0, "fail": 0, "last_err": "", "last_err_kb": "", "kb_ok": 0}
+
+
 async def respond(update, ctx, text, kb=None, is_important=False, emoji=None, parse_mode="HTML"):
     """تابع جهانی پاسخ — V154: پارامتر parse_mode (None = متن ساده بدون زیباسازی)"""
     # V128: قانون دائمی کارفرما — فقط استیکر، ایموجی متنی هرگز!
@@ -155,10 +158,17 @@ async def respond(update, ctx, text, kb=None, is_important=False, emoji=None, pa
         elif update.message:
             # V128: ضد hang - حتی اگه لایه HTTP گیر کنه، حداکثر ۲۵ ثانیه بعد
             # fallback ساده اجرا می‌شه و کاربر همیشه جواب می‌گیره
-            msg = await asyncio.wait_for(
-                _send_with_fallback(
-                    update.message.reply_text, text, reply_markup=kb, parse_mode=parse_mode
-                ), timeout=25)
+            try:
+                msg = await asyncio.wait_for(
+                    _send_with_fallback(
+                        update.message.reply_text, text, reply_markup=kb, parse_mode=parse_mode
+                    ), timeout=25)
+                _SEND_STATS["kb_ok"] += 1
+            except Exception as _ks_e:
+                _SEND_STATS["fail"] += 1
+                _SEND_STATS["last_err"] = str(_ks_e)[:280]
+                _SEND_STATS["last_err_kb"] = repr(type(kb))[:60]
+                raise
         else:
             msg = await asyncio.wait_for(
                 _send_with_fallback(
