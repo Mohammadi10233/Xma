@@ -205,7 +205,9 @@ async def cmd_take_loan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_repay(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """/repay - پرداخت وام"""
+    """/repay - پرداخت وام — V232 فیکس: با respond به‌جای message.reply_text
+    (قبلاً وقتی از دکمهٔ «💳 پرداخت وام» می‌آمد update.message=None بود و
+    کاربر هیچ پاسخی نمی‌گرفت)"""
     try:
         user = update.effective_user
         db = await get_db()
@@ -214,7 +216,7 @@ async def cmd_repay(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             loans = [dict(zip([d[0] for d in cur.description], r)) for r in await cur.fetchall()]
         if not loans:
             await db.close()
-            await update.message.reply_text("✅ شما وام فعالی ندارید!", parse_mode="HTML")
+            await respond(update, ctx, "✅ شما وام فعالی ندارید!")
             return
         total_owed = 0
         for loan in loans:
@@ -222,13 +224,11 @@ async def cmd_repay(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             due_at = datetime.fromisoformat(loan["due_at"])
             days_overdue = max(0, (now - due_at).days)
             penalty = int(loan["total_due"] * LOAN_PENALTY_PER_DAY * days_overdue)
-            total_owed += loan["total_due"] + penalty
+            total_owed = total_owed + loan["total_due"] + penalty
         if u["gold"] < total_owed:
             await db.close()
-            await update.message.reply_text(
-                f"💸 طلا کافی نیست!\n💰 نیاز: {to_persian_num(total_owed)} طلا\n💎 موجودی: {format_big(u['gold'])} طلا",
-                parse_mode="HTML"
-            )
+            await respond(update, ctx,
+                f"💸 طلا کافی نیست!\n💰 نیاز: {to_persian_num(total_owed)} طلا\n💎 موجودی: {format_big(u['gold'])} طلا")
             return
         # پرداخت
         await update_user(db, user.id, gold=u["gold"] - total_owed)
@@ -237,10 +237,8 @@ async def cmd_repay(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                            (datetime.now(timezone.utc).isoformat(), loan["id"]))
         await db.commit()
         await db.close()
-        await update.message.reply_text(
-            f"✅ <b>وام پرداخت شد!</b>\n💸 مجموع: {to_persian_num(total_owed)} طلا",
-            parse_mode="HTML"
-        )
+        await respond(update, ctx,
+            f"✅ <b>وام پرداخت شد!</b>\n💸 مجموع: {to_persian_num(total_owed)} طلا")
     except Exception as e:
         logger.error(f"cmd_repay error: {e}", exc_info=True)
 

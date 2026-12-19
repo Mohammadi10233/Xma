@@ -2690,4 +2690,18 @@ async def clan_callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE, d
         await clan_confirm(update, ctx, "tr", int(data[11:]), True)
     elif data.startswith("clan_cf_no_tr_"):
         await clan_confirm(update, ctx, "tr", int(data[14:]), False)
+    elif data == "clan_rq_view":
+        # V232 فیکس: دکمهٔ «✅ اسمِ درخواست» قبلاً مرده بود — هیچ هندلری نداشت
+        try:
+            await update.callback_query.answer(
+                "ℹ️ برای تأیید یا ردِ این درخواست از دکمه‌های «🏆 تأیید» و «❌ رد» کنارِ اسم استفاده کن.",
+                show_alert=True)
+        except Exception:
+            pass
+    else:
+        # V232 فیکس: هر کال‌بکِ ناشناختهٔ قبیله قبلاً بی‌صدا می‌مرد (ساعت شنیِ بی‌پایان)
+        try:
+            await update.callback_query.answer("⌛ این دکمه دیگر معتبر نیست — منوی قبیله را دوباره باز کن.", show_alert=True)
+        except Exception:
+            pass
 

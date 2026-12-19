@@ -228,7 +228,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V219"  # V219 = سرپرستِ ضدِ شبح (تونلِ فال‌بک + کشتارِ گروه) + آزمایشگاهِ ژنتیک (رونویسی/ترجمه/همانندسازی) + وکیل + هرمِ کوچک + تولیدات + فروشگاهِ جنگی + درختِ موجودیت + گردشگریِ اسکندریه + حریفِ بعدیِ دکمه‌ای + ده ایموجیِ اختصاصیِ متحرک — پایه: V218
+BOT_VERSION = "V232"  # V232 = ممیزیِ کاملِ ۵۴۷ کال‌بک (سه دکمهٔ مرده فیکس شد) + تکمیلِ COMMANDS_TEXT (بازار فرعونی، خزانه، کارت بانکی، هوش مصنوعی، معرفی و...) + تشخیصِ دقیقِ poll_alive در /health — پایه: V231 (V219 پیش‌تر)
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None
@@ -1631,6 +1631,11 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if data == "eg_guide":
             await garden_guide(update, ctx); return
         if data == "noop_eg":
+            # V232 فیکس: قبلاً بدون answer برمی‌گشت → ساعت شنیِ بی‌پایان روی دکمهٔ «—»
+            try:
+                await q.answer("—")
+            except Exception:
+                pass
             return
         if data == "shadow_treasury": await shadow_treasury_callback(update, ctx); return
         # ==================== V150/V151 — آخر زمان فرعون 🗿 حذف کامل (فرمان مالک موج ۲۷) ====================
@@ -3446,7 +3451,10 @@ async def _health():
                          "updater_running": bool(getattr(getattr(_PTB_APP, "updater", None), "running", False)) if _PTB_APP else False,
                          "sends": dict(__import__("handlers.common", fromlist=["_SEND_STATS"])._SEND_STATS),
                          "mode_live": _RUN_MODE.get("mode"),
-                         "poll_alive": bool(_RUN_MODE.get("polling_task") and getattr(_RUN_MODE["polling_task"], "done", lambda: False)() is False)})
+                         # V232 فیکس: در حالتِ polling (V217 watchdog) مقدارِ polling_task ست نمی‌شود
+                         # → «poll_alive:false» گمراه‌کننده بود؛ الان پولرِ واقعی (updater) ملاک است
+                         "poll_alive": (bool(_RUN_MODE.get("polling_task") and getattr(_RUN_MODE["polling_task"], "done", lambda: True)() is False)
+                                        or (_RUN_MODE.get("mode") == "polling" and bool(getattr(getattr(_PTB_APP, "updater", None), "running", False))))})
 
 
 @app.post("/webhook")
