@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🏛 معبد فرعون — امپراتوری فراعنه</title>
 <script src="telegram-web-app.js"></script>
-<script src="lottie.min.js"></script>
 <script>/* V199: کشِ WebView آدرسِ تونل را کهنه نگه می‌داشت — حالا هر بار تازه */
 document.write('<scr' + 'ipt src="api_base.js?v=' + Date.now() + '"><\/scr' + 'ipt>');</script>
 <style>
@@ -483,17 +482,40 @@ body{padding-top:26px}
 #ph-nat img{animation:natflash 6s ease-in-out infinite}
 .evchip{position:absolute;top:8px;left:10px;background:rgba(0,0,0,.55);color:#ffd97a;font-size:11px;padding:2px 8px;border-radius:8px}
 
-/* ═══ V222: پنلِ پکِ ایموجی ═══ */
-.emj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px;padding:12px 4px}
-.emj-cell{aspect-ratio:1;border:1px solid rgba(190,243,210,.22);border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:rgba(20,40,28,.35);position:relative}
-.emj-cell:active{transform:scale(.92);transition:transform .08s}
-.emj-cell svg{width:84%!important;height:84%!important}
-.emj-wait{color:#bdf3d2;font-size:10px;opacity:.6}
-.emj-tip{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);background:rgba(10,25,16,.94);color:#eaf7ee;border:1px solid #2b5c3d;border-radius:14px;padding:8px 16px;font-size:13px;z-index:9999;pointer-events:none;transition:opacity .25s;opacity:0}
-.emj-tip.on{opacity:1}
+
+/* ═══ V233: صفحهٔ بارگذاریِ معبد — دایره‌هایِ نورانی ═══ */
+#boot-screen{position:fixed;inset:0;z-index:99999;background:radial-gradient(120% 120% at 50% 0%,#1a1408 0%,#0c0a07 55%,#050403 100%);display:flex;align-items:center;justify-content:center;transition:opacity .65s ease, transform .5s ease}
+#boot-screen.off{opacity:0;pointer-events:none;transform:scale(1.07)}
+#boot-screen.mini{transform:scale(.22) translate(-40%,175%);opacity:.5;border-radius:44px;box-shadow:0 12px 60px rgba(247,221,143,.15)}
+.boot-core{text-align:center;padding:24px}
+.boot-rings{position:relative;width:172px;height:172px;margin:0 auto 16px}
+.ring{position:absolute;inset:0;border-radius:50%;border:3px solid transparent}
+.ring.r1{border-top-color:#f7dd8f;border-left-color:#c9a84c;animation:bootspin 1.15s linear infinite;box-shadow:inset 0 0 24px rgba(247,221,143,.18)}
+.ring.r2{inset:17px;border-bottom-color:#8fd6ff;border-right-color:#3f8fbf;animation:bootspin 1.7s linear infinite reverse}
+.ring.r3{inset:34px;border-top-color:#ffbb66;border-left-color:#ff8a3d;animation:bootspin .85s linear infinite}
+.ring.stall{animation-play-state:paused;opacity:.4}
+.boot-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;color:#f7dd8f;text-shadow:0 0 20px rgba(247,221,143,.55);font-family:Vazirmatn,Tahoma}
+.boot-status{color:#cfc4a4;font-size:13.5px;margin:8px 0 14px;min-height:19px;max-width:270px;margin-left:auto;margin-right:auto}
+.boot-bar{width:236px;height:8px;margin:0 auto;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;border:1px solid rgba(247,221,143,.2)}
+#boot-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#c9a84c,#f7dd8f,#fff2c4);border-radius:99px;transition:width .5s ease;box-shadow:0 0 12px rgba(247,221,143,.6)}
+#boot-retry{display:none;margin:18px auto 0;background:rgba(255,215,122,.1);color:#f7dd8f;border:1px solid rgba(247,221,143,.35);border-radius:12px;padding:9px 24px;font-family:inherit;font-size:14px;cursor:pointer}
+@keyframes bootspin{to{transform:rotate(360deg)}}
+@media (max-width:360px){ .boot-rings{width:140px;height:140px} .boot-pct{font-size:30px} }
 </style>
 </head>
 <body>
+<!-- ═══ V233: صفحهٔ بارگذاریِ واقعیِ معبد ═══ -->
+<div id="boot-screen" dir="rtl">
+  <div class="boot-core">
+    <div class="boot-rings">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="boot-pct" id="boot-pct">۰٪</div>
+    </div>
+    <div class="boot-status" id="boot-status">بازکردنِ دروازه‌هایِ معبد… 🏛</div>
+    <div class="boot-bar"><div id="boot-bar-fill"></div></div>
+    <button id="boot-retry" onclick="location.reload()">🔄 تلاشِ دوباره</button>
+  </div>
+</div>
 <div id="ph-news" dir="rtl"><span id="ph-news-track">📡 فرعون نشنال: اخبار امپراطوری در حال بارگذاری…</span></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -715,20 +737,7 @@ body{padding-top:26px}
   </section>
 
   <!-- دیگر (فرعونی) — هاب دقیق منوی دیگر ربات -->
-  <section class="page" id="pg-emoji">
-    <div class="panel">
-      <div style="display:flex;align-items:center;gap:10px;padding:12px 4px 6px">
-        <button class="back" style="flex:0 0 auto">‹ بازگشت</button>
-        <div style="flex:1;text-align:right">
-          <div class="ct" style="padding:0;color:var(--gold2);font-weight:700">🎭 پکِ ایموجیِ متحرک</div>
-          <div class="cs" style="padding:0">۹۹۷ ایموجیِ اصلی — دقیقاً همان انیمیشنِ تلگرام</div>
-        </div>
-      </div>
-      <div id="emjGrid" class="emj-grid"></div>
-      <div id="emjMore" class="cs" style="text-align:center;padding:10px;color:#bdf3d2"></div>
-    </div>
-  </section>
-  <section class="page" id="pg-more">
+    <section class="page" id="pg-more">
     <div class="panel">
       <video class="pimg vst" src="img/st_help.webm" autoplay loop muted playsinline preload="metadata" alt="دیگر بخش‌ها"></video>
       <div class="ct" style="padding:10px 2px 0;color:var(--gold2);font-weight:700">📂 دیگر</div>
@@ -1346,112 +1355,54 @@ body{padding-top:26px}
   var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) { try{ tg.ready(); tg.expand(); tg.setHeaderColor('#0c0a07'); tg.setBackgroundColor('#0c0a07'); }catch(e){} }
   var $ = function(id){ return document.getElementById(id); };
-  // ═══ V218: ایموجی‌هایِ متحرکِ فرعونی — window.pe('crown') ═══
-  // V219 (فرمان مالک): ده ایموجیِ اختصاصیِ متحرک — هنرِ فرعونیِ خودمان + انیمیشنِ WebP
+  // ═══ V233 (فرمانِ مالک): حذفِ کاملِ ایموجی‌هایِ پرمیوم — فقط یونی‌کدِ ساده ═══
   window.PE_MAP = {crown:'👑', pharaoh:'𓂀', scarab:'🪲', moon:'🌙', camel:'🐫',
     clash:'⚔️', urn:'🏺', coin:'💰', fire:'🔥', nile:'🌊'};
-  // ═══ V225: ایموجیِ پرمیومِ متحرک — همان لوتّی‌هایِ اصلیِ تلگرامِ پرمیوم ═══
-  var PE_MAN = null, PE_IDX = {}, PE_CACHE = {}, PE_OBS = null;
-  var PE_KEYMAP = {crown:'👑', fire:'🔥', coin:'🪙', camel:'🐪', clash:'⚔️', moon:'🌙',
-                   nile:'🌊', pharaoh:'🏛️', scarab:'🪲', urn:'⚱️', star:'⭐', sword:'⚔️',
-                   gold:'🪙', wheat:'🌾', stone:'🪨', water:'💧', heart:'❤️', shield:'🛡️'};
-  function peReady(){
-    if(PE_MAN) return Promise.resolve(true);
-    return fetch('emoji/pe_manifest.json?v=' + Date.now(), {cache:'no-store'})
-      .then(function(r){ return r.ok ? r.json() : []; })
-      .then(function(m){
-        PE_MAN = m || [];
-        PE_MAN.forEach(function(x){ if(x.em && !PE_IDX[x.em]) PE_IDX[x.em] = 'emoji/' + x.file; });
-        return true;
-      }).catch(function(){ return false; });
-  }
-  function emjRun(box, file, size){
-    var fin = function(json){
-      if(!box.isConnected) return;
-      if(window.lottie && json) lottie.loadAnimation({container:box, renderer:'svg', loop:true, autoplay:true, animationData:json});
+  window.pe = function(k){ return (window.PE_MAP && window.PE_MAP[k]) || ''; };
+
+  // ═══ V233: صفحهٔ بارگذاریِ معبد — دایره‌هایِ نورانی + درصدِ «واقعی» ۰→۱۰۰٪ ═══
+  window.__BOOT = {pct: 0, done: false, fail: false};
+  (function(){
+    function faNum(n){ return String(n).replace(/\d/g, function(d){ return '۰۱۲۳۴۵۶۷۸۹'[+d]; }); }
+    window.__boot = function(pct, msg){
+      try{
+        var b = window.__BOOT;
+        if(b.done) return;
+        pct = Math.max(b.pct, Math.min(100, Math.round(pct)));
+        b.pct = pct;
+        var el = document.getElementById('boot-pct');
+        var bar = document.getElementById('boot-bar-fill');
+        var st = document.getElementById('boot-status');
+        if(el) el.textContent = faNum(pct) + '٪';
+        if(bar) bar.style.width = pct + '%';
+        if(st && msg) st.textContent = msg;
+        if(pct >= 100){
+          b.done = true;
+          setTimeout(function(){
+            var o = document.getElementById('boot-screen');
+            if(o){ o.classList.add('off'); setTimeout(function(){ if(o.parentNode) o.parentNode.removeChild(o); }, 700); }
+          }, 380);
+        }
+      }catch(e){}
     };
-    if(PE_CACHE[file]){ fin(PE_CACHE[file]); return; }
-    fetch(file).then(function(r){
-      if(!window.DecompressionStream) throw new Error('nostream');
-      return r.body.pipeThrough(new DecompressionStream('gzip')).json();
-    }).then(function(json){ PE_CACHE[file] = json; fin(json); })
-      .catch(function(){ box.innerHTML = ''; });
-  }
-  window.pe = function(k){
-    var em = PE_KEYMAP[k];
-    if(!em || !PE_IDX[em]){
-      // فال‌بکِ ایستا — تا منیفست نیامده یا ایموجی در پکِ پرمیوم نیست
-      return '<img class="pe" src="img/pe/' + k + '.webp" alt="" style="width:1.35em;height:1.35em;vertical-align:-0.25em">';
-    }
-    return '<span class="pe-anim" data-f="' + PE_IDX[em] + '" style="display:inline-block;width:1.4em;height:1.4em;vertical-align:-0.3em"></span>';
-  };
-  // لایهٔ رندرِ جهانی: هر ایموجیِ متن که در پکِ پرمیوم بود → لوتّیِ متحرکِ اصلیِ تلگرام
-  function peRender(root){
-    root = root || document.body;
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
-    var hits = [];
-    while(walker.nextNode()){
-      var node = walker.currentNode;
-      var txt = node.nodeValue;
-      if(!txt || txt.length < 1) continue;
-      var has = false;
-      for(var k in PE_IDX){ if(txt.indexOf(k) >= 0){ has = true; break; } }
-      if(has) hits.push(node);
-    }
-    hits.forEach(function(node){
-      var txt = node.nodeValue;
-      var frag = document.createDocumentFragment();
-      var buf = '', i = 0;
-      while(i < txt.length){
-        var found = null, flen = 0;
-        for(var L = 8; L >= 1; L--){
-          if(i + L > txt.length) continue;
-          var sub = txt.substr(i, L);
-          if(PE_IDX[sub]){ found = sub; flen = L; break; }
-        }
-        if(found){
-          if(buf){ frag.appendChild(document.createTextNode(buf)); buf = ''; }
-          var sp = document.createElement('span');
-          sp.className = 'pe-anim';
-          sp.style.cssText = 'display:inline-block;width:1.3em;height:1.3em;vertical-align:-0.28em';
-          sp.dataset.f = PE_IDX[found];
-          frag.appendChild(sp);
-          i += flen;
-        } else {
-          buf += txt.charAt(i);
-          i++;
-        }
-      }
-      if(buf) frag.appendChild(document.createTextNode(buf));
-      if(frag.childNodes.length){
-        var parent = node.parentNode;
-        if(parent){ parent.replaceChild(frag, node); }
-      }
-    });
-    // پرکردنِ اسپن‌هایِ تازه (شاملِ خروجیِ pe(k))
-    var spans = (root.nodeType === 1 ? root : document.body).querySelectorAll('.pe-anim[data-f]');
-    spans.forEach(function(sp){
-      if(sp.dataset.done) return;
-      sp.dataset.done = '1';
-      emjRun(sp, sp.dataset.f);
-    });
-  }
-  function peWatch(){
-    if(PE_OBS || !window.MutationObserver) return;
-    var _t = null;
-    PE_OBS = new MutationObserver(function(){
-      clearTimeout(_t);
-      _t = setTimeout(function(){ peRender(document.body); }, 180);
-    });
-    PE_OBS.observe(document.body, {childList:true, subtree:true, characterData:true});
-  }
-  peReady().then(function(){
-    peRender(document.body);
-    peWatch();
-    // دوباره بعد از لودِ کامل UI (بخش‌هایِ دینامیک)
-    setTimeout(function(){ peRender(document.body); }, 900);
-    setTimeout(function(){ peRender(document.body); }, 2200);
-  });
+    window.__bootFail = function(msg){
+      try{
+        var b = window.__BOOT;
+        if(b.done && b.pct >= 100) return;
+        b.done = true; b.fail = true;
+        var st2 = document.getElementById('boot-status');
+        var rb = document.getElementById('boot-retry');
+        if(st2) st2.textContent = msg || 'اتصال برقرار نشد';
+        if(rb) rb.style.display = 'inline-block';
+        var rings = document.querySelectorAll('#boot-screen .ring');
+        for(var i = 0; i < rings.length; i++) rings[i].classList.add('stall');
+      }catch(e){}
+    };
+    setTimeout(function(){
+      var o = document.getElementById('boot-screen');
+      if(o && !window.__BOOT.done) o.classList.add('mini');  // جمع‌شدن به گوشه تا پنلِ راهنما دیده شود
+    }, 15000);
+  })();
 
   // V194.5 — تشخیصِ محیطِ تلگرام حتی وقتی SDK دیر می‌رسد یا کلاینت fork است:
   // تلگرام داده‌های امضاشده را همیشه در location.hash می‌گذارد (tgWebAppData=...)
@@ -1720,8 +1671,7 @@ body{padding-top:26px}
   // خالی = همان دامنهٔ فعلی (تونل). روی GitHub Pages مقدار را به URL تونل ست کن:
   // یعنی: یک خطِ کوچکِ جاوااسکریپت (window.API_BASE='https://آدرس-تونل') قبل از فایل اصلی
   var API_BASE = (window.API_BASE || '');
-  peReady(); _pick_api();  // V225: ضدِ شبح از اولین لحظه
-  setInterval(function(){ _pick_api(); }, 120000);  // هر ۲ دقیقه چکِ سلامتِ آدرس
+  _pick_api(); setInterval(function(){ _pick_api(); }, 120000);  // هر ۲ دقیقه چکِ سلامتِ آدرس
   function getInitData(){
     if(tg && tg.initData) return tg.initData;
     if(_hashInitData) return _hashInitData;
@@ -1895,8 +1845,7 @@ body{padding-top:26px}
       {act:'clan',     img:'img/clan.webp',    t:'قبیله',        s:'خزانه + پیام‌رسان زنده', tag:'سطح 6'},
       {act:'will',     img:'img/will.webp',    t:'وصیت نامه',    s:'میراث فرعونی', tag:'سطح 2'},
       {act:'ai',       img:'img/ai.webp',      t:'هوش مصنوعی',   s:'فرعون — همه‌چیز می‌داند', tag:'۴۰/روز'},
-      {act:'poem',     img:'img/luxury_obelisk.webp', t:'مشاعرهٔ نیل', s:'شعر با رنگِ دلخواهِ هر کلمه ✍️', tag:'۲/روز'},
-      {act:'emoji',    img:'img/craft.webp',  t:'پکِ ایموجی',   s:'۹۹۷ ایموجیِ متحرکِ اصلیِ تلگرام 🎭', tag:'V222 🎭'}
+      {act:'poem',     img:'img/luxury_obelisk.webp', t:'مشاعرهٔ نیل', s:'شعر با رنگِ دلخواهِ هر کلمه ✍️', tag:'۲/روز'}
     ],
   };
   var WALLET_CHIPS = {
@@ -3147,54 +3096,6 @@ function aiRegen() {
   aiCounter();
 })();
 
-  // ═══ V222: پکِ ایموجیِ متحرک — ۹۹۷ لوتّیِ اصلیِ تلگرام ═══
-  var EMJ_MAN = null, EMJ_OBS = null;
-  function emjTip(txt){
-    var t = document.querySelector('.emj-tip');
-    if(!t){ t = document.createElement('div'); t.className = 'emj-tip'; document.body.appendChild(t); }
-    t.textContent = txt; t.classList.add('on');
-    clearTimeout(emjTip._h); emjTip._h = setTimeout(function(){ t.classList.remove('on'); }, 1300);
-  }
-  function emjPlay(cell){
-    if(cell.dataset.done) return;
-    cell.dataset.done = '1';
-    fetch(cell.dataset.f)
-      .then(function(r){
-        if(!window.DecompressionStream) throw new Error('nostream');
-        return r.body.pipeThrough(new DecompressionStream('gzip')).json();
-      })
-      .then(function(json){
-        var box = document.createElement('div');
-        box.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center';
-        cell.innerHTML = ''; cell.appendChild(box);
-        if(window.lottie) lottie.loadAnimation({container: box, renderer: 'svg', loop: true, autoplay: true, animationData: json});
-      })
-      .catch(function(){ cell.dataset.done = ''; });
-  }
-  function loadEmoji(){
-    var g = $('emjGrid');
-    if(!g || EMJ_MAN) return;
-    fetch('emoji/manifest.json').then(function(r){ return r.json(); }).then(function(man){
-      EMJ_MAN = man;
-      EMJ_OBS = new IntersectionObserver(function(es){
-        es.forEach(function(e){ if(e.isIntersecting){ emjPlay(e.target); EMJ_OBS.unobserve(e.target); } });
-      }, {rootMargin: '300px'});
-      man.forEach(function(m){
-        var cell = document.createElement('div');
-        cell.className = 'emj-cell';
-        cell.dataset.f = 'emoji/' + m.file;
-        cell.innerHTML = '<span class="emj-wait">' + (m.em || '…') + '</span>';
-        cell.addEventListener('click', function(){
-          haptic('light');
-          emjTip((m.em || '🎭') + ' درخشید!');
-        });
-        g.appendChild(cell);
-        EMJ_OBS.observe(cell);
-      });
-      var mk = $('emjMore');
-      if(mk) mk.textContent = '✨ ' + man.length + ' ایموجی — همه با انیمیشنِ اصلیِ خودشان';
-    }).catch(function(){ g.innerHTML = '<div class="cs" style="padding:14px">پک در بازکردنِ بعدی آماده می‌شود…</div>'; });
-  }
   // ═════════ رویدادهای کلی و شروع ═════════
   document.addEventListener('click', function(ev){
     var c = ev.target.closest('code'); if(c){ copyCode(c); return; }
@@ -3202,7 +3103,6 @@ function aiRegen() {
     var b = ev.target.closest('.card'); if(b){
       haptic('medium');
       var act = b.getAttribute('data-act');
-      if(act==='emoji'){ go('pg-emoji'); loadEmoji(); return; }  // V222: پکِ ایموجی
       if(act==='ai'){ go('pg-ai'); aiGreet(); return; }
       if(act==='poem'){ go('pg-poem'); loadPoem(); return; }  // V214
       if(act==='bagh'){ go('pg-bagh'); loadBaghPage(); return; }  // V215
@@ -4032,10 +3932,17 @@ window.__gmClose = function() {
   // شروع: تأیید هویت → پروفایل → دنیای قطعی از دیتابیس → ساخت خانه
   injectStickers();
   try{ if(tg && tg.initData) sessionStorage.setItem('ph_init', tg.initData); }catch(e0){}
+  // ═══ V233: هوک‌هایِ پیشرفتِ واقعی ═══
+  try{
+    __boot(6, 'آماده‌سازیِ معبد…');
+    if(getInitData()) __boot(16, 'امضای امن دریافت شد ✓'); else __boot(6, 'در انتظارِ امضای امنِ تلگرام…');
+  }catch(_be){}
   api('/api/validate', function(j){
+    try{ __boot(44, 'هویت تأیید شد — بازکردنِ خزانه…'); }catch(_be){}
     setConn(true,'اتصال امن تأیید شد ✅');
     window.__MYID = (j && j.user && j.user.id) || 0;
     api('/api/profile', function(p){
+      try{ __boot(72, 'دریافتِ خزانه و دارایی‌ها ✓'); }catch(_be6){}
       var prof = (p && p.profile) || {};
       var m = prof.mortal||{};
       WORLDS = {mortal: !!m.user_id};
@@ -4055,12 +3962,12 @@ window.__gmClose = function() {
         // (تم/انیمیشن ورود/تیکر نصب نمی‌شدند — باگ «تم کار نمی‌کند» مالک!)
         var _el0=$('e-level'); if(_el0) _el0.textContent='—';
       }
-      faqRender('');
+      // V233-fix: faqRender هیچ‌جا تعریف نشده بود و کال‌بکِ پروفایل را می‌کشت
       initTheme(); startCinema(); loadTicker();
       // V183: اعمال تنظیمات ذخیره‌شده (اندازهٔ متن + جلوه‌ها)
       try{ var z=parseFloat(localStorage.getItem('ph_zoom')||'1'); if(z && z!==1) document.body.style.zoom=z; }catch(e){}
       try{ if(localStorage.getItem('ph_fx')==='0') document.querySelectorAll('.particles').forEach(function(p){ p.style.display='none'; }); }catch(e){}
-      if(!m.user_id && !e.user_id){
+      if(!m.user_id){  // V233-fix: مرجعِ «e» تعریف‌نشده بود و کال‌بکِ پروفایل را می‌کشت
         toast('👋 هنوز در ربات /start نزده‌ای — اول از @Pharaohsofegbot شروع کن');
         $('hero-sub').textContent='اول در ربات /start بزن، بعد به معبد برگرد 😌';
       }
@@ -4070,8 +3977,24 @@ window.__gmClose = function() {
         var pgq=q.get('pg'), tq=q.get('t');
         if(pgq && pgq.indexOf('pg-')===0){ go(pgq); if(pgq==='pg-map') loadMap(); }
       }catch(e8){}
-    });
-  });
+      // ═══ V233: پیش‌بارگذاریِ واقعیِ تصاویر + رسیدن به ۱۰۰٪ ═══
+      try{
+        var _imgs = ['img/hero.webp'].concat((GATES.mortal || []).map(function(c){ return c.img; }));
+        var _done = 0, _kick = false, _total = Math.max(1, _imgs.length);
+        var _fin = function(){
+          _done++;
+          __boot(76 + Math.round(19 * _done / _total), 'بارگذاریِ تصاویرِ معبد… (' + _done + '/' + _total + ')');
+          if(_done >= _total && !_kick){
+            _kick = true;
+            __boot(97, 'آخرین آماده‌سازی…');
+            setTimeout(function(){ __boot(100, 'به معبد خوش آمدی! 🏛'); }, 260);
+          }
+        };
+        _imgs.forEach(function(_s){ var _im = new Image(); _im.onload = _fin; _im.onerror = _fin; _im.src = _s; });
+        setTimeout(function(){ if(!_kick){ _kick = true; __boot(100, 'به معبد خوش آمدی! 🏛'); } }, 6000);
+      }catch(_be2){ try{ __boot(100, 'به معبد خوش آمدی! 🏛'); }catch(_be3){} }
+    }, null, function(){ try{ __bootFail('اتصال به سرور برقرار نشد — اتصالِ اینترنت یا تونل قطع است'); }catch(_be4){} });
+  }, null, function(){ try{ __bootFail('اتصال به سرور برقرار نشد — چند لحظه بعد دوباره تلاش کن'); }catch(_be5){} });
 
 // ───── V189 (فرمان مالک): نقشهٔ بزرگ مصر — پس‌زمینهٔ واقعی، مسیر منحنی، زوم قوی، دکمهٔ خانه ─────
   var MAPD=null, MAPT=null, MAP3={zoom:1.15, ox:0, oy:0, drag:null, pinch:null, act:null, poll:null, homeAnim:null, bg:null};
