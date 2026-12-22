@@ -9,7 +9,7 @@ on:
   schedule:
     # V218 (فرمان مالک): هر ۳۰ دقیقه — ولی با cancel-in-progress:false «صف» می‌شود و
     # هرگز باتِ زنده را نمی‌کشد؛ وقتی رانِ فعلی به سقفِ ۳۵۵ دقیقه رسید، صف‌شده ظرفِ ~۱ دقیقه بالا می‌آید
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"   # V234: هر ۱۵ دقیقه — ران‌هایِ اضافه توسط concurrency بی‌ضرر skip می‌شوند
   workflow_dispatch: {}   # اجرای دستی از تبِ Actions (برای اولین راه‌اندازی)
 
 permissions:
@@ -57,6 +57,24 @@ jobs:
 
       - name: 🗄️ بازیابیِ دیتابیسِ رمزشده (از اجرای قبلی)
         run: python deploy/db_sync.py restore
+
+      - name: ♻️ زنجیرهٔ ابدی (V234) — همیشه یک رانِ صف‌شده، خاموشیِ بینِ ران‌ها = صفر
+        run: |
+          # سقفِ ۳۵۵ دقیقه‌ایِ گیت‌هاب قطعی است؛ ولی اگر «یک رانِ صف‌شده» همیشه موجود باشد،
+          # رانِ بعدی ظرفِ ۱-۲ دقیقه بعد از سقطِ فعلی بالا می‌آید.
+          # concurrency گیت‌هاب فقط ۱ رانِ فعال + ۱ رانِ صف‌شده نگه می‌دارد؛ دیسپچِ اضافه بی‌ضرر skip می‌شود.
+          nohup bash -c '
+            while true; do
+              sleep 1200
+              _code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+                -H "Authorization: token ${GH_PAT}" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/dispatches" \
+                -d "{\"ref\":\"main\"}")
+              echo "♻️ keepalive dispatch: HTTP ${_code} at $(date -u +%H:%M:%SZ)"
+            done
+          ' >/dev/null 2>&1 &
+          echo "♻️ زنجیرهٔ ابدی روشن شد — اولین دیسپچِ صف تا ۲۰ دقیقهٔ دیگر"
 
       - name: 🌍 تونلِ https — ngrok با دامنهٔ ثابتِ رایگان (فال‌بکِ کلادفلر)
         id: tunnel
