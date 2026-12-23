@@ -1,3 +1,3 @@
 // V195: تولیدِ خودکار هنگام هر بوت — آدرسِ تونلِ زندهٔ بک‌اند
-window.API_BASE='https://kitty-revision-refurbished-calls.trycloudflare.com';
-window.API_RUN='51241902096';
+window.API_BASE='https://elite-managed-considering-infrastructure.trycloudflare.com';
+window.API_RUN='51302050586';
