@@ -18,7 +18,7 @@ AUTO_DELETE_SECONDS = 120
 QUIZ_DELETE_SECONDS = 30
 # V197: سیستمِ معرفی (Referral)
 BOT_USERNAME = "Pharaohsofegbot"
-BOT_VERSION = "V232"  # V232 = ممیزیِ کامل: ریشه‌کنیِ دکمه‌هایِ مرده (clan_rq_view/noop_eg/loan_repay_menu) + تکمیلِ COMMANDS_TEXT + /health دقیق — پایه: V231
+BOT_VERSION = "V235"  # V235 = رفعِ کرشِ آزمایشگاهِ ژنتیک + پیام‌هایِ خفن + قانونِ توقفِ ۲ ساعتهٔ فرشته‌ها  # V232 = ممیزیِ کامل: ریشه‌کنیِ دکمه‌هایِ مرده (clan_rq_view/noop_eg/loan_repay_menu) + تکمیلِ COMMANDS_TEXT + /health دقیق — پایه: V231
 # V199 (فرمان مالک): جوایزِ سنگینِ معرفی — ارزشِ دعوت واقعاً بالا رفت!
 REF_REWARD_GOLD_REFERRER = 50000      # 🪙 طلا برای دعوت‌کننده
 REF_REWARD_WHEAT_REFERRER = 60000     # 🌾 گندم برای دعوت‌کننده
