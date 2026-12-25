@@ -109,6 +109,22 @@ TRANS_TABLE = {1: (1, 50), 2: (2, 41), 3: (4, 29), 4: (5, 13)}  # lvl → (کا�
 CLONE_TABLE = {1: (1, 55), 2: (3, 46), 3: (6, 39), 4: (11, 27), 5: (15, 12)}  # lvl → (کاهش٪, احتمال٪)
 
 
+# V236 (فرمانِ مالک — پرامپتِ اصلیِ ژنتیک): سطحِ کارها پس از ساختِ خودکار تعیین می‌شود؛
+# کاربر هرگز سطح انتخاب نمی‌کند. احتمال‌ها دقیقاً از پرامپت: کلون ۶ سطح، ترجمه ۵ سطح.
+CLONE_LVL_WEIGHTS = {1: 55, 2: 46, 3: 39, 4: 27, 5: 12, 6: 4}   # سطحِ ۶ = دنا می‌سوزد!
+TARJOME_LVL_WEIGHTS = {1: 50, 2: 41, 3: 29, 4: 13, 5: 2}        # سطحِ ۵ = رنا کلاً خراب می‌شود
+
+
+def _auto_clone_level():
+    """دنا ساخته شد → یاخته‌ها خودشان سطحِ خطا را رقم می‌زنند (جدولِ پرامپتِ مالک)"""
+    return random.choices(list(CLONE_LVL_WEIGHTS), weights=list(CLONE_LVL_WEIGHTS.values()))[0]
+
+
+def _auto_tarjome_level():
+    """رنا ساخته شد → سطحِ دقتِ ترجمه‌اش خودکار قلم می‌خورد (جدولِ پرامپتِ مالک)"""
+    return random.choices(list(TARJOME_LVL_WEIGHTS), weights=list(TARJOME_LVL_WEIGHTS.values()))[0]
+
+
 def lab_status(uid):
     con = _con()
     try:
@@ -192,9 +208,10 @@ def _ronavisi_deliver(con, job):
     _add_bayt(con, "gold", bayt)
     new_code = _gen_code(20)
     mins = random.randint(25, 60)
+    _tlvl = _auto_tarjome_level()  # V236: سطحِ ترجمهٔ این رنا خودکارِ قلم می‌خورد
     con.execute("INSERT INTO lab_jobs (user_id, kind, amount, code, trans_level, ready_at, note, created)"
                 " VALUES (?,?,?,?,?,?,?,?)",
-                (int(job["user_id"]), "tarjome", locked, new_code, 1,
+                (int(job["user_id"]), "tarjome", locked, new_code, _tlvl,
                  _iso(_now() + timedelta(minutes=mins)),
                  f"رنایِ قفل‌شدهٔ {locked:,} طلا — آمادهٔ ترجمه", _iso(_now())))
     con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
@@ -206,6 +223,8 @@ def _ronavisi_deliver(con, job):
             f"   🏛 ۱۰٪ به بیت‌المال رفت ({bayt:,})\n"
             f"   🧾 ۵٪ مالیاتِ کارِ آزمایشگاه ({tax:,})\n"
             f"   🔒 ۱۰٪ اگزونِ قفل‌شده ({locked:,}) — 🔑 کدِ: <code>{new_code}</code>\n\n"
+            f"🎲 سطحِ دقتِ ترجمهٔ این رنا «خودکار» قلم خورد: <b>سطحِ {_tlvl}</b>"
+            + (" — ریبوزوم بی‌نقص نشسته! 😌" if _tlvl <= 2 else " — یاخته‌ها بی‌حوصله بودند… 🗿") + "\n"
             f"⏳ <b>ترجمه</b> این رنا {mins} دقیقهٔ دیگر آماده است — از دکمهٔ «ترجمه‌هایِ آماده» یا <code>/tarjome {new_code}</code> 📜")
 
 
@@ -227,8 +246,9 @@ def tarjome_pick(uid):
         con.close()
 
 
-def tarjome_start(uid, code_or_id, trans_level=1):
-    """L22+ — ترجمهٔ یک رونویسی/رنایِ قفل؛ سطحِ ترجمه ۱-۵"""
+def tarjome_start(uid, code_or_id, trans_level=None):
+    """L22+ — ترجمهٔ رنایِ قفل؛ V236: سطحِ ترجمه از خودِ رنا می‌آید (سطحِ خودکارِ لحظهٔ ساخت) —
+    پارامترِ trans_level فقط برایِ سازگاریِ قدیمی و نادیده گرفته می‌شود"""
     con = _con()
     try:
         ensure_tables(con)
@@ -237,10 +257,6 @@ def tarjome_start(uid, code_or_id, trans_level=1):
             return {"ok": False, "msg": "کاربر پیدا نشد"}
         if _lvl(uid, u["player_level"]) < 22:
             return {"ok": False, "msg": "🔒 ترجمه از لولِ ۲۲ باز می‌شود"}
-        try:
-            trans_level = max(1, min(5, int(trans_level or 1)))
-        except Exception:
-            trans_level = 1
         con.execute("BEGIN IMMEDIATE")
         job = None
         if code_or_id:
@@ -276,8 +292,9 @@ def tarjome_start(uid, code_or_id, trans_level=1):
                 pass
         mins = random.randint(25, 60)
         ready = _now() + timedelta(minutes=mins)
-        con.execute("UPDATE lab_jobs SET stage=2, trans_level=?, ready_at=?, note=? WHERE id=?",
-                    (trans_level, _iso(ready), f"ترجمهٔ سطحِ {trans_level} در جریان — {mins} دقیقه", int(job["id"])))
+        trans_level = int(job["trans_level"] or 1)  # V236: سطحِ خودکارِ لحظهٔ ساختِ رنا
+        con.execute("UPDATE lab_jobs SET stage=2, ready_at=?, note=? WHERE id=?",
+                    (_iso(ready), f"ترجمهٔ سطحِ {trans_level} در جریان — {mins} دقیقه", int(job["id"])))
         con.execute("INSERT INTO lab_meta (user_id, last_tarjome) VALUES (?,?)"
                     " ON CONFLICT(user_id) DO UPDATE SET last_tarjome=?",
                     (int(uid), _iso(_now()), _iso(_now())))
@@ -313,7 +330,10 @@ def _tarjome_deliver(con, job):
             f"<i>«هر کدِ قفل‌شده، روزی ترجمه می‌شود؛ سؤال این است که با چند خطا» — سنگ‌نوشتهٔ آزمایشگاه 🗿</i>")
 
 
-def hamanandsazi_start(uid, clone_level=1):
+def hamanandsazi_start(uid, clone_level=None):
+    """L25+ — همانندسازی؛ V236: سطحِ خطایِ یاخته‌ها پس از ساختِ دنا «خودکار» تعیین می‌شود
+    (جدولِ احتمالِ پرامپتِ مالک) — پارامترِ clone_level قدیمی نادیده گرفته می‌شود"""
+    clone_level = _auto_clone_level()
     """L25+ — همانندسازیِ طلا/گندم/چوب/سنگ/اعتبار؛ DNA + بررسیِ یاخته‌ها"""
     con = _con()
     try:
@@ -356,7 +376,9 @@ def hamanandsazi_start(uid, clone_level=1):
                     " ON CONFLICT(user_id) DO UPDATE SET last_clone=?",
                     (int(uid), _iso(_now()), _iso(_now())))
         con.commit()
-        return {"ok": True, "msg": f"🧪 همانندسازی آغاز شد! دو هلیسِ دنا باز شدند — DNA بعدِ {mins} دقیقه، سپس 🔬 ۴۰ دقیقه بررسیِ یاخته‌ها (سطحِ {clone_level})"}
+        return {"ok": True, "msg": (f"🧪 همانندسازی آغاز شد! دو هلیسِ دنا باز شدند — DNA بعدِ {mins} دقیقه، سپس 🔬 ۴۰ دقیقه بررسیِ یاخته‌ها\n"
+                                    f"🎲 سطحِ خطایِ یاخته‌ها همین لحظه «خودکار» رقم خورد: <b>سطحِ {clone_level}</b>"
+                                    + (" — امید که دنا نسوزد! 😌" if clone_level >= 5 else ""))}
     finally:
         con.close()
 

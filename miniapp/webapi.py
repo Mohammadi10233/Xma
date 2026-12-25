@@ -655,10 +655,11 @@ _BATTLE_PREVIEW = {}  # uid → {"foe": uid, "ts": float, "chance": float}
 
 
 def _battle_gene_mult(cur, uid):
-    """ضریبِ ژنتیکیِ نبرد — ژنِ قدرت (str) و ایمنی (imm) واقعاً اثر دارند 🧬"""
-    r = cur.execute("SELECT genome FROM users WHERE user_id=?", (int(uid),)).fetchone()
+    """ضریبِ ژنتیکیِ نبرد — ژنِ قدرت (str) و ایمنی (imm) واقعاً اثر دارند 🧬
+    V236fix: ستونِ خیالیِ users.genome حذف شد — از سیستمِ واقعیِ ژنومِ مینی‌اپ (_genome_get) می‌خواند
+    (قبلاً کرشِ «no such column: genome» می‌داد و میدانِ نبرد/موجودیت می‌مردند!)"""
     try:
-        g = (json.loads(r[0] or "{}").get("genes") or {}) if r else {}
+        g = (_genome_get(cur, int(uid)) or {}).get("genes") or {}
     except Exception:
         g = {}
     try:
@@ -766,7 +767,7 @@ def entity_panel_do(uid: int):
     con = _db_rw()
     try:
         cur = con.cursor()
-        me = cur.execute("SELECT player_level, genome, gold, wheat, stone, wood FROM users WHERE user_id=?",
+        me = cur.execute("SELECT player_level, gold, wheat, stone, wood FROM users WHERE user_id=?",
                          (int(uid),)).fetchone()
         if not me:
             return {"ok": False, "error": "no_user"}
@@ -781,9 +782,9 @@ def entity_panel_do(uid: int):
                 cd_left = max(0, int(ENTITY_HUNT_CD_MIN - (now_ts() - ls.timestamp()) / 60.0))
             except Exception:
                 cd_left = ENTITY_HUNT_CD_MIN
-        genes = {}
+        # V236fix: ژنومِ واقعیِ مینی‌اپ (قبلاً ستونِ خیالیِ users.genome → کرشِ پنلِ موجودیت)
         try:
-            genes = (json.loads(me["genome"] or "{}").get("genes") or {})
+            genes = (_genome_get(cur, int(uid)) or {}).get("genes") or {}
         except Exception:
             genes = {}
         blood = 0
@@ -865,7 +866,7 @@ def entity_hunt_preview_do(uid: int, reroll: bool = False):
             sets = ", ".join(f"{k}=max(0,{k}-?)" for k in REROLL_COST)
             cur.execute(f"UPDATE users SET {sets} WHERE user_id=?", (*REROLL_COST.values(), int(uid)))
         cands = cur.execute(
-            "SELECT user_id, first_name, player_level, gold, wheat, stone, wood, genome"
+            "SELECT user_id, first_name, player_level, gold, wheat, stone, wood"
             " FROM users WHERE user_id != ? AND is_admin = 0 AND is_jailed = 0"
             "  AND is_frozen = 0 AND is_blocked = 0 AND gold > 300"
             " ORDER BY RANDOM() LIMIT 30", (int(uid),)).fetchall()
@@ -2215,13 +2216,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lab_tarjome":
             from handlers.adv219 import tarjome_start, deliver_all_jobs
             _m = deliver_all_jobs(uid)
-            r = tarjome_start(uid, data.get("code") or data.get("id"), int(data.get("level") or 1))
+            r = tarjome_start(uid, data.get("code") or data.get("id"))  # V236: سطح از خودِ رنا
             r["msgs"] = _m
             return self._json(r)
         if path == "/api/lab_clone":
             from handlers.adv219 import hamanandsazi_start, deliver_all_jobs
             _m = deliver_all_jobs(uid)
-            r = hamanandsazi_start(uid, int(data.get("level") or 1))
+            r = hamanandsazi_start(uid)  # V236: سطحِ خودکار — طبق پرامپتِ مالک
             r["msgs"] = _m
             return self._json(r)
         if path == "/api/lawyer219":
@@ -2495,7 +2496,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/child_upgrade":
             return self._json(child_upgrade_do(uid, data.get("id"), data.get("bkey")))
         if path == "/api/child_heal":
-            return self._json(child_heal_do(uid, data.get("id")))
+            _cid = data.get("id")
+            if _cid is None:
+                return self._json({"ok": False, "error": "bad_request"})
+            return self._json(child_heal_do(uid, _cid))
         if path == "/api/child_deposit":
             return self._json(child_deposit_do(uid, data.get("id"), data.get("cur"), data.get("amount")))
         # ═══ V214: تالارِ شعرِ نیل ═══
@@ -2504,9 +2508,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/poem_post":
             return self._json(poem_post(uid, data.get("text"), data.get("html")))
         if path == "/api/poem_del":
-            return self._json(poem_del(uid, data.get("id")))
+            _pid = data.get("id")
+            if _pid is None:
+                return self._json({"ok": False, "error": "bad_request"})
+            return self._json(poem_del(uid, _pid))
         if path == "/api/poem_rate":
-            return self._json(poem_rate(uid, data.get("id"), data.get("score")))
+            _pid, _sc = data.get("id"), data.get("score")
+            if _pid is None or _sc is None:
+                return self._json({"ok": False, "error": "bad_request"})
+            return self._json(poem_rate(uid, _pid, _sc))
         # ═══ V207: ژنتیک + درمان + هوش مصنوعی ═══
         if path == "/api/gene_repair":
             return self._json(gene_repair(uid, data.get("key")))

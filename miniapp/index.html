@@ -3135,8 +3135,20 @@ function aiRegen() {
     }
     var jp = ev.target.closest('[data-jump]'); if(jp){
       haptic('light'); var pg=jp.getAttribute('data-jump'); go(pg);
-      if(pg==='pg-map'){ go('pg-map'); loadMap(); }
-      if(pg==='pg-children'){ loadChildren(); }
+      // V236fix: کارت‌هایِ هاب «دیگر» فقط صفحه را عوض می‌کردند و لودرِ محتوا را صدا نمی‌زدند —
+      // نتیجه: موجودیت/نبرد/کیف پول/AI/ادمین/تنظیمات/رویداد در «در حالِ بارگذاری…» برای همیشه گیر می‌کردند!
+      var _jl = {
+        'pg-battle':   function(){ renderBattleTop(); refreshInsurance(); },
+        'pg-entity':   function(){ window.loadEntity(); },
+        'pg-wallet':   function(){ renderWalletPage(); },
+        'pg-ai':       function(){ aiGreet(); },
+        'pg-admin':    function(){ window.loadAdmin(); },
+        'pg-children': function(){ window.loadChildren(); },
+        'pg-settings': function(){ renderSettings(); },
+        'pg-map':      function(){ loadMap(); },
+        'pg-event':    function(){ loadEvent(); }
+      };
+      if(_jl[pg]) { try { _jl[pg](); } catch(e) {} }
       return;
     }
   });
