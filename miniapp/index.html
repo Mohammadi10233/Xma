@@ -1531,7 +1531,8 @@ body.dsaver .particles{display:none!important}
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; });
   }
   function cdText(s){ s=Math.max(0,s|0); var h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return (h?h+' ساعت و ':'')+m+' دقیقه'; }
-  function openBot(){ try{ if(tg&&tg.openTelegramLink) tg.openTelegramLink('https://t.me/Pharaohs5bot'); else window.open('https://t.me/Pharaohs5bot','_blank'); }catch(e){} }
+  // V237.1 (فرمان مالک): باتِ فرعی کلاً فراموش شد — همه‌چیز فقط باتِ اصلی Pharaohsofegbot
+  function openBot(){ try{ if(tg&&tg.openTelegramLink) tg.openTelegramLink('https://t.me/Pharaohsofegbot'); else window.open('https://t.me/Pharaohsofegbot','_blank'); }catch(e){} }
 
   // ═════════ انیمیشن‌های فاز 4 + استیکرهای واقعی ربات (V161) ═════════
   // استیکرهای رسمی بات (همان‌هایی که برای هر دستور در چت می‌آیند) به‌صورت فایل
@@ -1780,7 +1781,7 @@ body.dsaver .particles{display:none!important}
     try{
       if(!document.getElementById('fab')){
         var f = document.createElement('div'); f.id = 'fab'; f.textContent = '🎧';
-        f.onclick = function(){ haptic('light'); openBot(); toast('🎧 پشتیبانی — پیویِ بات باز شد'); };
+        f.onclick = function(){ haptic('light'); openBot(); toast('🎧 پشتیبانی — پیویِ باتِ اصلی باز شد'); };
         document.body.appendChild(f);
       }
       var gt = document.getElementById('gates-title');
