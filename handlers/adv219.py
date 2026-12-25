@@ -178,7 +178,7 @@ def ronavisi_start(uid):
         if not con.execute("SELECT 1 FROM lab_meta WHERE user_id=?", (int(uid),)).fetchone():
             con.execute("INSERT INTO lab_meta (user_id, last_ronavisi) VALUES (?,?)", (int(uid), _iso(_now())))
         con.commit()
-        return {"ok": True, "msg": f"🧬 رونویسیِ {g:,} طلا آغاز شد — {mins} دقیقه (کدِ: {code})"}
+        return {"ok": True, "msg": f"🧬 رونویسی آغاز شد! RNAِ پیام‌رسان، نسخهٔ خامِ {g:,} طلا را برمی‌دارد — {mins} دقیقه · 🔑 کدِ: {code}"}
     finally:
         con.close()
 
@@ -198,28 +198,30 @@ def _ronavisi_deliver(con, job):
                  _iso(_now() + timedelta(minutes=mins)),
                  f"رنایِ قفل‌شدهٔ {locked:,} طلا — آمادهٔ ترجمه", _iso(_now())))
     con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
-    return (f"🧬 رونویسیِ کامل شد!\n• کپیِ {g:,} طلا ساخته شد\n• 🗑 ۵۰٪ ({g*50//100:,}) حذف شد\n"
-            f"• ⚠️ ۲۵٪ ({g*25//100:,}) خطا رفت\n• 🏛 ۱۰٪ ({bayt:,}) به بیت‌المال\n"
-            f"• 🧾 ۵٪ ({tax:,}) مالیاتِ کار\n• 🔒 ۱۰٪ ({locked:,}) قفل شد — کدِ: {new_code}\n"
-            f"⏳ ترجمه‌اش {mins} دقیقه دیگر آماده است (دکمهٔ ترجمه یا /tarjome {new_code})")
+    return (f"🧬 <b>رونویسی کامل شد — RNAِ پیام‌رسانِ فرعونی!</b>\n\n"
+            f"<i>«ویرایشگر، نسخهٔ خام را با بی‌رحمی ویرایش می‌کند؛ چیزی که می‌ماند، می‌ماند.»</i>\n\n"
+            f"📊 <b>دفترِ ویرایشِ نسخهٔ {g:,} طلا:</b>\n"
+            f"   🗑 ۵۰٪ حذف شد ({g*50//100:,}) — اینترون‌هایِ زاید\n"
+            f"   ⚠️ ۲۵٪ در خطا گم شد ({g*25//100:,}) — تایپوگرافیِ ژن‌ها!\n"
+            f"   🏛 ۱۰٪ به بیت‌المال رفت ({bayt:,})\n"
+            f"   🧾 ۵٪ مالیاتِ کارِ آزمایشگاه ({tax:,})\n"
+            f"   🔒 ۱۰٪ اگزونِ قفل‌شده ({locked:,}) — 🔑 کدِ: <code>{new_code}</code>\n\n"
+            f"⏳ <b>ترجمه</b> این رنا {mins} دقیقهٔ دیگر آماده است — از دکمهٔ «ترجمه‌هایِ آماده» یا <code>/tarjome {new_code}</code> 📜")
 
 
 def tarjome_pick(uid):
-    """فهرستِ رونوشت‌هایِ قابلِ ترجمه"""
+    """فهرستِ رناهایِ قفلِ قابلِ ترجمه (V235fix: فقط kind='tarjome' — رونویسیِ خام ترجمه نمی‌شود؛
+    وگرنه در stage=2 گیر می‌کرد و طلایش برای همیشه می‌سوخت!)"""
     con = _con()
     try:
         ensure_tables(con)
         rows = con.execute(
-            "SELECT * FROM lab_jobs WHERE user_id=? AND done=0 AND ready_at<=? ORDER BY created",
+            "SELECT * FROM lab_jobs WHERE user_id=? AND done=0 AND ready_at<=? AND kind='tarjome' ORDER BY created",
             (int(uid), _iso(_now()))).fetchall()
         out = []
         for r in rows:
-            if r["kind"] == "ronavisi" and r["ready_at"] <= _iso(_now()):
-                out.append({"id": r["id"], "kind": "ronavisi", "code": r["code"],
-                            "label": f"🧬 رونویسیِ {int(r['amount']):,} طلا (کدِ {r['code'][:8]}…)"})
-            if r["kind"] == "tarjome" and r["ready_at"] <= _iso(_now()):
-                out.append({"id": r["id"], "kind": "tarjome", "code": r["code"],
-                            "label": f"🔒 رنایِ قفلِ {int(r['amount']):,} طلا (کدِ {r['code'][:8]}…)"})
+            out.append({"id": r["id"], "kind": "tarjome", "code": r["code"],
+                        "label": f"🔒 رنایِ قفلِ {int(r['amount']):,} طلا (کدِ {r['code'][:8]}…)"})
         return out
     finally:
         con.close()
@@ -251,7 +253,11 @@ def tarjome_start(uid, code_or_id, trans_level=1):
                                   (int(uid), txt[:8] + "%")).fetchone()
         if not job:
             con.rollback()
-            return {"ok": False, "msg": "❌ رونوشتِ قابلِ ترجمه با این کد پیدا نشد"}
+            return {"ok": False, "msg": "❌ رنایِ قفلِ قابلِ ترجمه با این کد پیدا نشد"}
+        if job["kind"] != "tarjome":
+            # V235fix: فقط رنا (خروجیِ رونویسی) ترجمه می‌شود — نه رونویسیِ خام
+            con.rollback()
+            return {"ok": False, "msg": "❌ این کار ترجمه‌پذیر نیست — رنایِ قفلِ خروجیِ رونویسی را ترجمه کن"}
         if job["ready_at"] > _iso(_now()):
             con.rollback()
             return {"ok": False, "msg": "⏳ هنوز آماده نیست"}
@@ -276,7 +282,7 @@ def tarjome_start(uid, code_or_id, trans_level=1):
                     " ON CONFLICT(user_id) DO UPDATE SET last_tarjome=?",
                     (int(uid), _iso(_now()), _iso(_now())))
         con.commit()
-        return {"ok": True, "msg": f"📜 ترجمهٔ سطحِ {trans_level} آغاز شد — {mins} دقیقه دیگر نتیجه می‌گیری"}
+        return {"ok": True, "msg": f"📜 ترجمهٔ سطحِ {trans_level} آغاز شد! ریبوزومِ فرعونی رنا را کدگشایی می‌کند — {mins} دقیقه"}
     finally:
         con.close()
 
@@ -302,7 +308,9 @@ def _tarjome_deliver(con, job):
             msg_tail = "✅ ترجمهٔ تمیز!"
     con.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (int(payout), int(job["user_id"])))
     con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
-    return f"📜 ترجمه تمام شد: {payout:,} طلا به خزانه‌ات ریخته شد\n{msg_tail}"
+    return (f"📜 <b>ترجمه تمام شد — ریبوزوم کارش را کرد!</b>\n\n"
+            f"💰 <b>{payout:,} طلا</b> به خزانه‌ات ریخته شد\n{msg_tail}\n\n"
+            f"<i>«هر کدِ قفل‌شده، روزی ترجمه می‌شود؛ سؤال این است که با چند خطا» — سنگ‌نوشتهٔ آزمایشگاه 🗿</i>")
 
 
 def hamanandsazi_start(uid, clone_level=1):
@@ -348,7 +356,7 @@ def hamanandsazi_start(uid, clone_level=1):
                     " ON CONFLICT(user_id) DO UPDATE SET last_clone=?",
                     (int(uid), _iso(_now()), _iso(_now())))
         con.commit()
-        return {"ok": True, "msg": f"🧪 همانندسازی آغاز شد — DNA بعدِ {mins} دقیقه، سپس ۴۰ دقیقه بررسیِ یاخته‌ها"}
+        return {"ok": True, "msg": f"🧪 همانندسازی آغاز شد! دو هلیسِ دنا باز شدند — DNA بعدِ {mins} دقیقه، سپس 🔬 ۴۰ دقیقه بررسیِ یاخته‌ها (سطحِ {clone_level})"}
     finally:
         con.close()
 
@@ -373,12 +381,18 @@ def _clone_deliver(con, job):
         con.execute("UPDATE lab_jobs SET stage=2, ready_at=?, note=? WHERE id=?",
                     (_iso(_now() + timedelta(minutes=40)),
                      "🔬 بررسیِ یاخته‌ها (۴۰ دقیقه) — اگر بدونِ خطا باشد ۲۰٪ می‌رسد", int(job["id"])))
-        return (f"🧪 DNA ساخته شد!\n• 🗑 ۵۰٪ ({lost:,}) به هدر رفت\n• 🏛 ۳۰٪ ({bayt_amt:,}) به بیت‌المال رفت\n"
-                "• 🔬 حالا ۴۰ دقیقه بررسیِ یاخته‌ها — ۲۰٪ سهمِ توست")
+        return (f"🧪 <b>DNA ساخته شد!</b>\n\n"
+                f"<i>«دنا تازه دو نیم شد؛ حالا یاخته‌ها باید حرفِ آخر را بزنند»</i>\n\n"
+                f"📊 دفترِ همانندسازیِ {total:,}:\n"
+                f"   🗑 ۵۰٪ هدر رفت ({lost:,}) — نیم‌رشته‌هایِ شکسته\n"
+                f"   🏛 ۳۰٪ به بیت‌المال رفت ({bayt_amt:,})\n"
+                f"   🔬 ۴۰ دقیقهٔ دیگر بررسیِ یاخته‌ها تمام می‌شود — سهمِ تو ۲۰٪ است")
     # فازِ ۲: نتیجهٔ یاخته‌ها
     if lvl == 6:
         con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
-        return "💀 یاخته‌ها خطایِ کامل دادند — دنا سوخت و هیچی به تو نرسید! 😑"
+        return ("💀 <b>یاخته‌ها خطایِ کامل دادند — دنا سوخت!</b>\n\n"
+                "<i>«سطحِ ۶ بازی با آتش است؛ این‌بار آتش بازیگرِ اصلی بود» 😑\n"
+                "از دست رفتنِ همهٔ نسخه — هیچی به تو نرسید. دفعهٔ بعد محتاط‌تر! 🗿</i>")
     cut_pct, chance = CLONE_TABLE[lvl]
     if random.uniform(0, 100) < chance:
         parts = []
@@ -388,14 +402,17 @@ def _clone_deliver(con, job):
                 con.execute(f"UPDATE users SET {k}={k}+? WHERE user_id=?", (pay, int(job["user_id"])))
                 parts.append(f"{k}: +{pay:,}")
         con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
-        return f"🔬 یاخته‌ها {cut_pct}٪ خطا دادند (سطحِ {lvl}) — سهمِ تو:\n" + " · ".join(parts)
+        return (f"🔬 <b>یاخته‌ها {cut_pct}٪ خطا دادند (سطحِ {lvl})</b>\n\n"
+                f"<i>«کپی، همیشه کمی از خودش را می‌بازد»</i> — سهمِ نهاییِ تو:\n" + " · ".join(parts))
     parts = []
     for k, v in cand.items():
         if v > 0:
             con.execute(f"UPDATE users SET {k}={k}+? WHERE user_id=?", (int(v), int(job["user_id"])))
             parts.append(f"{k}: +{v:,}")
     con.execute("UPDATE lab_jobs SET done=1 WHERE id=?", (int(job["id"]),))
-    return "🔬 بررسیِ یاخته‌ها بدونِ خطا! سهمِ کاملِ ۲۰٪:\n" + " · ".join(parts)
+    return ("🔬 <b>بررسیِ یاخته‌ها بدونِ خطا — سهمِ کاملِ ۲۰٪!</b>\n\n"
+            "<i>«کمتر از یک‌بار در هزار، دنا بی‌خطا همانند می‌شود؛ تو آنِ یک‌بار بودی» 😌🔥</i>\nسهمِ تو:\n"
+            + " · ".join(parts))
 
 
 def lab_deliver_ready(uid):

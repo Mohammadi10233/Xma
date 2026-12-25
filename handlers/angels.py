@@ -26,72 +26,84 @@ ANGELS = {
         "price": 300, "level": 1,
         "desc": "هر 4 دقیقه به یکی از گپ‌ها شعار می‌ده و جایزه می‌گیری",
         "interval_minutes": 4,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "eliya": {
         "name": "ایلیا", "emoji": "🦸",
         "price": 1000, "level": 2,
         "desc": "در حملات شرکت می‌کنه و خسارت طرف مقابل 10٪ افزایش می‌یابه",
-        "interval_minutes": 0,  # passive
+        "interval_minutes": 0,
+        "session_cap_min": 0,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)  # passive
     },
     "setareh": {
         "name": "ستاره", "emoji": "⭐",
         "price": 1500, "level": 3,
         "desc": "هر 90 دقیقه طلا جمع می‌کنه (200-700 طلا)",
         "interval_minutes": 90,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "fatemeh": {
         "name": "فاطمه", "emoji": "🌸",
         "price": 2500, "level": 4,
         "desc": "ساختمان‌های پر رو خودکار جمع‌آوری می‌کنه",
-        "interval_minutes": 5,  # check every 5 min
+        "interval_minutes": 5,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)  # check every 5 min
     },
     "amir": {
         "name": "امیر", "emoji": "🕵️",
         "price": 4000, "level": 6,
         "desc": "هر 7 ساعت اطلاعات 3 نفر رو جمع می‌کنه (100-300 طلا برای هر کاربر)",
         "interval_minutes": 420,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "parham": {
         "name": "پرهام", "emoji": "🌿",
         "price": 6000, "level": 7,
         "desc": "هر 5 ساعت 60-500 گندم و 20-200 طلا میاره (V124: ادعای بی‌اساس سرعت ۳برابر حذف شد)",
         "interval_minutes": 300,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "taichi": {
         "name": "تایچی", "emoji": "🎭",
         "price": 8500, "level": 8,
         "desc": "هر 9 ساعت یکی رو گمراه می‌کنه (120-1000 طلا + 600-3400 گندم + 300 سنگ)",
         "interval_minutes": 540,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "mehdi": {
         "name": "مهدی", "emoji": "🔥",
         "price": 13000, "level": 9,
         "desc": "هر 3 ساعت 2 کاربر رو عذاب می‌ده (30٪ شکست) - تولید اون‌ها 4 برابر کاهش",
         "interval_minutes": 180,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "raha": {
         "name": "رها", "emoji": "🕊️",
         "price": 18000, "level": 10,
         "desc": "هر 5 ساعت به کاربران طلا و گندم می‌ده + به مالک 390-2100 طلا",
         "interval_minutes": 300,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "artin": {
         "name": "آرتین", "emoji": "☮️",
         "price": 25000, "level": 11,
         "desc": "صلح‌طلب - هر 5 ساعت 450-2600 طلا به مالک",
         "interval_minutes": 300,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "jibrail": {
         "name": "جبرائیل", "emoji": "📜",
         "price": 45000, "level": 14,
         "desc": "هر 48 ساعت وحی برای همه + هر 12 ساعت 900-7400 طلا به مالک",
         "interval_minutes": 720,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
     "azrail": {
         "name": "عزرائیل", "emoji": "💀",
         "price": 1000000, "level": 16,
         "desc": "هر 72 ساعت ی کاربر رو ریست می‌کنه (30٪ موفقیت) + 50000-600000 طلا و 60000-1000000 گندم",
         "interval_minutes": 4320,
+        "session_cap_min": 120,   # V235: قانونِ توقف — نوبتِ کارِ پیوسته (دقیقه)
     },
 }
 
@@ -124,6 +136,28 @@ async def get_user_angel(db, user_id):
     return None
 
 
+# ==================== V235: قانونِ توقفِ ۲ ساعته ====================
+
+SESSION_CAP_DEFAULT = 120  # دقیقه — نوبتِ کارِ پیوستهٔ هر فرشته
+
+
+def _session_left_min(angel, cap):
+    """دقیقه‌هایِ باقی‌ماندهٔ نوبتِ کارِ فعلی؛ None یعنی کپ ندارد/سشنی نیست"""
+    try:
+        if not cap or cap <= 0:
+            return None
+        ss = angel.get("session_started")
+        if not ss:
+            return None
+        dt = datetime.fromisoformat(ss)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        left = cap - (datetime.now(timezone.utc) - dt).total_seconds() / 60.0
+        return max(0, int(left + 0.999))
+    except Exception:
+        return None
+
+
 # ==================== توابع منو ====================
 
 async def cmd_angels_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -145,9 +179,15 @@ async def cmd_angels_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 f"{angel_info.get('emoji', '👼')} <b>فرشته {angel_info.get('name', 'نامشخص')}</b>\n\n"
                 f"📝 {angel_info.get('desc', '')}\n\n"
                 f"📊 وضعیت: {status}\n"
-                f"🎯 تعداد کارها: {to_persian_num(angel.get('total_actions', 0))}\n\n"
+                f"🎯 تعداد کارها: {to_persian_num(angel.get('total_actions', 0))}\n"
+                f"⏳ نوبتِ کارِ پیوسته: {to_persian_num(angel_info.get('session_cap_min', 120))} دقیقه\n\n"
                 f"👇 یک گزینه رو انتخاب کن:"
             )
+            if angel["is_active"]:
+                _cap = int(angel_info.get("session_cap_min", 120) or 0)
+                _left = _session_left_min(angel, _cap)
+                if _left is not None:
+                    text += f"\n⚠️ {to_persian_num(_left)} دقیقه تا استراحتِ اجباریِ فرشته (قانونِ توقفِ ۲ ساعته) 😌"
             kb_rows = []
             if angel["is_active"]:
                 kb_rows.append([IKB("⏸️ متوقف کن", "angel_stop", COLOR_RED)])
@@ -179,7 +219,7 @@ async def angel_stop(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     try:
         db = await get_db()
-        await db.execute("UPDATE user_angels SET is_active = 0 WHERE user_id = ?", (q.from_user.id,))
+        await db.execute("UPDATE user_angels SET is_active = 0, session_started = NULL WHERE user_id = ?", (q.from_user.id,))
         await db.commit()
         await db.close()
         await q.answer("⏸️ فرشته متوقف شد!", show_alert=False)
@@ -193,7 +233,9 @@ async def angel_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     try:
         db = await get_db()
-        await db.execute("UPDATE user_angels SET is_active = 1 WHERE user_id = ?", (q.from_user.id,))
+        # V235: قانونِ توقفِ ۲ ساعته — هر روشن‌کردن، نوبتِ کارِ تازه است
+        await db.execute("UPDATE user_angels SET is_active = 1, session_started = ? WHERE user_id = ?",
+                         (datetime.now(timezone.utc).isoformat(), q.from_user.id))
         await db.commit()
         await db.close()
         await q.answer("▶️ فرشته شروع شد!", show_alert=False)
@@ -315,9 +357,9 @@ async def angel_buy(update: Update, ctx: ContextTypes.DEFAULT_TYPE, angel_type: 
         await update_user(db, user_id, gold=u["gold"] - info["price"])
         now = datetime.now(timezone.utc).isoformat()
         await db.execute(
-            "INSERT INTO user_angels (user_id, angel_type, is_active, purchased_at, last_action, total_actions) "
-            "VALUES (?, ?, 1, ?, NULL, 0)",
-            (user_id, angel_type, now)
+            "INSERT INTO user_angels (user_id, angel_type, is_active, purchased_at, last_action, total_actions, session_started) "
+            "VALUES (?, ?, 1, ?, NULL, 0, ?)",
+            (user_id, angel_type, now, now)
         )
         await db.commit()
         await db.close()
@@ -345,6 +387,29 @@ async def angels_tick(ctx):
                 info = ANGELS.get(angel["angel_type"])
                 if not info or info["interval_minutes"] == 0:
                     continue  # passive angels skip
+                # ── V235: قانونِ توقفِ ۲ ساعته — نوبتِ کارِ پیوسته تمام شد؟ ──
+                _cap = int(info.get("session_cap_min", SESSION_CAP_DEFAULT) or 0)
+                if _cap > 0:
+                    _ss = angel.get("session_started")
+                    if not _ss:
+                        # فرشته‌هایِ قدیمیِ بدونِ سشن: نوبتِ تازه از همین تیک (گذارِ نرم)
+                        await db.execute("UPDATE user_angels SET session_started = ? WHERE user_id = ?",
+                                         (now.isoformat(), angel["user_id"]))
+                        await db.commit()
+                        angel["session_started"] = now.isoformat()
+                    else:
+                        try:
+                            _dt = datetime.fromisoformat(_ss)
+                            if _dt.tzinfo is None:
+                                _dt = _dt.replace(tzinfo=timezone.utc)
+                        except Exception:
+                            _dt = now
+                        if (now - _dt).total_seconds() >= _cap * 60:
+                            await db.execute("UPDATE user_angels SET is_active = 0, session_started = NULL WHERE user_id = ?",
+                                             (angel["user_id"],))
+                            await db.commit()
+                            await _notify_stop_law(ctx, angel, info, _cap)
+                            continue  # استراحتِ اجباری — تا روشن‌کردنِ دستی کار نمی‌کند
                 # بررسی زمان آخرین کار
                 last = angel.get("last_action")
                 if last:
@@ -639,6 +704,26 @@ async def _execute_angel_action(ctx, angel, info):
             await db.close()
         except:
             pass
+
+
+async def _notify_stop_law(ctx, angel, info, cap_min):
+    """V235: اعلانِ زندهٔ استراحتِ اجباریِ فرشته — مستقیم و همیشه (مستثنی از «پیام‌هایِ فرشته‌ها»،
+    چون کار باید برود دکمهٔ روشن‌کردن را بزند)"""
+    user_id = angel["user_id"]
+    name = info.get("name", "فرشته")
+    emoji = info.get("emoji", "👼")
+    text = (
+        f"{emoji} <b>فرشته {name} خسته شد — قانونِ توقفِ ۲ ساعته!</b>\n\n"
+        f"⏳ {to_persian_num(cap_min)} دقیقهٔ تمام بی‌وقفه کار کرد و طبقِ قانونِ فرعون، "
+        f"بال‌هایش را برای استراحت زمین گذاشته 😌\n"
+        f"💡 تا وقتی روشنش نکنی، دیگر خودکار کار نمی‌کند!\n"
+        f"▶️ بات ← «فرشته» ← «شروع کن»\n\n"
+        f"<i>«حتی فرشتگان هم نوبتِ استراحت دارند» — سنگ‌نوشتهٔ تختِ جمشید 🗿</i>"
+    )
+    try:
+        await ctx.bot.send_message(int(user_id), text, parse_mode="HTML")
+    except Exception as e:
+        logger.debug(f"stop-law notify skip user {user_id}: {e}")
 
 
 async def _notify(ctx, user_id, text):

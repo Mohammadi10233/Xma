@@ -228,7 +228,7 @@ for n in ("httpx", "telegram", "apscheduler", "urllib3"):
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 
-BOT_VERSION = "V232"  # V232 = ممیزیِ کاملِ ۵۴۷ کال‌بک (سه دکمهٔ مرده فیکس شد) + تکمیلِ COMMANDS_TEXT (بازار فرعونی، خزانه، کارت بانکی، هوش مصنوعی، معرفی و...) + تشخیصِ دقیقِ poll_alive در /health — پایه: V231 (V219 پیش‌تر)
+BOT_VERSION = "V235"  # V235 = رفعِ کرشِ آزمایشگاهِ ژنتیک (KB+KB) + پیام‌هایِ خفنِ رونویسی/ترجمه/همانندسازی + قانونِ توقفِ ۲ ساعتهٔ فرشته‌ها با اعلانِ زنده — پایه: V232
 
 # V148: مرجع جهانی بات — برای قلاب‌های db (مثل دعوت‌نامهٔ سطح ۲۰) که به bot نیاز دارند
 BOT_REF = None

@@ -270,7 +270,8 @@ CREATE TABLE IF NOT EXISTS user_angels (
     purchased_at TEXT,
     last_action TEXT,
     last_xp TEXT,
-    total_actions INTEGER DEFAULT 0
+    total_actions INTEGER DEFAULT 0,
+    session_started TEXT
 );
 CREATE TABLE IF NOT EXISTS inventory (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, item_type TEXT,
@@ -1380,6 +1381,11 @@ async def init_db():
     # V123: migration برای last_xp در user_angels
     try:
         await db.execute("ALTER TABLE user_angels ADD COLUMN last_xp TEXT")
+    except:
+        pass
+    # V235: migration برای session_started در user_angels (قانونِ توقفِ ۲ ساعتهٔ فرشته‌ها)
+    try:
+        await db.execute("ALTER TABLE user_angels ADD COLUMN session_started TEXT")
     except:
         pass
     # V193: ستون‌های شکارچی در entity_users (برای دیتابیس‌های موجود)

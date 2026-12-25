@@ -13,6 +13,7 @@ from utils.keyboards import IKB, KB, safe_edit_or_reply, COLOR_GREEN, COLOR_BLUE
 from utils.helpers import touch_user, to_persian_num, esc
 from handlers.common import respond
 from handlers import adv219
+from handlers.adv219 import RONAVISI_CD_H, TARJOME_CD_H, CLONE_CD_H  # V235: اعدادِ واقعیِ کول‌داون در منو
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,11 @@ async def _lvl_of(db, uid):
 
 
 # ═══════════ آزمایشگاهِ ژنتیک ═══════════
+# V235 (فرمانِ مالک): بازطراحیِ خفن + رفعِ کرشِ «KB + KB» (ریشهٔ خطایِ آزمایشگاه!)
+LAB_QUOTE = ("«زندگی یک نسخهٔ خطیِ ژنتیکی است؛ هر رونویسی درصدی خطا دارد — "
+             "و همان خطاها هستند که سرنوشت را می‌سازند.» — سنگ‌نوشتهٔ درگاهِ آزمایشگاه 🗿")
+
+
 async def lab219_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     uid = q.from_user.id
@@ -42,31 +48,57 @@ async def lab219_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not st:
         await q.answer("کاربر پیدا نشد!", show_alert=True)
         return
-    lines = ["🔬 <b>آزمایشگاهِ ژنتیکِ فرعونی — V219</b>\n",
-             f"💰 طلا: {_fa(st['gold'])} · سطحِ تو: {_fa(st['level'])}\n"]
+    lines = [
+        "🧬 <b>آزمایشگاهِ ژنتیکِ فرعونی</b> 🧬",
+        "<i>اینجا ژنِ ثروت را می‌نویسیم، ترجمه می‌کنیم و همانند می‌سازیم 😌</i>",
+        "",
+        f"<blockquote expandable>{LAB_QUOTE}</blockquote>",
+        "",
+        f"💰 طلا: <b>{_fa(st['gold'])}</b> · 🏅 سطحِ تو: <b>{_fa(st['level'])}</b>",
+    ]
+    cds = []
     if st["cd_left_h"] > 0:
-        lines.append(f"⏳ کول‌داونِ رونویسی: {_fa(st['cd_left_h'])} ساعت\n")
+        cds.append(f"🧬 رونویسی: {_fa(st['cd_left_h'])} ساعت")
+    if st["tarjome_cd_h"] > 0:
+        cds.append(f"📜 ترجمه: {_fa(st['tarjome_cd_h'])} ساعت")
+    if st["clone_cd_h"] > 0:
+        cds.append(f"🧪 همانندسازی: {_fa(st['clone_cd_h'])} ساعت")
+    if cds:
+        lines.append("⏳ کول‌داونِ فعال — " + " · ".join(cds))
+    lines.append("")
     for m in msgs:
-        lines.append(f"<b>{esc(m)}</b>\n")
+        # V235: پیام‌هایِ تحویل خودشان HTML دارند (متنِ داخلیِ بات — بدونِ ورودیِ کاربر) — خام تزریق می‌شود
+        lines.append(f"<blockquote expandable>{m}</blockquote>")
     if st["jobs"]:
-        lines.append("🧾 <b>کارهایِ در-جریان:</b>")
+        lines.append("🧾 <b>کارهایِ در-جریانِ آزمایشگاه:</b>")
         for j in st["jobs"][:8]:
-            lines.append(f"   • {j['kind']}: {j['note'][:60]}")
+            lines.append(f"   • <i>{esc(j['kind'])}</i>: {esc(str(j['note'])[:60])}")
         lines.append("")
-    lines.append("🧬 <b>رونویسی</b> — لولِ ۲۱+ · ۷۰-۱۴۰ دقیقه · کول‌داونِ ۲۹ ساعت\n"
-                 "   کپیِ کلِ طلا: ۵۰٪ حذف، ۲۵٪ خطا، ۱۰٪ بیت‌المال، ۵٪ مالیات، ۱۰٪ قفل با کدِ ۲۰ حرفی\n")
-    lines.append("📜 <b>ترجمه</b> — لولِ ۲۲+ · ۲۵-۶۰ دقیقه · دستور <code>/tarjome کد</code> و دکمه\n"
-                 "   سطحِ ۱: ۱٪ کم با احتمالِ ۵۰٪ · ۲: ۲٪/۴۱٪ · ۳: ۴٪/۲۹٪ · ۴: ۵٪/۱۳٪ · ۵: خرابیِ کل با ۲٪\n")
-    lines.append("🧪 <b>همانندسازی</b> — لولِ ۲۵+ · ۱۳۵-۲۴۴ دقیقه + ۴۰ دقیقه بررسیِ یاخته‌ها\n"
-                 "   ۵۰٪ هدر، ۳۰٪ بیت‌المال، ۲۰٪ تو (خطا بر پایهٔ سطحِ ۱-۶)")
+    lines.append(
+        "🧬 <b>رونویسی — Transcription</b> (لولِ ۲۱+)\n"
+        "<i>RNAِ پیام‌رسان، نسخهٔ خامِ ثروتت را از DNA برمی‌دارد؛ ولی ویرایشگرِ خشن است:</i>\n"
+        "   🗑 ۵۰٪ حذف · ⚠️ ۲۵٪ خطا · 🏛 ۱۰٪ بیت‌المال · 🧾 ۵٪ مالیات · 🔒 ۱۰٪ قفل با کدِ ۲۰ حرفی\n"
+        f"   ⏱ ۷۰-۱۴۰ دقیقه · ⏳ کول‌داونِ {_fa(RONAVISI_CD_H)} ساعت\n")
+    lines.append(
+        "📜 <b>ترجمه — Translation</b> (لولِ ۲۲+)\n"
+        "<i>ریبوزومِ فرعونی، رنایِ قفل‌شده را به طلاهایِ واقعی می‌ریزد — دقتِ ترجمه را خودت انتخاب کن:</i>\n"
+        "   سطحِ ۱: ۱٪ خطا با ۵۰٪ شانس · ۲: ۲٪/۴۱٪ · ۳: ۴٪/۲۹٪ · ۴: ۵٪/۱۳٪ · ۵: بی‌نقص اما ۲٪ سوختنِ کل!\n"
+        f"   ⏱ ۲۵-۶۰ دقیقه · ⏳ کول‌داونِ {_fa(TARJOME_CD_H)} ساعت · دکمه یا <code>/tarjome کد</code>\n")
+    lines.append(
+        "🧪 <b>همانندسازی — Replication</b> (لولِ ۲۵+)\n"
+        "<i>هلیسِ دنا باز می‌شود و پنج ارزِ تو همانند می‌شوند؛ اما نیم‌رشته‌هایِ تازه بی‌رحم‌اند:</i>\n"
+        "   🗑 ۵۰٪ هدر · 🏛 ۳۰٪ بیت‌المال · 🧫 ۲۰٪ سهمِ تو (با ریسکِ سطحِ ۱ تا ۶ — سطحِ ۶ = سوختنِ کاملِ دنا!)\n"
+        f"   ⏱ ۱۳۵-۲۴۴ دقیقه + 🔬 ۴۰ دقیقه بررسیِ یاخته‌ها · ⏳ کول‌داونِ {_fa(CLONE_CD_H)} ساعت\n")
     rows = [
         [IKB("🧬 رونویسی", "lab219_ronavisi", COLOR_YELLOW),
          IKB("📜 ترجمه‌هایِ آماده", "lab219_tarjome_pick", COLOR_GREEN)],
         [IKB("🧪 همانندسازی — سطحِ ۱", "lab219_clone_1", COLOR_GREEN),
          IKB("سطحِ ۳", "lab219_clone_3", COLOR_YELLOW),
          IKB("سطحِ ۶ ⚠️", "lab219_clone_6", COLOR_RED)],
+        [IKB("🔙 ژنتیک", "med_genetics", COLOR_BLUE)],
     ]
-    await safe_edit_or_reply(q, "\n".join(lines), KB(rows) + KB([[IKB("🔙 ژنتیک", "med_genetics", COLOR_BLUE)]]))
+    # V235fix: کرشِ «KB + KB» حذف شد — دکمهٔ برگشت داخلِ همان ردیف‌هاست
+    await safe_edit_or_reply(q, "\n".join(lines), KB(rows))
 
 
 async def lab219_ronavisi_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -83,11 +115,11 @@ async def lab219_tarjome_pick_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE)
     uid = q.from_user.id
     picks = await asyncio.to_thread(adv219.tarjome_pick, uid)
     if not picks:
-        await q.answer("هنوز رونوشت/رنایِ آماده‌ای نداری — اول رونویسی کن!", show_alert=True)
+        await q.answer("هنوز رنایِ قفلِ آماده‌ای نداری — اول رونویسی کن و صبر کن!", show_alert=True)
         return
     rows = [[IKB(p["label"][:60], f"lab219_tlev_{p['id']}_1", COLOR_GREEN)] for p in picks[:6]]
     rows.append([IKB("🔙 آزمایشگاه", "lab219_menu", COLOR_BLUE)])
-    await safe_edit_or_reply(q, "📜 <b>ترجمهٔ کدام راونوشت؟</b>\n(بعد از انتخاب، سطحِ ترجمه را می‌چینی)", KB(rows))
+    await safe_edit_or_reply(q, "📜 <b>کدام رنا را ترجمه کنیم؟</b> 😌\n<i>ریبوزومِ فرعونی آماده است — بعد از انتخاب، سطحِ دقتِ ترجمه را می‌چینی</i>", KB(rows))
 
 
 async def lab219_tlev_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, jid: int):
@@ -100,7 +132,7 @@ async def lab219_tlev_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, jid: in
         [IKB("سطحِ ۵ — 💀 خرابیِ کامل با ۲٪", f"lab219_tgo_{jid}_5", COLOR_RED)],
         [IKB("🔙", "lab219_tarjome_pick", COLOR_BLUE)],
     ]
-    await safe_edit_or_reply(q, "📜 <b>سطحِ ترجمه را انتخاب کن</b> — سطحِ بالاتر = احتمالِ کمتر ولی آسیایِ سنگین‌تر", KB(rows))
+    await safe_edit_or_reply(q, "📜 <b>سطحِ ترجمه را انتخاب کن</b>\n<i>سطحِ بالاتر = خطایِ کمتر، ولی یک اشتباهِ ریبوزوم یعنی از دست رفتنِ همه‌چیز!</i>", KB(rows))
 
 
 async def lab219_tgo_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE, jid: int, lvl: int):
@@ -133,7 +165,7 @@ async def cmd_tarjome(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     args = ctx.args or []
     code = args[0] if args else None
     r = await asyncio.to_thread(adv219.tarjome_start, user.id, code, 1)
-    await update.message.reply_text(r.get("msg", "خطا"))
+    await update.message.reply_text(r.get("msg", "خطا"), parse_mode="HTML")
     if r.get("ok"):
         ctx.application.create_task(_deliver_later(user.id))
 
