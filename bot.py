@@ -367,6 +367,26 @@ async def is_bot_group_admin(ctx, chat_id):
         return False
 
 
+# V237: وضعیتِ ضدِ اسپم + راهنمایِ زمینه‌ای
+_CB_LAST_237 = {}
+HOWTO_237 = {
+    "sword": "🛠 چطور شمشیر بگیرم؟\n"
+             "۱️⃣ ساخت: ساختمانِ «آهنگری» — هر ۲۴ ساعت شمشیرِ تازه\n"
+             "۲️⃣ فروشگاهِ جنگی (بخشِ پیشرفته، لولِ ۲۹) — با طلا بخر\n"
+             "۳️⃣ غنیمتِ نبردهایِ برده\n"
+             "💡 شمشیر یک‌بارمصرف است — فقط در نبردِ تک‌به‌تک.",
+    "gold": "🛠 چطور طلا زیاد کنم؟\n"
+            "۱️⃣ برداشتِ ساختمان‌ها — به home برگرد\n"
+            "۲️⃣ جایزهٔ معبد: مینی‌اپ، هر ۲۰ ساعت\n"
+            "۳️⃣ غنیمتِ نبرد + مالیاتِ پیروزی\n"
+            "۴️⃣ صرافی: فروشِ شبِ تورمِ پایین\n"
+            "۵️⃣ آزمایشگاه (لولِ ۲۱+): رونویسیِ طلا 🧬",
+    "army": "🛠 چطور لشکرِ قوی بسازم؟\n"
+            "۱️⃣ غذای لشکر از فروشگاه — لشکرِ گرسنه نمی‌جنگد\n"
+            "۲️⃣ شمشیرِ ابرقدرتی (+۷۰٪ قدرت) از فروشگاهِ جنگی\n"
+            "۳️⃣ ژنِ برترِ قدرت 🧬\n"
+            "۴️⃣ تمرین‌گاهِ مینی‌اپ: بدونِ ریسک بجنگ و یاد بگیر!",
+}
 async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """مسیریاب callback - همه دکمه‌ها
     V91: در گروه فقط صاحب پیام می‌تونه دکمه‌ها رو بزنه"""
@@ -375,6 +395,27 @@ async def callback_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         data = q.data
         user = update.effective_user
         chat = update.effective_chat
+        # ═══ V237 (پیشنهاد ۱۳): ضدِ اسپمِ محترمانه — لحنِ درست حتی برایِ محدودیت ═══
+        global _CB_LAST_237
+        _t237 = time.time()
+        _k237 = (getattr(user, "id", 0) or 0, str(data)[:14])
+        if _t237 - _CB_LAST_237.get(_k237, 0) < 0.7:
+            try:
+                await q.answer("⏳ کمی آرام باش فرعون — نیل هم قطره‌قطره می‌آید 😌", show_alert=False)
+            except Exception:
+                pass
+            return
+        _CB_LAST_237[_k237] = _t237
+        if len(_CB_LAST_237) > 4000:
+            _CB_LAST_237.clear()
+        # ═══ V237 (پیشنهاد ۹): راهنمایِ زمینه‌ای — حلقهٔ «خطا → سردرگمی → رها کردن» را می‌بندد ═══
+        if str(data).startswith("howto_"):
+            _how = HOWTO_237.get(str(data)[6:])
+            try:
+                await q.answer(_how or "راهنمایی پیدا نشد", show_alert=True)
+            except Exception:
+                pass
+            return
         logger.debug(f"CB: user={user.id} data={data}")  # V144: info→debug (لاگِ هر کلیک = فشار IO)
         # ═══ V221: قفلِ واقعیِ سطح — برایِ همه حتی ادمین؛ فرمانِ مالک: قفل باید جدی باشد ═══
         if data.startswith("adv_locked:"):

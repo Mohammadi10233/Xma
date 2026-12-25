@@ -267,19 +267,42 @@ async def marry_accept(update: Update, ctx: ContextTypes.DEFAULT_TYPE, proposer_
                          (proposer_id, target_id, datetime.now(timezone.utc).isoformat()))
         await db.commit()
         await db.close()
-        # پیام به پیوی هر دو طرف
+        # V237 (پیشنهاد ۱۶): مراسمِ ازدواجِ خاطره‌انگیز — کتیبهٔ مشترک + دعایِ کاهن
+        try:
+            from datetime import datetime as _dtw237, timezone as _tzw237
+            _date237 = to_persian_num(_dtw237.now(_tzw237.utc).strftime("%Y-%m-%d"))
+            _plaque237 = (
+                "𓂀 <b>کتیبهٔ ازدواجِ معبدِ فراعنه</b> 𓂀\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                f"💍 <b>{esc(u.get('first_name'))}</b> ♥ <b>{esc(t.get('first_name'))}</b>\n"
+                f"📜 در روزِ {_date237} زیرِ چشمِ رع و نیل، عقدِ ابدی بسته شد.\n\n"
+                "🕯 «دعایِ کاهنِ اعظم: ای دو تن که ژن‌هایتان با هم رقص می‌کند،\n"
+                "سایه‌تان از طلوع، خوراکتان از نیل و قرنِ‌تان از طلا باشد؛\n"
+                "فرزندانِ شما خطِ خونِ فرعون‌ها را جاودانه کنند.» 🕯\n\n"
+                f"💰 مهریه: {to_persian_num(MARRIAGE_COST_GOLD)} طلا + {to_persian_num(MARRIAGE_COST_CREDIT)} اعتبار\n"
+                "🧬 این کتیبه را نگه دارید — سندِ خطِ خونِ شماست!"
+            )
+        except Exception:
+            _plaque237 = None
         try:
             await ctx.bot.send_message(proposer_id,
-                f"💍 <b>ازدواج شما با {esc(t.get('first_name'))} ثبت شد!</b>\n"
-                f"💰 هزینه: {to_persian_num(MARRIAGE_COST_GOLD)} طلا + {to_persian_num(MARRIAGE_COST_CREDIT)} اعتبار",
+                _plaque237 or f"💍 <b>ازدواج شما با {esc(t.get('first_name'))} ثبت شد!</b>",
                 parse_mode="HTML")
         except:
             pass
         try:
             await ctx.bot.send_message(target_id,
-                f"💍 <b>ازدواج شما با {esc(u.get('first_name'))} ثبت شد!</b>",
+                _plaque237 or f"💍 <b>ازدواج شما با {esc(u.get('first_name'))} ثبت شد!</b>",
                 parse_mode="HTML")
         except:
+            pass
+        # مراسمِ عمومی در گروه — اگر ازدواج در گروه انجام شده باشد
+        try:
+            if chat and chat.type in ("group", "supergroup") and _plaque237:
+                await ctx.bot.send_message(chat.id,
+                    "🎉🎊 <b>مراسمِ عقدِ فرعونی برپاست!</b> 🎊🎉\n" + _plaque237,
+                    parse_mode="HTML")
+        except Exception:
             pass
         PENDING_PROPOSALS.pop((proposer_id, target_id), None)
         text = MARRY_SUCCESS_MSG.format(user1=esc(u.get("first_name")), user2=esc(t.get("first_name")))

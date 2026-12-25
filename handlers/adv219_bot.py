@@ -94,6 +94,7 @@ async def lab219_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         [IKB("🧬 رونویسی", "lab219_ronavisi", COLOR_YELLOW),
          IKB("📜 ترجمه‌هایِ آماده", "lab219_tarjome_pick", COLOR_GREEN)],
         [IKB("🧪 همانندسازی", "lab219_clone_1", COLOR_GREEN)],  # V236: سطحِ خودکار — طبق پرامپتِ مالک «فقط دکمه»
+        [IKB("🛠 چطور طلا زیاد کنم؟", "howto_gold", COLOR_YELLOW)],  # V237 (پیشنهاد ۹)
         [IKB("🔙 ژنتیک", "med_genetics", COLOR_BLUE)],
     ]
     # V235fix: کرشِ «KB + KB» حذف شد — دکمهٔ برگشت داخلِ همان ردیف‌هاست
@@ -485,6 +486,8 @@ async def warshop_menu_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         cost = " + ".join(f"{_fa(v)} {fa_cur(k2)}" for k2, v in it["cost"].items())
         lines.append(f"{it['name']} — {it['desc']}\n   💰 {cost} · 🎒 داری: {_fa(inv.get(k, 0))}\n")
     rows = [[IKB(f"🛒 {it['name'][:24]}", f"war219_buy_{k}", COLOR_GREEN)] for k, it in st["items"].items()]
+    rows.append([IKB("🛠 چطور شمشیر بگیرم؟", "howto_sword", COLOR_YELLOW),   # V237 (پیشنهاد ۹)
+                 IKB("🛠 چطور لشکر قوی کنم؟", "howto_army", COLOR_YELLOW)])
     rows.append([IKB("🔙", "advanced_menu", COLOR_BLUE)])
     await safe_edit_or_reply(q, "\n".join(lines), KB(rows))
 

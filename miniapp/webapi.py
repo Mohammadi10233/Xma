@@ -2413,8 +2413,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings_set":
             return self._json(settings_set(uid, data.get("key", ""), data.get("value", "")))
         if path == "/api/lb":
-            # V181: فقط فانی
-            return self._json({"ok": True, "lb": lb_of(uid, "mortal")})
+            # V181: فقط فانی · V237: فلشِ ▲▼ رتبه نسبت به دیروز
+            _lb = lb_of(uid, "mortal")
+            try:
+                _con3 = _db_rw()
+                try:
+                    _lb_ranks_tick(_con3.cursor(), _lb.get("top") or [])
+                    _con3.commit()
+                finally:
+                    _con3.close()
+            except Exception:
+                pass
+            return self._json({"ok": True, "lb": _lb})
         if path == "/api/admin":
             # V215fix: تعریفِ دومِ admin_stats بدونِ آرگومان است + گاردِ ادمینِ صریح
             if int(uid) != int(ADMIN_ID or 0):
@@ -2626,7 +2636,35 @@ class Handler(BaseHTTPRequestHandler):
             V162.rate_snapshot()
             return self._json({"ok": True, "chart": V162.goldchart_of(uid)})
         if path == "/api/stats":
-            return self._json({"ok": True, "stats": V162.stats_of(uid)})
+            _yday = None
+            try:
+                _con2 = _db_rw()
+                try:
+                    _yday = _wallet_daily_tick(_con2.cursor(), uid)
+                    _con2.commit()
+                finally:
+                    _con2.close()
+            except Exception:
+                pass
+            _st = V162.stats_of(uid)
+            return self._json({"ok": True, "stats": _st, "yday": _yday or {"has": False},
+                               "balances": {"gold": _st.get("gold", 0), "wheat": _st.get("wheat", 0),
+                                            "stone": _st.get("stone", 0), "wood": _st.get("wood", 0),
+                                            "credit": _st.get("credit", 0)}})
+        # ═══ V237: مسیرهایِ سندِ ۱۰۰ پیشنهاد ═══
+        if path == "/api/nav_badges":
+            return self._json(nav_badges_of(uid))
+        if path == "/api/sim_battle":
+            return self._json(sim_battle_do(uid))
+        if path == "/api/family_tree":
+            return self._json(family_tree_of(uid))
+        if path == "/api/contracts":
+            return self._json(contracts_of(uid))
+        if path == "/api/contract_create":
+            return self._json(contract_create(uid, data.get("target"), data.get("amount"),
+                                              data.get("interest_pct"), data.get("due_hours")))
+        if path == "/api/contract_do":
+            return self._json(contract_do(uid, data.get("id"), data.get("action")))
         if path == "/api/ticker":
             return self._json({"ok": True, "ticker": V162.ticker_of(uid)})
         if path == "/api/convert":
@@ -2997,7 +3035,7 @@ def _war_times(dist_px: float, comp: dict, def_units: dict):
     return round(dist_m, 1), travel, battle, ret
 WAR_ARMY_EM = {"soldier": "⚔️", "priest": "📿", "elephant": "🐘", "wolf": "🐺"}
 WAR_ARMY_FA = {"soldier": "سرباز", "priest": "کاهن", "elephant": "فیل جنگی", "wolf": "گرگ"}
-WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war", "notif_medical", "notif_shadows", "notif_events", "theme", "anim")  # V207: تم و انیمیشن
+WAR_SETTINGS_KEYS = ("media_style", "notif_angels", "notif_tax", "notif_war", "notif_medical", "notif_shadows", "notif_events", "theme", "anim", "data_saver")  # V237: ذخیرهٔ داده  # V207: تم و انیمیشن
 
 
 def _war_army_counts(cur, uid):
@@ -3875,6 +3913,309 @@ def _gene_traits(genes, eff=None):
         "heal_disc": max(0, (gv("reg") - 50)),                    # ٪ تخفیفِ درمان
         "mut_bonus": max(0, (gv("mut") - 50)),                    # ٪ شانسِ جهشِ درخشان
     }
+
+
+
+# ═══════════════ V237 — سندِ ۱۰۰ پیشنهادِ مالک ═══════════════
+_CHILD_GENES_FA = {"A": "آلفا", "B": "بتا", "M": "ماگما", "S": "سیگما", "O": "اوباما", "N": "ناسا", "D": "داعش",
+                   "m": "مونو", "d": "دی", "t": "تری", "l": "تترا", "a": "طلا", "f": "پول", "q": "قد"}
+
+
+def nav_badges_of(uid: int):
+    """V237 (پیشنهاد ۳): نشانگرهایِ نوارِ پایین — جایزهٔ آماده · لشکر در مارس · تخفیفِ فعال"""
+    out = {"ok": True, "gift_ready": False, "marching": False, "discount": False}
+    try:
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=6)
+        cur = con.cursor()
+        try:
+            _gift_table(cur)
+            con.commit()
+            r = cur.execute("SELECT last_ts FROM miniapp_claims WHERE user_id=?", (int(uid),)).fetchone()
+            now = time.time()
+            out["gift_ready"] = not (r and r[0] and now - r[0] < GIFT_COOLDOWN)
+        except Exception:
+            pass
+        try:
+            r = cur.execute("SELECT 1 FROM map_attacks WHERE attacker_id=? AND status IN ('flying','returning') LIMIT 1",
+                            (int(uid),)).fetchone()
+            out["marching"] = bool(r)
+        except Exception:
+            pass
+        try:
+            r = cur.execute("SELECT 1 FROM discounts WHERE ends_at IS NOT NULL AND ends_at > datetime('now') LIMIT 1").fetchone()
+            out["discount"] = bool(r)
+        except Exception:
+            pass
+        con.close()
+    except Exception:
+        pass
+    return out
+
+
+def sim_battle_do(uid: int):
+    """V237 (بخش۲-۶): تمرین‌گاهِ نظامی — مومیاییِ تمرینی؛ صفر ریسک، صفر خرج"""
+    import random as _rd
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        me = cur.execute("SELECT player_level FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not me:
+            return {"ok": False, "msg": "کاربر پیدا نشد"}
+        lvl = max(1, int(me["player_level"] or 1))
+        my_p = max(1, int(_army_power(cur, uid) * _battle_gene_mult(cur, uid)) + 300 * lvl)
+        mummy_p = max(1, int(my_p * _rd.uniform(0.72, 1.28) + 140 * lvl))
+        chance = my_p / max(1, my_p + mummy_p)
+        won = _rd.random() < chance
+        win_story = [
+            "🪲 مومیاییِ تمرینی پنجه‌هایِ نمداری‌اش را تکان داد — لشکرِ تو با یک مانورِ پرچمِ طلایی از دو سو حلقه زد و مومیایی در هم شکست! کاهن‌ها یادداشت کردند: «لشکری چنین آماده، امشب دروازه‌ها امن است.»",
+            "🪲 تیرهایِ تو در آسمانِ معبد خم شدند و پیش از آنکه مومیایی باندازه‌هایش را باز کند، بر چشمانش نشستند! یک ضربهٔ طبل و صفِ مومیایی از هم پاشید.",
+            "🪲 مومیایی یک قدم جلو آمد؛ سربازِ اولِ تو لبخند زد — ژنِ قدرت در رگ‌ها جوشید و ضربهٔ نخست، باندازه‌ها را به گرد گرفت!",
+        ]
+        lose_story = [
+            "🪲 مومیایی از پوستِ کهنه‌اش بیرون لغزید و پشتِ لشکرت ظاهر شد! فرمانده‌ها یاد گرفتند: «پشت را هم نگه دار» — این یعنی تمرین 😌",
+            "🪲 رملِ تمرین‌گاه زیرِ چرخ‌هایِ ارابه فرو رفت؛ مومیایی فرصتِ ضربهٔ متقابل گرفت. فردا با آرایشِ تنگ‌تر برگرد!",
+            "🪲 باندازه‌هایِ مومیایی هنوز تیزتر از شمشیرِ سردِ صبحگاهی بود — لشکر عقب کشید، اما هر عقب‌نشینیِ تمرین، یک پیروزیِ آینده است.",
+        ]
+        return {"ok": True, "won": bool(won), "chance": round(chance, 3),
+                "me": {"power": my_p}, "mummy": {"power": mummy_p},
+                "story": _rd.choice(win_story if won else lose_story)}
+    except Exception as e:
+        return {"ok": False, "msg": f"server_error: {str(e)[:120]}"}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def family_tree_of(uid: int):
+    """V237 (بخش۲-۸): درختِ خانوادگی — من، همسر، فرزندان با ژن‌هایِ فارسی"""
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        me = cur.execute("SELECT first_name FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not me:
+            return {"ok": False, "error": "no_user"}
+
+        def _genes_fa(letters):
+            try:
+                ls = json.loads(letters or "[]")
+            except Exception:
+                ls = []
+            return " · ".join(_CHILD_GENES_FA.get(x, x) for x in ls[:6])
+
+        sp = None
+        try:
+            r = cur.execute("SELECT u2.first_name FROM users u1 JOIN users u2 ON u2.user_id=u1.spouse_id "
+                            "WHERE u1.user_id=? AND u1.spouse_id IS NOT NULL", (int(uid),)).fetchone()
+            if r:
+                sp = {"name": r[0] or "همسر"}
+        except Exception:
+            pass
+        kids = []
+        try:
+            for r in cur.execute("SELECT name, gender, genes FROM children WHERE parent_id=? AND alive=1 "
+                                 "ORDER BY id DESC LIMIT 12", (int(uid),)).fetchall():
+                kids.append({"name": r["name"] or "فرزند", "gender": r["gender"], "genes_fa": _genes_fa(r["genes"])})
+        except Exception:
+            pass
+        return {"ok": True, "me": {"name": me["first_name"] or "فرعون"}, "spouse": sp, "children": kids}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def _v237_tables(cur):
+    cur.execute("CREATE TABLE IF NOT EXISTS contracts ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, creditor INTEGER NOT NULL, debtor INTEGER NOT NULL,"
+                "amount INTEGER NOT NULL, interest_pct INTEGER DEFAULT 10, due_hours INTEGER DEFAULT 24,"
+                "status TEXT DEFAULT 'pending', created TEXT, decided_at TEXT, paid_at TEXT)")
+    cur.execute("CREATE TABLE IF NOT EXISTS wallet_daily ("
+                "day TEXT, user_id INTEGER, gold INTEGER, wheat INTEGER, stone INTEGER, wood INTEGER, credit INTEGER,"
+                "PRIMARY KEY(day, user_id))")
+    cur.execute("CREATE TABLE IF NOT EXISTS lb_rank_daily ("
+                "day TEXT, user_id INTEGER, rank INTEGER, PRIMARY KEY(day, user_id))")
+
+
+_CONTRACT_MIN, _CONTRACT_MAX = 1_000, 5_000_000
+
+
+def contract_create(uid: int, target, amount, interest_pct, due_hours):
+    """V237 (بخش۲-۱۳): امضایِ قرارداد — طلبکار = uid، بدهکار = target"""
+    try:
+        target = int(target)
+    except (TypeError, ValueError):
+        return {"ok": False, "msg": "آیدیِ عددیِ طرف را وارد کن"}
+    try:
+        amount = int(amount)
+        interest_pct = max(0, min(35, int(interest_pct or 10)))
+        due_hours = max(6, min(168, int(due_hours or 24)))
+    except (TypeError, ValueError):
+        return {"ok": False, "msg": "مبلغ/مهلت نامعتبر"}
+    if amount < _CONTRACT_MIN or amount > _CONTRACT_MAX:
+        return {"ok": False, "msg": f"اصلِ قرارداد باید بینِ {_CONTRACT_MIN:,} تا {_CONTRACT_MAX:,} باشد"}
+    if target == int(uid):
+        return {"ok": False, "msg": "قرارداد با خودت؟! کاهن‌ها خندیدند 😌"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _v237_tables(cur)
+        t = cur.execute("SELECT user_id FROM users WHERE user_id=?", (target,)).fetchone()
+        if not t:
+            return {"ok": False, "msg": "فرعونی با این آیدی پیدا نشد"}
+        from datetime import datetime, timezone as _tz
+        cur.execute("INSERT INTO contracts (creditor, debtor, amount, interest_pct, due_hours, status, created)"
+                    " VALUES (?,?,?,?,?, 'pending', ?)",
+                    (int(uid), target, amount, interest_pct, due_hours,
+                     datetime.now(_tz.utc).isoformat()))
+        con.commit()
+        return {"ok": True, "msg": f"📜 قراردادِ #{cur.lastrowid} ثبت شد — در انتظارِ مُهرِ طرف مقابل"}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def contract_do(uid: int, cid, action):
+    """قبول/رد/لغو/تسویه — تسویهِ نکول = جریمهٔ ۱۰٪ خودکار"""
+    try:
+        cid = int(cid)
+    except (TypeError, ValueError):
+        return {"ok": False, "msg": "bad_request"}
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _v237_tables(cur)
+        c = cur.execute("SELECT * FROM contracts WHERE id=?", (cid,)).fetchone()
+        if not c:
+            return {"ok": False, "msg": "قرارداد پیدا نشد"}
+        uid = int(uid)
+        from datetime import datetime, timezone as _tz, timedelta as _td
+        now = datetime.now(_tz.utc)
+        if action == "accept" and c["debtor"] == uid and c["status"] == "pending":
+            cur.execute("UPDATE contracts SET status='active', decided_at=? WHERE id=?", (now.isoformat(), cid))
+            con.commit()
+            return {"ok": True, "msg": "🤝 قرارداد را مُهر زدی — سندِ زنده شد!"}
+        if action in ("decline", "cancel") and c["status"] == "pending" and uid in (c["creditor"], c["debtor"]):
+            st = "declined" if action == "decline" else "cancelled"
+            cur.execute("UPDATE contracts SET status=?, decided_at=? WHERE id=?", (st, now.isoformat(), cid))
+            con.commit()
+            return {"ok": True, "msg": "🗑 قرارداد بسته شد"}
+        if action == "settle" and c["status"] == "active" and uid in (c["creditor"], c["debtor"]):
+            try:
+                made = datetime.fromisoformat(str(c["decided_at"] or c["created"]))
+                if made.tzinfo is None:
+                    made = made.replace(tzinfo=_tz.utc)
+                due_at = made + _td(hours=int(c["due_hours"] or 24))
+            except Exception:
+                due_at = now
+            total = int(c["amount"] * (100 + int(c["interest_pct"] or 0)) / 100)
+            curd = cur.execute("UPDATE users SET gold=gold-? WHERE user_id=? AND gold>=?",
+                               (total, int(c["debtor"]), total))
+            if curd.rowcount:
+                cur.execute("UPDATE users SET gold=gold+? WHERE user_id=?", (total, int(c["creditor"])))
+                cur.execute("UPDATE contracts SET status='settled', paid_at=? WHERE id=?", (now.isoformat(), cid))
+                con.commit()
+                return {"ok": True, "msg": f"✅ تسویه شد — {total:,} طلا جابه‌جا شد؛ لوحِ رسی بسته شد 🗿"}
+            if now >= due_at:
+                pen = int(c["amount"] * 0.10)
+                cur.execute("UPDATE users SET gold=max(0, gold-?) WHERE user_id=?", (pen, int(c["debtor"])))
+                cur.execute("UPDATE contracts SET status='defaulted', decided_at=? WHERE id=?", (now.isoformat(), cid))
+                con.commit()
+                return {"ok": True, "msg": f"💀 نکول! بدهکار توانِ تسویه نداشت — جریمهٔ ۱۰٪ ({pen:,} طلا) کسر شد و پرونده به دیوانِ وکلا رفت ⚖️"}
+            return {"ok": False, "msg": "بدهکار هنوز طلاِ کافی ندارد — مهلت تمام نشده؛ صبر یا فشارِ دیوان!"}
+        return {"ok": False, "msg": "عملیاتِ نامعتبر برای این قرارداد"}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def contracts_of(uid: int):
+    con = _db_rw()
+    try:
+        cur = con.cursor()
+        _v237_tables(cur)
+        from datetime import datetime, timezone as _tz, timedelta as _td
+        now = datetime.now(_tz.utc)
+        out = {"ok": True, "mine": [], "incoming": []}
+
+        def _shape(c):
+            made = None
+            try:
+                made = datetime.fromisoformat(str(c["decided_at"] or c["created"]))
+                if made.tzinfo is None:
+                    made = made.replace(tzinfo=_tz.utc)
+            except Exception:
+                pass
+            due_left = None
+            if c["status"] == "active" and made:
+                due_left = max(0, int((made + _td(hours=int(c["due_hours"] or 24)) - now).total_seconds() // 3600))
+            peer = int(c["creditor"]) if int(uid) == int(c["debtor"]) else int(c["debtor"])
+            pr = cur.execute("SELECT first_name FROM users WHERE user_id=?", (peer,)).fetchone()
+            return {"id": int(c["id"]), "role": "debtor" if int(uid) == int(c["debtor"]) else "creditor",
+                    "peer_name": (pr["first_name"] if pr else "فرعون"), "amount": int(c["amount"]),
+                    "interest_pct": int(c["interest_pct"] or 0), "due_hours": int(c["due_hours"] or 24),
+                    "status": c["status"], "total": int(c["amount"] * (100 + int(c["interest_pct"] or 0)) / 100),
+                    "due_left": due_left}
+
+        for c in cur.execute("SELECT * FROM contracts WHERE creditor=? OR debtor=? "
+                             "ORDER BY id DESC LIMIT 20", (int(uid), int(uid))).fetchall():
+            sh = _shape(c)
+            (out["incoming"] if sh["role"] == "debtor" else out["mine"]).append(sh)
+        return out
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def _wallet_daily_tick(cur, uid):
+    """اسنپ‌شاتِ روزانهٔ کیف — پایهٔ دلتایِ دیروز (پیشنهاد ۲۲)"""
+    try:
+        _v237_tables(cur)
+        from datetime import datetime as _dt2, timezone as _tz2
+        today = _dt2.now(_tz2.utc).strftime("%Y-%m-%d")
+        u = cur.execute("SELECT gold, wheat, stone, wood, credit FROM users WHERE user_id=?", (int(uid),)).fetchone()
+        if not u:
+            return None
+        cur.execute("INSERT INTO wallet_daily (day,user_id,gold,wheat,stone,wood,credit) VALUES (?,?,?,?,?,?,?) "
+                    "ON CONFLICT(day,user_id) DO UPDATE SET gold=excluded.gold, wheat=excluded.wheat, "
+                    "stone=excluded.stone, wood=excluded.wood, credit=excluded.credit",
+                    (today, int(uid), int(u["gold"] or 0), int(u["wheat"] or 0), int(u["stone"] or 0),
+                     int(u["wood"] or 0), int(u["credit"] or 0)))
+        yd = cur.execute("SELECT day, gold, wheat, stone, wood, credit FROM wallet_daily WHERE user_id=? AND day<? "
+                         "ORDER BY day DESC LIMIT 1", (int(uid), today)).fetchone()
+        if not yd:
+            return {"has": False}
+        return {"has": True, "gold": int(yd["gold"] or 0), "wheat": int(yd["wheat"] or 0),
+                "stone": int(yd["stone"] or 0), "wood": int(yd["wood"] or 0), "credit": int(yd["credit"] or 0)}
+    except Exception:
+        return None
+
+
+def _lb_ranks_tick(cur, top):
+    """اسنپ‌شاتِ روزانهٔ رتبه‌ها + فلشِ ▲▼ نسبت به دیروز (پیشنهاد ۱۷)"""
+    try:
+        _v237_tables(cur)
+        from datetime import datetime as _dt3, timedelta as _td3, timezone as _tz3
+        today = _dt3.now(_tz3.utc).strftime("%Y-%m-%d")
+        for x in top:
+            cur.execute("INSERT INTO lb_rank_daily (day,user_id,rank) VALUES (?,?,?) "
+                        "ON CONFLICT(day,user_id) DO UPDATE SET rank=excluded.rank",
+                        (today, int(x["uid"]), int(x["rank"])))
+        for x in top:
+            y = cur.execute("SELECT rank FROM lb_rank_daily WHERE user_id=? AND day<? ORDER BY day DESC LIMIT 1",
+                            (int(x["uid"]), today)).fetchone()
+            x["delta"] = (int(y[0]) - int(x["rank"])) if y else None
+    except Exception:
+        for x in top:
+            x.setdefault("delta", None)
 
 
 def genome_of(uid):

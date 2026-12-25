@@ -501,6 +501,36 @@ body{padding-top:26px}
 #boot-retry{display:none;margin:18px auto 0;background:rgba(255,215,122,.1);color:#f7dd8f;border:1px solid rgba(247,221,143,.35);border-radius:12px;padding:9px 24px;font-family:inherit;font-size:14px;cursor:pointer}
 @keyframes bootspin{to{transform:rotate(360deg)}}
 @media (max-width:360px){ .boot-rings{width:140px;height:140px} .boot-pct{font-size:30px} }
+
+/* ═════════ V237 — سندِ ۱۰۰ پیشنهاد ═════════ */
+#daylight{position:fixed;inset:0;pointer-events:none;z-index:3;transition:background 1.2s;mix-blend-mode:soft-light;opacity:0}
+body.dl-morning #daylight{opacity:.5;background:linear-gradient(180deg,rgba(255,196,110,.55),rgba(255,166,77,.18) 55%,transparent)}
+body.dl-noon #daylight{opacity:.35;background:linear-gradient(180deg,rgba(255,244,214,.5),transparent 60%)}
+body.dl-evening #daylight{opacity:.55;background:linear-gradient(180deg,rgba(255,106,61,.5),rgba(214,80,32,.22) 60%,transparent)}
+body.dl-night #daylight{opacity:.45;background:linear-gradient(180deg,rgba(24,32,70,.6),rgba(8,10,28,.45))}
+.navdot{position:absolute;top:6px;right:calc(50% - 4px);width:9px;height:9px;border-radius:99px;background:#4be08a;box-shadow:0 0 7px #4be08a99;animation:pulse237 1.6s infinite}
+.navdot.amber{background:#ffb14b;box-shadow:0 0 7px #ffb14b99;animation:none}
+@keyframes pulse237{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.7);opacity:.55}}
+.navchip{position:absolute;top:3px;right:calc(50% - 10px);font-size:10px;font-weight:800;background:#e8c15a;color:#1a1408;border-radius:8px;padding:0 4px}
+#toast.ok{border-color:#4be08a}#toast.warn{border-color:#ffb14b}#toast.err{border-color:#ff7a6b}
+#jobbanner{position:fixed;top:0;left:0;right:0;z-index:900;display:none;align-items:center;gap:8px;padding:10px 14px;background:linear-gradient(160deg,#1d4a2e,#2e7a4d);color:#eaffe9;font-weight:700;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.4);cursor:pointer}
+#jobbanner.on{display:flex}
+#priestBar{position:fixed;bottom:64px;left:10px;right:10px;z-index:890;display:none;background:linear-gradient(160deg,rgba(60,40,16,.97),rgba(96,62,20,.97));border:1px solid rgba(255,196,110,.5);border-radius:16px;padding:12px 14px;color:#ffe9c2;font-size:13px;line-height:1.9;text-align:center}
+#priestBar.on{display:block}
+#priestBar button{margin-top:7px;background:#e8c15a;color:#1a1408;font-weight:800;border:0;border-radius:10px;padding:7px 18px;font-family:inherit;cursor:pointer}
+#fab{position:fixed;bottom:70px;left:12px;z-index:880;width:46px;height:46px;border-radius:99px;border:1px solid rgba(255,215,122,.5);background:linear-gradient(160deg,#241a33,#3a2a52);color:#ffd97a;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}
+#fab:active{transform:scale(.94)}
+body.dsaver video.vst,body.dsaver video.hst,body.dsaver video.cart,body.dsaver video.pimg,body.dsaver video.sticker,body.dsaver video.art{display:none!important}
+body.dsaver .particles{display:none!important}
+.gate-search{width:calc(100% - 4px);margin:8px 0 2px;padding:9px 14px;border-radius:13px;border:1px solid rgba(255,215,122,.28);background:rgba(10,8,4,.5);color:#ffe9c2;font-family:inherit;font-size:13.5px;outline:none}
+.gate-search:focus{border-color:rgba(255,215,122,.6)}
+.mapchips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.mapchips button{font-family:inherit;font-size:11.5px;padding:5px 11px;border-radius:99px;border:1px solid rgba(255,215,122,.3);background:rgba(12,9,5,.55);color:#cfc4a4;cursor:pointer}
+.mapchips button.on{background:rgba(232,193,90,.22);color:#ffd97a;border-color:rgba(255,215,122,.7);font-weight:700}
+.delta-up{color:#4be08a;font-size:11px}.delta-dn{color:#ff7a6b;font-size:11px}
+.helix-wrap{overflow-x:auto;padding:4px 0 8px}
+.sim-out{border:1px solid rgba(232,193,90,.35);border-radius:14px;padding:10px;margin-top:8px;background:linear-gradient(160deg,rgba(232,193,90,.08),rgba(255,255,255,.02));font-size:12.5px;line-height:2;color:#e8dcc0}
+.tree-wrap{overflow:auto;border:1px solid rgba(255,215,122,.25);border-radius:14px;background:rgba(8,6,3,.4);max-height:340px}
 </style>
 </head>
 <body>
@@ -1334,6 +1364,15 @@ body{padding-top:26px}
 </div>
 
 <!-- منوی پایین (دنیا-آگاه) -->
+  <!-- ═══ V237 (بخش۲-۱۳): دیوانِ حقوقی — قراردادهایِ بازیکن‌به‌بازیکن ═══ -->
+  <section class="page" id="pg-contracts">
+    <div class="panel">
+      <div class="ct" style="color:var(--gold2);font-weight:800">📜 دیوانِ حقوقی — قراردادهایِ فرعونی</div>
+      <div id="ct-body"><div class="hint">☥ در حالِ خواندنِ لوحِ رسی…</div></div>
+      <button class="bigbtn dark back">🏛 بازگشت به تالار</button>
+    </div>
+  </section>
+
 <nav id="nav"></nav>
 <div id="toast"></div>
 
@@ -1459,20 +1498,30 @@ body{padding-top:26px}
   $('uname').textContent = name; $('uname2').textContent = name;
   $('uav').textContent = (name || 'ف').trim().charAt(0);
 
-  function toast(msg){
-    var t = $('toast'); t.textContent = msg; t.classList.add('on');
+  // V237 (پیشنهاد ۱۰): تاستِ سه‌حالته — ok/سبز ✓ · warn/نارنجی ⚠ · err/قرمز ✖
+  function toast(msg, kind){
+    var t = $('toast'); t.classList.remove('ok','warn','err');
+    var ic = '';
+    if(kind==='ok'){ t.classList.add('ok'); ic='✓ '; }
+    else if(kind==='warn'){ t.classList.add('warn'); ic='⚠ '; }
+    else if(kind==='err'){ t.classList.add('err'); ic='✖ '; }
+    t.innerHTML = ic + esc(msg); t.classList.add('on');
     clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('on'); }, 2600);
   }
+  function toastOK(m){ toast(m,'ok'); } function toastWarn(m){ toast(m,'warn'); } function toastErr(m){ toast(m,'err'); }
   function haptic(kind){
     try{ if(tg&&tg.HapticFeedback) tg.HapticFeedback.impactOccurred(kind||'medium'); }catch(e){}
   }
+  // V237 (پیشنهاد ۱۲): اعدادِ فارسیِ یکدست — همهٔ رندرهایِ عدد از این می‌گذرند
+  window.faNum = function(s){ return String(s).replace(/\d/g, function(d){ return '۰۱۲۳۴۵۶۷۸۹'[+d]; }); };
   function fmt(n){
     if(n===null||n===undefined) return '—';
     n = Number(n)||0; var a=Math.abs(n), s=(a>=1e9?(n/1e9).toFixed(a%1e9?1:0)+'B':a>=1e6?(n/1e6).toFixed(a%1e6?1:0)+'M':a>=1e4?(n/1e3).toFixed(a%1e3?1:0)+'K':String(n));
-    return s;
+    return window.faNum(s.replace('.0B','.B').replace('.0M','.M').replace('.0K','.K'));
   }
   function copyCode(el){
-    var txt = el.textContent; if(txt==='—'||!txt) return;
+    var txt = String(el.textContent||'').replace(/[۰-۹]/g, function(d){ return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); });  // V237: کپی همیشه لاتین
+    if(txt==='—'||!txt) return;
     haptic('light');
     if(navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast('📋 کپی شد: '+txt); },function(){});
     else toast('📋 '+txt);
@@ -1660,6 +1709,219 @@ body{padding-top:26px}
       nav.appendChild(b);
     });
   }
+
+  // ═══════════ V237 — سندِ ۱۰۰ پیشنهاد ═══════════
+  // (۱) حسِ ورودِ روزانه: معبد با زمانِ واقعی می‌چرخد
+  function applyDaylight(){
+    try{
+      var h = new Date().getHours();
+      var k = (h>=6&&h<11)?'dl-morning' : (h>=11&&h<16)?'dl-noon' : (h>=16&&h<20)?'dl-evening' : 'dl-night';
+      var bd = document.body;
+      ['dl-morning','dl-noon','dl-evening','dl-night'].forEach(function(c){ bd.classList.remove(c); });
+      bd.classList.add(k);
+      var ov = document.getElementById('daylight');
+      if(!ov){ ov = document.createElement('div'); ov.id='daylight'; document.body.appendChild(ov); }
+    }catch(e){}
+  }
+  // (۳) نشانگرهایِ نوارِ پایین: جایزهٔ آماده / لشکر در مارس / تخفیفِ فعال
+  var _navBadges = {};
+  function refreshNavDots(){
+    api('/api/nav_badges', function(j){
+      if(!j || !j.ok) return;
+      _navBadges = j;
+      paintNavDots();
+    }, null, function(){});
+  }
+  function paintNavDots(){
+    try{
+      var nav = document.getElementById('nav'); if(!nav) return;
+      nav.querySelectorAll('.navdot,.navchip').forEach(function(x){ x.remove(); });
+      var mark = function(pg, el){ var b = nav.querySelector('button[data-pg="'+pg+'"]'); if(b){ b.style.position='relative'; b.appendChild(el); } };
+      if(_navBadges.gift_ready){ var d=document.createElement('span'); d.className='navdot'; mark('pg-home', d); }
+      if(_navBadges.marching){ var d2=document.createElement('span'); d2.className='navdot amber'; d2.title='لشکر در مارس'; mark('pg-map', d2); }
+      if(_navBadges.discount){ var c=document.createElement('span'); c.className='navchip'; c.textContent='٪'; mark('pg-shop', c); }
+    }catch(e){}
+  }
+  // (۱۱) حلقهٔ «متوجه شدنِ نتیجه»: بنرِ بالایِ صفحه برایِ جاب‌هایِ تمام‌شده
+  var _jobSeen = {};
+  function startJobWatch(){
+    setInterval(function(){
+      if(document.visibilityState !== 'visible') return;
+      api('/api/lab219', function(j){
+        if(!j || !j.ok) return;
+        var jobs = (j.lab && j.lab.jobs) || [];
+        var ready = [];
+        jobs.forEach(function(x){
+          if(x.done && !_jobSeen[x.id]){
+            _jobSeen[x.id] = 1;
+            ready.push(x);
+          }
+        });
+        if(ready.length){
+          var kinds = {ronavisi:'🧬 رونویسی', tarjome:'📜 ترجمه', clone:'🧪 همانندسازی'};
+          var label = ready.map(function(x){ return kinds[x.kind]||'🏺 کار'; }).join(' + ');
+          showJobBanner(label + 'ِ تو تمام شد — آماده است!');
+          haptic('heavy');
+        }
+      }, null, function(){});
+    }, 55000);
+  }
+  function showJobBanner(txt){
+    var old = document.getElementById('jobbanner');
+    if(old) old.remove();
+    var b = document.createElement('div'); b.id = 'jobbanner';
+    b.innerHTML = '<span style="flex:1">' + txt + '</span><b style="color:#ffe08a">برو ببین ←</b>';
+    b.onclick = function(){ b.remove(); go('pg-lab'); window.loadLab && window.loadLab(); };
+    document.body.appendChild(b);
+    setTimeout(function(){ if(b.parentNode) b.remove(); }, 15000);
+  }
+  // (۲۰) دکمهٔ شناورِ پشتیبان + (۹) جستجویِ دروازه‌ها
+  function installV237UI(){
+    try{
+      if(!document.getElementById('fab')){
+        var f = document.createElement('div'); f.id = 'fab'; f.textContent = '🎧';
+        f.onclick = function(){ haptic('light'); openBot(); toast('🎧 پشتیبانی — پیویِ بات باز شد'); };
+        document.body.appendChild(f);
+      }
+      var gt = document.getElementById('gates-title');
+      if(gt && !document.getElementById('gate-search')){
+        var inp = document.createElement('input');
+        inp.id = 'gate-search'; inp.className = 'gate-search';
+        inp.placeholder = '🔍 جستجو در دروازه‌ها… (مثلاً: صرافی، نبرد، ژنتیک)';
+        inp.oninput = function(){
+          var q = inp.value.trim();
+          document.querySelectorAll('#pg-home button[data-act], #pg-home button[data-jump]').forEach(function(b){
+            var hit = !q || (b.textContent||'').indexOf(q) >= 0;
+            b.style.display = hit ? '' : 'none';
+          });
+        };
+        gt.parentNode.insertBefore(inp, gt.nextSibling);
+      }
+      installDataSaver();  // V237 (پیشنهاد ۱۹)
+      installSimBattle();  // V237 (بخش۲-۶)
+      installFamilyTree(); // V237 (بخش۲-۸)
+      if(!document.getElementById('daylight')) applyDaylight();
+    }catch(e){}
+  }
+  // ═══ V237 (پیشنهاد ۱۹): حالتِ ذخیرهٔ داده — ویدیوها و ذرات تا وای‌فای ═══
+  function installDataSaver(){
+    var on = false;
+    try{ on = localStorage.getItem('ph_dsaver')==='1'; }catch(e){}
+    document.body.classList.toggle('dsaver', on);
+    var host = document.querySelector('#pg-settings .panel');
+    if(!host || document.getElementById('ds-row')) return;
+    var d = document.createElement('div');
+    d.id = 'ds-row';
+    d.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid rgba(255,215,122,.22);border-radius:13px;padding:10px 12px;margin:8px 0';
+    d.innerHTML = '<div style="font-size:12.5px;color:#cfc4a4">💾 <b>حالتِ ذخیرهٔ داده</b><br><span style="font-size:11px;color:#8a7d5e">ویدیوها/ذرات خاموش — برایِ اینترنتِ ضعیف</span></div>'
+      + '<button id="ds-btn" style="font-family:inherit;font-weight:800;font-size:12.5px;border-radius:10px;padding:7px 14px;border:1px solid rgba(255,215,122,.4);cursor:pointer;background:'+(on?'#e8c15a;color:#1a1408':'rgba(255,255,255,.07);color:#cfc4a4')+'">'+(on?'روشن':'خاموش')+'</button>';
+    host.appendChild(d);
+    d.querySelector('#ds-btn').onclick = function(){
+      on = !on;
+      try{ localStorage.setItem('ph_dsaver', on?'1':'0'); }catch(e){}
+      document.body.classList.toggle('dsaver', on);
+      var b = d.querySelector('#ds-btn');
+      b.textContent = on?'روشن':'خاموش';
+      b.style.cssText = 'font-family:inherit;font-weight:800;font-size:12.5px;border-radius:10px;padding:7px 14px;border:1px solid rgba(255,215,122,.4);cursor:pointer;background:'+(on?'#e8c15a;color:#1a1408':'rgba(255,255,255,.07);color:#cfc4a4');
+      haptic('light');
+      toast(on ? '💾 ذخیرهٔ داده روشن شد — ویدیوها تا وای‌فای' : '📺 ذخیرهٔ داده خاموش شد', 'ok');
+      api('/api/settings_set', function(){}, {key:'data_saver', value: on?'on':'off'}, function(){});
+    };
+  }
+  // ═══ V237 (بخش۲-۶): تمرین‌گاهِ نظامی — مومیاییِ تمرینی، صفر ریسک ═══
+  function installSimBattle(){
+    var host = document.querySelector('#pg-battle .panel');
+    if(!host || document.getElementById('sim-btn')) return;
+    var d = document.createElement('div');
+    d.innerHTML = '<button class="bigbtn dark" id="sim-btn" style="margin-top:8px">🏛 تمرین‌گاه — حمله به مومیاییِ تمرینی (بدونِ ریسک)</button><div class="sim-out" id="sim-out" style="display:none"></div>';
+    host.appendChild(d);
+    d.querySelector('#sim-btn').onclick = function(){
+      haptic('heavy');
+      var o = document.getElementById('sim-out');
+      o.style.display = 'block'; o.innerHTML = '⏳ مومیایی در حالِ به‌پاخاستن…';
+      api('/api/sim_battle', function(j){
+        if(!j || !j.ok){ o.innerHTML = '❌ تمرین‌گاه باز نشد'; return; }
+        o.innerHTML = '<div style="text-align:center;font-size:22px">'+(j.won?'🪲💥':'🪲🛡')+'</div>'
+          + '<div>' + (j.story||'') + '</div>'
+          + '<div style="margin-top:4px;font-size:11.5px;color:#8a7d5e">قدرتِ تو: '+fmt((j.me||{}).power||0)+' · مومیایی: '+fmt((j.mummy||{}).power||0)+' · شانسِ واقعیِ همین ترکیب: <b>'+(Math.round((j.chance||0)*100))+'٪</b> — در تمرین هیچ چیزی از دست نمی‌رود 🌿</div>';
+      }, null, function(){ o.innerHTML = '📡 کاهنِ تمرین‌گاه پاسخ نداد'; });
+    };
+  }
+  // ═══ V237 (بخش۲-۸): درختِ خانوادگیِ بصری — قابلِ زوم ═══
+  var _treeZoom = 1;
+  function installFamilyTree(){
+    var host = document.getElementById('pg-children');
+    if(!host || document.getElementById('ft-btn')) return;
+    var d = document.createElement('div');
+    d.innerHTML = '<button class="bigbtn dark" id="ft-btn" style="margin-top:8px">🌳 درختِ خانوادگیِ فرعونی</button>'
+      + '<div id="ft-box" style="display:none"><div class="mapchips"><button id="ft-zin">➕ بزرگ‌نمایی</button><button id="ft-zout">➖ کوچک‌نمایی</button></div><div class="tree-wrap" id="ft-tree"><div class="hint">☥ …</div></div></div>';
+    var _chb = document.getElementById('ch-body');
+    if(_chb && _chb.parentNode === host) host.insertBefore(d, _chb); else host.appendChild(d);
+    d.querySelector('#ft-btn').onclick = function(){
+      var box = document.getElementById('ft-box');
+      var show = box.style.display === 'none';
+      box.style.display = show ? 'block' : 'none';
+      if(show) renderFamilyTree();
+    };
+    d.querySelector('#ft-zin').onclick = function(){ _treeZoom = Math.min(2.2, _treeZoom+0.2); applyTreeZoom(); };
+    d.querySelector('#ft-zout').onclick = function(){ _treeZoom = Math.max(0.6, _treeZoom-0.2); applyTreeZoom(); };
+  }
+  function applyTreeZoom(){ var t = document.getElementById('ft-tree-svg'); if(t) t.style.transform = 'scale('+_treeZoom+')'; }
+  function renderFamilyTree(){
+    var box = document.getElementById('ft-tree'); if(!box) return;
+    api('/api/family_tree', function(j){
+      if(!j || !j.ok){ box.innerHTML = '<div class="hint">📡 نسل‌ها خوانده نشد</div>'; return; }
+      var me = j.me || {}, sp = j.spouse || null, kids = j.children || [];
+      var node = function(u, big, col){
+        if(!u) return '';
+        var av = esc((u.name||'ف').trim().charAt(0)||'ف');
+        return '<div style="text-align:center;min-width:86px"><div style="width:'+(big?56:44)+'px;height:'+(big?56:44)+'px;border-radius:99px;margin:0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:'+(big?22:18)+'px;'+col+'">'+av+'</div><div style="font-size:11px;color:#d9c2a0;margin-top:3px">'+esc(u.name||'')+'</div><div style="font-size:10px;color:#8a7d5e">'+esc(u.genes_fa||'')+'</div></div>';
+      };
+      var meCol = 'background:linear-gradient(160deg,#ffd97a66,#b8860b33);border:2px solid #e8c15a;color:#ffd97a';
+      var spCol = 'background:rgba(155,92,255,.18);border:2px solid rgba(155,92,255,.6);color:#d9c2ff';
+      var kidCol = 'background:rgba(75,224,138,.14);border:1.5px solid rgba(75,224,138,.5);color:#bdf3d2';
+      var svgh = '<div style="text-align:center;padding:14px"><div id="ft-tree-svg" style="display:inline-block;transform-origin:top center;transition:transform .25s">';
+      svgh += '<div style="display:flex;gap:18px;justify-content:center;align-items:flex-start">'
+        + node(me, true, meCol)
+        + (sp ? '<div style="align-self:center;color:#8a7d5e;font-size:20px;margin-top:26px">💍</div>' + node(sp, true, spCol) : '<div style="align-self:center;color:#8a7d5e;font-size:11px;margin-top:30px">بدونِ همسر — از «ازدواج» در بات</div>')
+        + '</div>';
+      if(kids.length){
+        svgh += '<div style="border-top:2px dashed rgba(255,215,122,.35);width:70%;margin:10px auto"></div>';
+        svgh += '<div style="font-size:11px;color:#8a7d5e;margin-bottom:6px">🌿 نسلِ بعد — '+fmt(kids.length)+' فرزند</div>';
+        svgh += '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">' + kids.map(function(k){ return node(k, false, kidCol); }).join('') + '</div>';
+      }
+      svgh += '</div></div>';
+      box.innerHTML = svgh;
+      applyTreeZoom();
+    }, null, function(){ box.innerHTML = '<div class="hint">📡 درخت خوانده نشد</div>'; });
+  }
+  // ═══ V237 (پیشنهاد ۱۸): فیلترهایِ نقشه — کم‌کردنِ درگیریِ بصری ═══
+  var _mapFilt = 'all';
+  function installMapChips(){
+    var mi = document.getElementById('mapInfo');
+    if(!mi || document.getElementById('mapchips')) return;
+    var d = document.createElement('div');
+    d.id = 'mapchips'; d.className = 'mapchips';
+    var CH = [['all','🏛 همه'], ['mine','⚔️ حمله‌هایِ من'], ['inc','🛡 حمله‌هایِ ورودی'], ['none','🧘 بی‌فلش']];
+    d.innerHTML = CH.map(function(c){ return '<button data-mf="'+c[0]+'" class="'+(_mapFilt===c[0]?'on':'')+'">'+c[1]+'</button>'; }).join('');
+    mi.parentNode.insertBefore(d, mi);
+    d.querySelectorAll('button').forEach(function(b){
+      b.onclick = function(){
+        haptic('light');
+        _mapFilt = b.getAttribute('data-mf');
+        d.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===b); });
+        applyMapFilter();
+      };
+    });
+  }
+  function applyMapFilter(){
+    try{
+      MAP3.att = (_mapFilt==='all' || _mapFilt==='mine') ? (MAPD.attacks||[]) : [];
+      MAP3.inc = (_mapFilt==='all' || _mapFilt==='inc') ? (MAPD.incoming||[]) : [];
+      if(typeof drawMap === 'function') drawMap();
+    }catch(e){}
+  }
+
   function go(id){
     document.querySelectorAll('.page').forEach(function(p){ p.classList.toggle('on', p.id===id); });
     document.querySelectorAll('nav button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-pg')===id); });
@@ -1703,6 +1965,7 @@ body{padding-top:26px}
       return;
     }
     api._r = 0;
+    _priestLast = {p: path, c: cb, e: extra, ec: errcb};  // V237: برایِ «بیدارش کن»
     var body = {initData: _id};
     if(extra){ for(var k in extra){ body[k]=extra[k]; } }
     fetch(API_BASE+path, {method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},
@@ -1711,6 +1974,7 @@ body{padding-top:26px}
       .then(function(res){
         if(res.ok && res.j && res.j.ok){
           api._nr = 0;  // V214: تلاشِ مجدد موفق شد — شمارنده صفر
+          priestHide();  // V237: کاهن بیدار شد
           // هر موفقیت = اتصال سالم است (رفع باگ «وصل نیستی»)
           if(!$('conn').classList.contains('ok')) setConn(true,'اتصال امن تأیید شد ✅');
           cb(res.j);
@@ -1735,10 +1999,24 @@ body{padding-top:26px}
           api._nr = 0;
           setConn(false,'اتصال برقرار نشد — سلامت را می‌سنجیم…');
           scheduleHealth();
+          priestShow();  // V237 (پیشنهاد ۲۴): خطا هم جزوِ داستان — کاهنِ خوابیده
           if(errcb) errcb({});
         }
       });
   }
+  // V237: صحنهٔ «کاهنِ اعظم خواب است» — با دکمهٔ بیدارکن (retry) و خوابِ خودکار
+  var _priestLast = null;
+  function priestShow(retry){
+    var pb = $('priestBar'); if(!pb) return;
+    if(retry) _priestLast = retry;
+    pb.innerHTML = '<div>😴 <b>کاهنِ اعظم خواب است…</b><br><span style="font-size:12px;color:#d9c2a0">کتیبه‌ها را از خواب بیدار کن — معبد هنوز پابرجاست!</span></div>'
+      + '<button id="priestWake">🌅 بیدارش کن</button>';
+    pb.classList.add('on');
+    var w = $('priestWake');
+    if(w) w.onclick = function(){ haptic('medium'); pb.classList.remove('on'); var f=_priestLast; if(f) setTimeout(function(){ api(f.p, f.c, f.e, f.ec); }, 150); };
+    clearTimeout(pb._h); pb._h = setTimeout(function(){ pb.classList.remove('on'); }, 9000);
+  }
+  function priestHide(){ var pb=$('priestBar'); if(pb) pb.classList.remove('on'); }
   var _healthTimer = null; var _healthTry = 0;
   // ═══ V225: ضدِ شبح — فقط سروری که /api/healthِ آن run_id دارد قبول است ═══
   function _probe(u){
@@ -1884,6 +2162,7 @@ body{padding-top:26px}
   }
   function renderWalletPage(){
     var wb=$('wallet-body'); var html='<div class="wt"><span>🏺 امپراتوری فراعنه</span><span class="fl"></span></div>';
+    setTimeout(paintWalletDeltas, 380);  // V237 (پیشنهاد ۲۲): مقایسه با دیروز
     if(true){
       var rows=[['i-gold','طلا','m-gold'],['i-wheat','گندم','m-wheat'],['i-stone','سنگ','m-stone'],
                 ['i-wood','چوب','m-wood'],['i-credit','اعتبار','m-credit'],['i-sword','شمشیر','m-sword']];
@@ -3111,7 +3390,7 @@ function aiRegen() {
       if(act==='garden'){ go('pg-garden'); loadEstate(false); return; }
       if(act==='battle'){ go('pg-battle'); renderBattleTop(); refreshInsurance(); return; }
       if(act==='entity'){ go('pg-entity'); window.loadEntity(); return; }
-      if(act==='lab'){ go('pg-lab'); window.loadLab(); return; }
+      if(act==='lab'){ go('pg-lab'); window.loadLab(); if(window.renderDNAHelix) window.renderDNAHelix(); return; }
       if(act==='lawyer'){ go('pg-lawyer'); window.loadLawyer(); return; }
       if(act==='pyr'){ go('pg-pyr'); window.loadPyr(); return; }
       if(act==='prod'){ go('pg-prod'); window.loadProd(); return; }
@@ -3146,7 +3425,9 @@ function aiRegen() {
         'pg-children': function(){ window.loadChildren(); },
         'pg-settings': function(){ renderSettings(); },
         'pg-map':      function(){ loadMap(); },
-        'pg-event':    function(){ loadEvent(); }
+        'pg-event':    function(){ loadEvent(); },
+        'pg-lab':      function(){ if(window.loadLab) window.loadLab(); if(window.renderDNAHelix) window.renderDNAHelix(); },
+        'pg-contracts':function(){ if(window.loadContracts) window.loadContracts(); }
       };
       if(_jl[pg]) { try { _jl[pg](); } catch(e) {} }
       return;
@@ -3463,33 +3744,179 @@ function aiRegen() {
   }
 
   // ═════════ V219: آزمایشگاهِ ژنتیک + وکیل + هرم + تولیدات + جنگی + درخت + گردشگری ═════════
+  // ═══ V237 (پیشنهاد ۵): حلقهٔ پیشرفتِ دایره‌ایِ تایمرها ═══
+  function ringSVG(pct, size, label){
+    pct = Math.max(0, Math.min(100, pct||0));
+    size = size||40;
+    var r = size/2 - 4, c = 2*Math.PI*r;
+    return '<svg width="'+size+'" height="'+size+'" style="transform:rotate(-90deg)">'
+      + '<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="rgba(255,215,122,.16)" stroke-width="4"/>'
+      + '<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="#e8c15a" stroke-width="4" stroke-linecap="round" '
+      + 'stroke-dasharray="'+(c*pct/100).toFixed(1)+' '+c.toFixed(1)+'"/>'
+      + '</svg><span style="font-size:10px;color:#cfc4a4">'+(label||'')+'</span>';
+  }
+  // ═══ V237 (پیشنهاد ۲۲): فلشِ رشدِ ۲۴ ساعتِ کنارِ هر منبع ═══
+  function paintWalletDeltas(){
+    api('/api/stats', function(j){
+      if(!j || !j.ok) return;
+      var wb = document.getElementById('wallet-body'); if(!wb) return;
+      var y = j.yday || {}; if(!y.has) return;
+      var cur = j.balances || {};
+      var FMT = {gold:'💰',wheat:'🌾',stone:'🪨',wood:'🪵',credit:'💠'};
+      var h = '<div id="wdelta" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">';
+      Object.keys(FMT).forEach(function(k){
+        var yv = Number(y[k]||0), cv = Number(cur[k]||0);
+        if(!yv && !cv) return;
+        var d = cv - yv, pc = yv > 0 ? Math.round(100*d/yv) : (d>0?100:0);
+        h += '<span style="font-size:11.5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,215,122,.15);border-radius:9px;padding:3px 8px">'
+          + FMT[k]+' '+fmt(cv)+' '+(d>=0 ? '<b class="delta-up">▲ '+fmt(d)+' ('+fmt(Math.abs(pc))+'٪)</b>' : '<b class="delta-dn">▼ '+fmt(-d)+' ('+fmt(Math.abs(pc))+'٪)</b>')+'</span>';
+      });
+      h += '</div>';
+      var old = document.getElementById('wdelta'); if(old) old.remove();
+      wb.insertAdjacentHTML('afterbegin', h);
+    }, null, function(){});
+  }
+
+  // ═══ V237 (بخش۲-۱۳): دیوانِ حقوقی — قراردادِ وام/شراکت ═══
+  window.loadContracts = function(){
+    var b = document.getElementById('ct-body'); if(!b) return;
+    api('/api/contracts', function(j){
+      if(!j || !j.ok){ b.innerHTML = '<div class="hint">📡 لوحِ رسی خوانده نشد</div>'; return; }
+      var h = '';
+      var row = function(c, role){
+        var stFa = {pending:'⏳ در انتظارِ پاسخ', active:'🔥 فعال', settled:'✅ تسویه‌شده', declined:'🚫 رد شد', cancelled:'🗑 لغو شد', defaulted:'💀 نکول — جریمه شد'};
+        var myRole = (c.role === 'creditor') ? 'طلا بدهی 🟢' : 'بدهکارِ تو 🔴';
+        if(role === 'debtor') myRole = (c.role === 'debtor') ? 'طلا قرضِ تو 🔴' : 'طلب از تو 🟢';
+        var acts = '';
+        if(c.status === 'pending' && c.role === 'debtor'){
+          acts = '<button class="buy" data-ca="'+c.id+':accept">قبول</button> <button class="buy" data-ca="'+c.id+':decline" style="background:#6b2a2a">رد</button>';
+        } else if(c.status === 'active'){
+          acts = '<button class="buy" data-ca="'+c.id+':settle">تسویه — '+fmt(c.total)+'</button>';
+        } else if(c.status === 'pending' && c.role === 'creditor'){
+          acts = '<button class="buy" data-ca="'+c.id+':cancel" style="background:#6b2a2a">لغو</button>';
+        }
+        return '<div class="bitem"><div class="bn"><b>#'+fmt(c.id)+' · '+esc(c.peer_name||'فرعون')+'</b><small>'
+          + myRole+' · اصل: '+fmt(c.amount)+' · سود: '+fmt(c.interest_pct)+'٪ · مهلت: '+fmt(c.due_hours)+'ساعت · '+stFa[c.status||'pending']
+          + (c.due_left!==null && c.status==='active' ? ' · ⏳ '+fmt(Math.max(0,c.due_left))+'ساعت مانده' : '')+'</small>'
+          + (acts ? '<div style="margin-top:6px">'+acts+'</div>' : '')+'</div>';
+      };
+      h += '<div class="hint">📜 قرارداد را امضا کن؛ طرف مقابل در دیوانِ خودش «قبول» می‌زند — نکول = جریمهٔ خودکار ۱۰٪ + پرونده در دیوانِ وکلا ⚖️</div>';
+      h += '<div class="wt"><span>🤝 قراردادهایِ من</span><span class="fl"></span></div>';
+      if((j.mine||[]).length){ j.mine.forEach(function(c){ h += row(c); }); }
+      else h += '<div class="hint">هنوز قراردادی نداری — اولین قراردادِ امپراتوری را تو ببند!</div>';
+      h += '<div class="wt" style="margin-top:10px"><span>📥 پیشنهادهایِ رسیده</span><span class="fl"></span></div>';
+      if((j.incoming||[]).length){ j.incoming.forEach(function(c){ h += row(c); }); }
+      else h += '<div class="hint">پیشنهادی روی میزت نیست 😌</div>';
+      h += '<div class="wt" style="margin-top:10px"><span>✍️ قراردادِ تازه</span><span class="fl"></span></div>';
+      h += '<div style="display:flex;gap:5px;margin:6px 0"><input id="ct-tgt" inputmode="numeric" placeholder="آیدیِ عددیِ طرف" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px">'
+        + '<input id="ct-amt" inputmode="numeric" placeholder="اصل (K)" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px"></div>'
+        + '<div style="display:flex;gap:5px"><select id="ct-int" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px;font-family:inherit"><option value="0">سودِ ۰٪ (شراکت)</option><option value="5">سودِ ۵٪</option><option value="10" selected>سودِ ۱۰٪</option><option value="20">سودِ ۲۰٪</option><option value="35">سودِ ۳۵٪ (ربایانه!)</option></select>'
+        + '<select id="ct-due" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,215,122,.3);color:#ffe9a8;border-radius:10px;padding:8px;font-family:inherit"><option value="6">مهلتِ ۶ ساعت</option><option value="24" selected>مهلتِ ۱ روز</option><option value="72">مهلتِ ۳ روز</option><option value="168">مهلتِ ۱ هفته</option></select></div>'
+        + '<button class="bigbtn" id="ct-new" style="margin-top:8px">📜 امضایِ قرارداد</button>';
+      b.innerHTML = h;
+      var nb = b.querySelector('#ct-new');
+      if(nb) nb.onclick = function(){
+        var tgt = String(b.querySelector('#ct-tgt').value||'').trim();
+        var amt = Math.round(Number(b.querySelector('#ct-amt').value||0) * 1000);
+        var it = +b.querySelector('#ct-int').value, du = +b.querySelector('#ct-due').value;
+        if(!/\d{4,}/.test(tgt) || amt < 1000){ toast('آیدیِ معتبر و اصلِ حداقلِ ۱K لازم است', 'warn'); return; }
+        haptic('medium');
+        api('/api/contract_create', function(r){
+          toast(r.ok ? (r.msg||'📜 قرارداد ثبت شد') : '❌ ' + (r.msg||'ثبت نشد'), r.ok ? 'ok' : 'err');
+          window.loadContracts();
+        }, {target: +tgt, amount: amt, interest_pct: it, due_hours: du});
+      };
+      b.querySelectorAll('[data-ca]').forEach(function(bt){
+        bt.onclick = function(){
+          var pr = bt.getAttribute('data-ca').split(':');
+          haptic('medium');
+          api('/api/contract_do', function(r){
+            toast(r.ok ? (r.msg||'✅ شد') : '❌ ' + (r.msg||'نشده'), r.ok ? 'ok' : 'err');
+            window.loadContracts();
+          }, {id: +pr[0], action: pr[1]});
+        };
+      });
+    });
+  };
+
+  // ═══ V237 (بخش۲-۱۱): مارپیچِ DNAِ دو-رنگِ ژن‌ها — کلیک روی هر ژن = پاپِ کامل ═══
+  var DNA_FA = {str:'💪 قدرت',imm:'🛡 ایمنی',met:'🔥 تولید',hun:'🍖 اشتها',luc:'🍀 شانس',reg:'❤️ درمان',mut:'🧬 جهش',psy:'🧠 روح'};
+  window.renderDNAHelix = function(){
+    var box = document.getElementById('dna-viz'); if(!box) return;
+    api('/api/genome', function(j){
+      if(!j || !j.ok){ box.innerHTML=''; return; }
+      var G = j.genes || {};
+      var keys = Object.keys(G);
+      if(!keys.length){ box.innerHTML=''; return; }
+      var W = 340, H = 210, mid = H/2, amp = 62, step = (W-50)/keys.length;
+      var svg = '<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="max-width:420px">';
+      var p1 = '', p2 = '';
+      for(var x=14; x<=W-14; x+=4){
+        var t = (x/W)*Math.PI*4;
+        p1 += (p1?' L':'M') + x + ' ' + (mid + amp*Math.sin(t)).toFixed(1);
+        p2 += (p2?' L':'M') + x + ' ' + (mid - amp*Math.sin(t)).toFixed(1);
+      }
+      svg += '<path d="'+p1+'" fill="none" stroke="rgba(232,193,90,.75)" stroke-width="2.5"/>'
+           + '<path d="'+p2+'" fill="none" stroke="rgba(155,92,255,.75)" stroke-width="2.5"/>';
+      keys.forEach(function(k, i){
+        var g = G[k] || {}, v = Math.max(5, Math.min(100, g.v||50));
+        var cx = 14 + step*(i+0.5);
+        var y1 = mid + amp*Math.sin((cx/W)*Math.PI*4), y2 = mid - amp*Math.sin((cx/W)*Math.PI*4);
+        var col = v>=90?'#ffd97a' : v>=75?'#ffb14b' : v>=55?'#e8c15a' : v>=35?'#9b8a5c' : '#7a6a4a';
+        svg += '<line x1="'+cx+'" y1="'+y1.toFixed(1)+'" x2="'+cx+'" y2="'+y2.toFixed(1)+'" stroke="'+col+'" stroke-width="'+(1.5+v/38).toFixed(1)+'" opacity="'+(0.4+v/160).toFixed(2)+'" style="cursor:pointer" data-dg="'+k+'"/>'
+             + '<circle cx="'+cx+'" cy="'+mid+'" r="'+(4+v/22).toFixed(1)+'" fill="'+col+'" style="cursor:pointer" data-dg="'+k+'"><title>'+(DNA_FA[k]||k)+'</title></circle>';
+      });
+      svg += '</svg>';
+      box.innerHTML = '<div class="hint" style="margin-bottom:2px">🧬 <b>مارپیچِ DNAِ تو</b> — روی هر ژن بزن: <span style="font-size:11px">(درخشندگی = قدرتِ ژن)</span></div>'
+        + '<div class="helix-wrap" style="text-align:center">'+svg+'</div>';
+      box.querySelectorAll('[data-dg]').forEach(function(el){
+        el.addEventListener('click', function(){
+          var g = G[el.getAttribute('data-dg')] || {};
+          haptic('light');
+          toast((DNA_FA[el.getAttribute('data-dg')]||'') + ': ' + fmt(g.v||0) + '/۱۰۰ · ' + (g.grade||'') + ' · ' + (g.state||'') + ' — ' + (g.effect||''), g.state && String(g.state).indexOf('سالم')>=0 ? 'ok' : 'warn');
+        });
+      });
+    });
+  };
+
   window.loadLab = function(){
     var b = document.getElementById('lab-body'); if(!b) return;
     api('/api/lab219', function(j){
       if(!j || !j.ok){ b.innerHTML='<div class="hint">📡</div>'; return; }
       var L = j.lab || {};
       (j.msgs || []).forEach(function(m){ toast(m.slice(0, 90)); });
-      var h = '<div style="text-align:center;font-size:13px;color:#cfc4a4;margin:2px 0 8px">🧬 لولِ تو: ' + fmt(L.level||1) + ' · 💰 ' + fmt(L.gold||0) + (L.cd_left_h > 0 ? ' · ⏳ کول‌داون: ' + fmt(L.cd_left_h) + 'س' : '') + '</div>';
+      var h = '<div id="dna-viz" style="margin:2px 0 6px"></div><div style="text-align:center;font-size:13px;color:#cfc4a4;margin:2px 0 8px">🧬 لولِ تو: ' + fmt(L.level||1) + ' · 💰 ' + fmt(L.gold||0) + (L.cd_left_h > 0 ? ' · ⏳ کول‌داون: ' + fmt(L.cd_left_h) + 'س' : '') + '</div>';
       (j.picks || []).forEach(function(p){
         h += '<div class="bitem"><div class="bn"><b>' + esc(p.label) + '</b></div><button class="buy" data-t="' + p.id + '">📜 ترجمه</button></div>';
       });
       h += '<div class="hint">🧬 <b>رونویسی</b> (لولِ ۲۱+، ۷۰-۱۴۰ دقیقه، کول‌داونِ ۲۹ ساعت) — کپیِ کلِ طلا: ۵۰٪ حذف، ۲۵٪ خطا، ۱۰٪ بیت‌المال، ۵٪ مالیات، ۱۰٪ قفل با کدِ ۲۰ حرفی</div>';
-      h += '<div class="hint">📜 <b>ترجمه</b> (لولِ ۲۲+، ۲۵-۶۰ دقیقه) — سطحِ ۱: ۱٪/۵۰٪ · ۲: ۲٪/۴۱٪ · ۳: ۴٪/۲۹٪ · ۴: ۵٪/۱۳٪ · ۵: خرابیِ کل/۲٪</div>';
-      h += '<div class="hint">🧪 <b>همانندسازی</b> (لولِ ۲۵+، ۱۳۵-۲۴۴ دقیقه + ۴۰ دقیقه بررسیِ یاخته‌ها) — ۵۰٪ هدر، ۳۰٪ بیت‌المال، ۲۰٪ تو</div>';
-      (L.jobs || []).forEach(function(jb){ h += '<div class="hint">🧾 ' + esc(jb.note || jb.kind) + '</div>'; });
+      h += '<div class="hint">📜 <b>ترجمه</b> (لولِ ۲۲+) — سطحِ دقتِ هر رنا هنگامِ ساختِ خودش «خودکار» قلم می‌خورد: ۱: ۱٪ خطا (۵۰٪) · ۲: ۲٪ (۴۱٪) · ۳: ۴٪ (۲۹٪) · ۴: ۵٪ (۱۳٪) · ۵: خرابیِ کل! (۲٪)</div>';
+      h += '<div class="hint">🧪 <b>همانندسازی</b> (لولِ ۲۵+، ۱۳۵-۲۴۴ دقیقه + 🔬 ۴۰ دقیقه) — ۵۰٪ هدر، ۳۰٪ بیت‌المال، ۲۰٪ تو · سطحِ خطایِ یاخته‌ها لحظهٔ ساختِ دنا «خودکار»: ۱ (۵۵٪) · ۲: ۳٪ (۴۶٪) · ۳: ۶٪ (۳۹٪) · ۴: ۱۱٪ (۲۷٪) · ۵: ۱۵٪ (۱۲٪) · ۶: سوختنِ دنا! (۴٪)</div>';
+      (L.jobs || []).forEach(function(jb){
+        var pc = 100, rb = '';
+        try{
+          var c = new Date(jb.created).getTime(), r = new Date(jb.ready_at).getTime();
+          if(r > c) pc = Math.min(100, Math.max(0, Math.round(100 * (Date.now() - c) / (r - c))));
+          rb = '<span style="display:inline-block;vertical-align:middle;margin-inline-start:6px">' + ringSVG(pc, 34, '') + '</span>';
+        }catch(e){}
+        h += '<div class="hint">🧾 ' + esc(jb.note || jb.kind) + rb + '</div>';
+      });
       h += '<button class="bigbtn" id="lab-ron">🧬 رونویسیِ کلِ طلا</button>';
-      h += '<div style="display:flex;gap:6px;margin-top:8px"><button class="bigbtn" style="flex:1" data-cl="1">🧪 همانندسازی سطحِ ۱</button><button class="bigbtn dark" style="flex:1" data-cl="3">سطحِ ۳</button><button class="bigbtn dark" style="flex:1" data-cl="6">سطحِ ۶⚠️</button></div>';
+      h += '<button class="bigbtn" id="lab-clone" style="margin-top:8px">🧪 همانندسازی — سطحِ یاخته‌ها خودکارِ قلم می‌خورد 🎲</button>';
       b.innerHTML = h;
-      b.querySelector('#lab-ron').onclick = function(){ api('/api/lab_ronavisi', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }); };
+      b.querySelector('#lab-ron').onclick = function(){ haptic('medium'); api('/api/lab_ronavisi', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||''), r.ok ? 'ok' : 'err'); window.loadLab(); }); };
       b.querySelectorAll('[data-t]').forEach(function(bt){
         bt.onclick = function(){
-          var lvl = prompt('سطحِ ترجمه (۱-۵):', '1') || '1';
-          api('/api/lab_tarjome', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }, {id: +bt.getAttribute('data-t'), level: +lvl});
+          haptic('medium');
+          // V237: سطحِ ترجمه از خودِ رنا می‌آید (خودکارِ لحظهٔ ساخت) — بدونِ هیچ prompt
+          api('/api/lab_tarjome', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||''), r.ok ? 'ok' : 'err'); window.loadLab(); }, {id: +bt.getAttribute('data-t')});
         };
       });
-      b.querySelectorAll('[data-cl]').forEach(function(bt){
-        bt.onclick = function(){ api('/api/lab_clone', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||'')); window.loadLab(); }, {level: +bt.getAttribute('data-cl')}); };
-      });
+      var _clb = b.querySelector('#lab-clone');
+      if(_clb) _clb.onclick = function(){
+        haptic('heavy');
+        api('/api/lab_clone', function(r){ toast(r.ok ? r.msg : '❌ ' + (r.msg||''), r.ok ? 'ok' : 'err'); window.loadLab(); });
+      };
     });
   };
   window.loadLawyer = function(){
@@ -3893,7 +4320,7 @@ window.__gmClose = function() {
       // چارت شاخص ارزش طلا = 100/(1+infl/100)
       var cv=$('fx-chart'); var ctx=cv.getContext('2d');
       var vals=days.map(function(d){ return 100/(1+((d.avg_inflation||0)/100)); });
-      drawSpark2(cv, vals);
+      drawSpark2(cv, vals, days);  // V237: روزها هم می‌رود — RTL + تورم + لمس
       // معاملات
       var tr=$('fx-trades');
       if((c.trades||[]).length){
@@ -3908,29 +4335,82 @@ window.__gmClose = function() {
       } else tr.innerHTML='<div class="hint">هنوز معامله‌ای نکردی — اولین صرافی تو همین‌جاست!</div>';
     });
   }
-  function drawSpark2(cv, vals){
+  // V237 (پیشنهاد ۷+۲۵): نمودارِ RTLِ تعاملی — لمس/کشیدن = قیمتِ روز + مقایسه + خطِ تورم
+  function drawSpark2(cv, vals, days){
     var ctx=cv.getContext('2d'); var w=cv.width, h=cv.height;
-    ctx.clearRect(0,0,w,h);
-    ctx.fillStyle='rgba(232,193,90,.08)'; ctx.fillRect(0,0,w,h);
-    if(!vals || vals.length<2){
-      ctx.fillStyle='rgba(179,164,134,.8)'; ctx.font='15px Vazirmatn,Tahoma'; ctx.textAlign='center';
-      ctx.fillText('📈 شاخص ارزش طلا — از امروز ثبت می‌شود', w/2, h/2);
-      return;
+    var wrap = cv.parentNode;
+    try{ if(wrap && wrap.style.position!=='relative'){ wrap.style.position='relative'; } }catch(e){}
+    var tip = document.getElementById('fx-tip');
+    if(wrap && !tip){
+      tip = document.createElement('div'); tip.id='fx-tip';
+      tip.style.cssText='position:absolute;display:none;pointer-events:none;background:rgba(20,14,6,.95);border:1px solid rgba(255,215,122,.5);border-radius:10px;padding:6px 9px;font-size:11px;color:#ffe9c2;line-height:1.8;white-space:nowrap;z-index:5';
+      wrap.appendChild(tip);
     }
-    var mx=Math.max.apply(null,vals), mn=Math.min.apply(null,vals);
-    if(mx===mn){ mn*=0.98; mx*=1.02; }
-    ctx.beginPath();
-    vals.forEach(function(v,i){
-      var x=(i/(vals.length-1))*(w-24)+12;
-      var y=h-20-((v-mn)/(mx-mn))*(h-40);
-      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.strokeStyle='#e8c15a'; ctx.lineWidth=3; ctx.stroke();
-    ctx.font='12px Vazirmatn,Tahoma'; ctx.fillStyle='#b3a486';
-    ctx.textAlign='left'; ctx.fillText('ارزش طلا', 12, 16);
-    var last=vals[vals.length-1];
-    ctx.fillStyle='#f7dd8f'; ctx.font='13px Vazirmatn,Tahoma'; ctx.textAlign='right';
-    ctx.fillText(fmt(Math.round(last*10)/10), w-12, 16);
+    var pts = [];
+    function drawBase(hoverI){
+      ctx.clearRect(0,0,w,h);
+      ctx.fillStyle='rgba(232,193,90,.08)'; ctx.fillRect(0,0,w,h);
+      if(!vals || vals.length<2){
+        ctx.fillStyle='rgba(179,164,134,.8)'; ctx.font='15px Vazirmatn,Tahoma'; ctx.textAlign='center';
+        ctx.fillText('📈 شاخص ارزش طلا — از امروز ثبت می‌شود', w/2, h/2);
+        return;
+      }
+      var mx=Math.max.apply(null,vals), mn=Math.min.apply(null,vals);
+      if(mx===mn){ mn*=0.98; mx*=1.02; }
+      // RTL: قدیمی‌ترین روز «راست»، تازه‌ترین «چپ» — حسِ طبیعیِ فارسی
+      pts = vals.map(function(v,i){
+        return { x: w-12-(i/(vals.length-1))*(w-24), y: h-20-((v-mn)/(mx-mn))*(h-40), v:v, d:(days&&days[i])||null };
+      });
+      // خطِ تورم (کم‌رنگ)
+      if(days && days.length===vals.length){
+        var infl = days.map(function(d){ return (d&&d.avg_inflation)||0; });
+        var imx=Math.max.apply(null,infl), imn=Math.min.apply(null,infl);
+        if(imx>imn){
+          ctx.beginPath();
+          infl.forEach(function(v2,i2){
+            var x2=w-12-(i2/(infl.length-1))*(w-24), y2=h-20-((v2-imn)/(imx-imn))*(h-40);
+            if(i2===0) ctx.moveTo(x2,y2); else ctx.lineTo(x2,y2);
+          });
+          ctx.strokeStyle='rgba(155,92,255,.4)'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+      ctx.beginPath();
+      pts.forEach(function(p,i2){ if(i2===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+      ctx.strokeStyle='#e8c15a'; ctx.lineWidth=3; ctx.stroke();
+      // نقطهٔ امروز (چپ‌ترین)
+      var last = pts[pts.length-1];
+      ctx.beginPath(); ctx.arc(last.x,last.y,5,0,7); ctx.fillStyle='#ffd97a'; ctx.fill();
+      if(hoverI!==null && hoverI!==undefined && pts[hoverI]){
+        var p = pts[hoverI];
+        ctx.strokeStyle='rgba(255,215,122,.55)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.moveTo(p.x,14); ctx.lineTo(p.x,h-14); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(p.x,p.y,6,0,7); ctx.fillStyle='#fff'; ctx.fill();
+      }
+      ctx.font='12px Vazirmatn,Tahoma'; ctx.fillStyle='#b3a486';
+      ctx.textAlign='left'; ctx.fillText('ارزش طلا (RTL)', 12, 16);
+      ctx.fillStyle='rgba(155,92,255,.75)'; ctx.fillText('- - تورم', 12, 32);
+      ctx.textAlign='right'; ctx.fillStyle='#8a7d5e';
+      ctx.fillText('قدیم ←', w-14, h-4);
+    }
+    drawBase(null);
+    cv.onpointermove = function(ev){
+      if(!pts.length) return;
+      var rc = cv.getBoundingClientRect();
+      var px = (ev.clientX - rc.left) * (cv.width/rc.width);
+      var best = 0, bd = 1e9;
+      pts.forEach(function(p,i){ var dd=Math.abs(p.x-px); if(dd<bd){bd=dd;best=i;} });
+      drawBase(best);
+      var p = pts[best];
+      var todayV = vals[vals.length-1] || 1;
+      var now10 = Math.round(10000 * (p.v / todayV));
+      var dstr = p.d && p.d.day ? String(p.d.day).slice(5,10) : '?';
+      tip.innerHTML = '📅 روزِ '+window.faNum(dstr)+' · شاخصِ <b>'+fmt(p.v)+'</b><br>💰 اگر آن روز ۱۰K طلا می‌فروختی، الان <b>'+fmt(now10)+'</b> داشتی';
+      tip.style.display = 'block';
+      var rcw = cv.getBoundingClientRect();
+      tip.style.left = Math.min(rcw.width-150, Math.max(2, (p.x/rc.width)*rcw.width-70)) + 'px';
+      tip.style.top = '6px';
+    };
+    cv.onpointerleave = function(){ if(tip) tip.style.display='none'; drawBase(null); };
   }
   $('fx-refresh').addEventListener('click', function(){ loadGoldChart(); haptic('light'); });
 
@@ -3975,7 +4455,11 @@ window.__gmClose = function() {
         var _el0=$('e-level'); if(_el0) _el0.textContent='—';
       }
       // V233-fix: faqRender هیچ‌جا تعریف نشده بود و کال‌بکِ پروفایل را می‌کشت
-      initTheme(); startCinema(); loadTicker();
+      initTheme(); applyDaylight(); startCinema(); loadTicker();
+      installV237UI();  // V237: جستجو + FAB + بنرِ جاب + نشانگرهایِ ناو
+      setInterval(applyDaylight, 600000);
+      startJobWatch();  // V237 (پیشنهاد ۱۱): نوتیفِ درون‌اپِ جاب‌هایِ تمام‌شده
+      try{ if(localStorage.getItem('ph_dsaver')==='1') document.body.classList.add('dsaver'); }catch(e){}
       // V183: اعمال تنظیمات ذخیره‌شده (اندازهٔ متن + جلوه‌ها)
       try{ var z=parseFloat(localStorage.getItem('ph_zoom')||'1'); if(z && z!==1) document.body.style.zoom=z; }catch(e){}
       try{ if(localStorage.getItem('ph_fx')==='0') document.querySelectorAll('.particles').forEach(function(p){ p.style.display='none'; }); }catch(e){}
@@ -4256,6 +4740,7 @@ window.__gmClose = function() {
         }
         MAP3.att=MAPD.attacks||[];
         MAP3.inc=MAPD.incoming||[];
+        try{ installMapChips(); applyMapFilter(); }catch(e){}
         drawMap(); centerHome(); warPoll(true);
       }catch(e){ console.error('map-cb', e); }
     }, null, function(){ $('mapInfo').textContent='❌ نقشه لود نشد — اینترنت را چک کن و دوباره باز کن'; });
@@ -5685,12 +6170,24 @@ function mapTap(cx, cy){
       var top = L.top || [];
       if (!top.length) { if (b) b.innerHTML = '<div class="hint">هنوز کتیبه‌ای نیست — امتیاز جمع کن تا نامت حک شود! 🗿</div>'; return; }
       var h = '<div class="hint">' + fmt(top.length) + ' فرعونِ برترِ دورهٔ ۳۰ روزه' + ends + '</div>';
+      // V237 (پیشنهاد ۱۷): آواتار + رنگِ سه نفرِ اول + فلشِ صعود/سقوط نسبت به دیروز
+      var med2 = {1:'background:linear-gradient(160deg,#ffd97a,#b8860b);color:#1a1408',
+                  2:'background:linear-gradient(160deg,#dcdcdc,#8a8a8a);color:#1a1408',
+                  3:'background:linear-gradient(160deg,#e8a86b,#9c5a2a);color:#1a1408'};
       top.forEach(function(x) {
         var meCls = (x.uid === (window.__MYID || 0)) ? 'border-color:var(--gold);background:rgba(255,215,122,.1)' : '';
+        var av = esc((x.name || 'ف').trim().charAt(0) || 'ف');
+        var avBg = med2[x.rank] || 'background:rgba(255,215,122,.12);color:#d9c2a0';
+        var d = x.delta;
+        var dHtml = (d===null || d===undefined) ? '<span style="font-size:11px;color:#8a7d5e">·</span>'
+          : (d>0 ? '<span class="delta-up">▲ '+fmt(d)+'</span>'
+                 : (d<0 ? '<span class="delta-dn">▼ '+fmt(-d)+'</span>' : '<span style="font-size:11px;color:#8a7d5e">—</span>'));
         h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid rgba(255,215,122,.18);border-radius:12px;padding:8px 10px;margin:5px 0;' + meCls + '">' +
           '<span style="font-size:20px">' + md(x.rank) + '</span>' +
+          '<span style="width:30px;height:30px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none;'+avBg+'">'+av+'</span>' +
           '<div style="flex:1;min-width:0"><b style="color:var(--gold2)">' + esc(x.name || 'فرعون') + '</b>' +
           '<div style="font-size:11.5px;color:var(--dim)">امتیاز: ' + fmt(x.score) + '</div></div>' +
+          dHtml +
           '<span style="font-size:12px;color:var(--dim)">#' + fmt(x.rank) + '</span></div>';
       });
       b.innerHTML = h;
@@ -5853,6 +6350,7 @@ function mapTap(cx, cy){
           + ((window.__MYID || 0) === 8221980557 ? _hubCard('pg-admin', 'img/ai_brain.webp', '🗿 کنسولِ اعظم', 'فول‌دسترسیِ فرعونِ کبیر', 'ادمین') + _hubCard('pg-md', 'img/ai_brain.webp', '🎨 آیینِ مارک‌داون', 'همهٔ قالب‌ها + نمونهٔ زنده', 'ادمین') : '')
           + _hubCard('pg-settings', 'img/shop.webp', '⚙️ تنظیمات', 'تم، اعلان‌ها، رسانه', 'باز ✅')
           + _hubCard('pg-children', 'img/clan.webp', '👶 فرزندانِ فرعونی', 'خانواده — ساختمانِ خودکار، پزشکی، واریز، ژنِ برتر', 'V214')
+          + _hubCard('pg-contracts', 'img/exch.webp', '📜 دیوانِ حقوقی', 'قراردادِ وام و شراکت با فرعون‌هایِ دیگر — جریمهٔ خودکار', 'V237')
           + _hubCard('lawyer', 'img/profile.webp', '⚖️ وکیلِ امپراتوری', 'شکایت، جریمه، لیدربوردِ ماهانه — L23', 'V219')
           + _hubCard('pyr', 'img/shop.webp', '🗿 هرمِ کوچک', 'خزانهٔ شخصیِ ۵۰۰M — L24', 'V219')
           + _hubCard('prod', 'img/exch.webp', '🏭 تولیدات', 'شمشیر/سپر/گلِ شاه‌پسند و فروش — L27', 'V219')

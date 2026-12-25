@@ -426,7 +426,13 @@ async def battle_attack_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         ACTIVE_BATTLES.pop(bid, None)
         for j in ctx.job_queue.get_jobs_by_name(f"battle_timeout_{bid}"):
             j.schedule_removal()
-        text = BATTLE_WIN_ATTACKER.format(gold=to_persian_num(win_gold + loot_gold))
+        # V237 (پیشنهاد ۷): هر پیروزی یک کتیبهٔ رواییِ متفاوت — قصه در گروه می‌چرخد
+        try:
+            from utils.messages import BATTLE_WIN_STORIES
+            import random as _rnd237
+            text = _rnd237.choice(BATTLE_WIN_STORIES).format(gold=to_persian_num(win_gold + loot_gold))
+        except Exception:
+            text = BATTLE_WIN_ATTACKER.format(gold=to_persian_num(win_gold + loot_gold))
         if _war_notes:
             text += "\n" + _war_notes
         if attacker_debuff > 0:
